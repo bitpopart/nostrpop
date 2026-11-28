@@ -21,23 +21,26 @@ static bool vHolding = false, vArm = false;
 static int vPeakNow = 0; static uint32_t vBarT = 0; static int vHist[9];
 static char vTitle[24] = "Hold to ask", vText[420] = "";
 
+static void vSet(uint8_t mode, const char *title, const char *text);
+static bool vDebug = true;                 // shows each start-up step for a moment (to find where a problem happens)
+static void vStep(const char *t) { if (vDebug) { vSet(4, "Starting ...", t); delay(1100); } }
 static bool voiceAudioInit() {
   if (vAudioOk) return true;
-  dbg(20);
+  dbg(20); vStep("step 1: audio bus");
   vi2s.setPins(9, 45, 8, 10, 16);         // BCLK, WS, DOUT, DIN, MCLK
   if (!vi2s.begin(I2S_MODE_STD, 16000, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) return false;
-  dbg(21);
+  dbg(21); vStep("step 2: codec chip");
   es8311_handle_t h = es8311_create(0, ES8311_ADDRESS_0);
   if (!h) return false;
-  dbg(22);
+  dbg(22); vStep("step 3: codec settings");
   es8311_clock_config_t clk; clk.mclk_inverted = false; clk.sclk_inverted = false; clk.mclk_from_mclk_pin = true;
   clk.mclk_frequency = 16000 * 256; clk.sample_frequency = 16000;
   if (es8311_init(h, &clk, ES8311_RESOLUTION_16, ES8311_RESOLUTION_16) != ESP_OK) return false;
-  dbg(23);
+  dbg(23); vStep("step 4: sample rate");
   es8311_sample_frequency_config(h, clk.mclk_frequency, clk.sample_frequency);
   es8311_microphone_config(h, false);
   es8311_microphone_gain_set(h, ES8311_MIC_GAIN_24DB);
-  dbg(24);
+  dbg(24); vStep("step 5: microphone gain");
   pinMode(V_PA, OUTPUT); digitalWrite(V_PA, LOW);        // speaker amplifier stays off
   vAudioOk = true; dbg(25); return true;
 }
@@ -166,8 +169,9 @@ static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err)
 
 // ---- recording
 static void voiceStart() {
-  dbg(10); netPause = true; delay(900);                    // wait until the zap listener has let go of its memory
+  dbg(10); vStep("step 0: pausing network"); netPause = true; delay(900);                    // wait until the zap listener has let go of its memory
   if (!voiceAudioInit()) { netPause = false; vSet(4, "Microphone", "The microphone did not start."); return; }
+  vStep("step 6: memory");
   size_t room = ESP.getMaxAllocHeap();
   vCap = room > 60000 + 16000 ? room - 60000 : 0;           // keep 60K for the Gemini connection
   if (vCap > V_MAXBYTES) vCap = V_MAXBYTES;
