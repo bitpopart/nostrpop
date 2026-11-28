@@ -23,7 +23,7 @@ static char vTitle[24] = "Hold to ask", vText[420] = "";
 
 static void vSet(uint8_t mode, const char *title, const char *text);
 static bool vDebug = true;                 // shows each start-up step for a moment (to find where a problem happens)
-static void vStep(const char *t) { if (vDebug) { vSet(4, "Starting ...", t); delay(1100); } }
+static void vStep(const char *t) { if (vDebug) { char b[70]; snprintf(b, sizeof(b), "%s  (free %uK, block %uK)", t, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMaxAllocHeap() / 1024)); vSet(4, "Starting ...", b); delay(1100); } }
 static bool voiceAudioInit() {
   if (vAudioOk) return true;
   dbg(20); vStep("step 1: audio bus");
@@ -130,10 +130,11 @@ static void voiceEnter() {
 // ---- Gemini
 static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err) {
   prefs.begin("minibit", true); String key = prefs.getString("gkey", ""); String model = prefs.getString("gmodel", "gemini-flash-latest"); prefs.end();
+  vStep("send 1: connecting to Google");
   WiFiClientSecure c; c.setInsecure(); c.setTimeout(15);
   esp_task_wdt_reset();
   if (!c.connect("generativelanguage.googleapis.com", 443)) { err = "Could not reach Google."; return false; }
-  esp_task_wdt_reset();
+  esp_task_wdt_reset(); vStep("send 2: connected");
   static const char PRE[] = "{\"system_instruction\":{\"parts\":[{\"text\":\"You are Bit, a tiny pocket bot with a small screen. Answer the question you hear in one to three short plain sentences. No markdown, no emoji. Reply in the language spoken.\"}]},"
                             "\"contents\":[{\"parts\":[{\"text\":\"Answer the question in this audio.\"},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"";
   static const char SUF[] = "\"}}]}],\"generationConfig\":{\"maxOutputTokens\":1024}}";
@@ -148,13 +149,14 @@ static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err)
     c.write(out, ol);
   }
   c.print(SUF);
-  esp_task_wdt_reset();
+  esp_task_wdt_reset(); vStep("send 3: sent, waiting for answer");
   String status = c.readStringUntil('\n');
   int code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
   while (c.connected() || c.available()) { String l = c.readStringUntil('\n'); if (l.length() <= 1) break; }
   esp_task_wdt_reset();
   String body = c.readString(); c.stop();
   esp_task_wdt_reset();
+  vStep("send 4: answer received");
   JsonDocument d; DeserializationError pe = deserializeJson(d, body);
   if (code != 200 || pe) {
     const char *m = pe ? "" : (d["error"]["message"] | "");
@@ -220,6 +222,7 @@ static void voiceStop() {
   uint32_t fl = 16; uint16_t fmt = 1, ch = 1, ba = 2, bits = 16;
   memcpy(h + 16, &fl, 4); memcpy(h + 20, &fmt, 2); memcpy(h + 22, &ch, 2); memcpy(h + 24, &rate, 4); memcpy(h + 28, &br, 4);
   memcpy(h + 32, &ba, 2); memcpy(h + 34, &bits, 2); memcpy(h + 36, "data", 4); memcpy(h + 40, &dl, 4);
+  vStep("stop 1: recording done");
   vSet(2, "Thinking", "");
   String ans, err;
   dbg(31); netPause = true;

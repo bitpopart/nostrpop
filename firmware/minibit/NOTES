@@ -1,1 +1,1 @@
-Phone page can connect a Nostr account through Amber (Android) or Clave (iOS); MiniBit then shows zaps sent to that account.
+Voice debug build: every step after recording is shown on screen with free memory, to find where it stops.
