@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSeoMeta } from '@unhead/react';
 import { BotSwitch } from '@/components/BotSwitch';
-import { MiniBitFlasher } from '@/components/MiniBitFlasher';
+import { FirmwareFlasher } from '@/components/FirmwareFlasher';
 import html from './minibit.html?raw';
 import './minibit.css';
 
@@ -77,7 +77,16 @@ export default function MiniBit() {
     <>
       <BotSwitch active="minibit" />
       <div className="mbp" ref={rootRef} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
-      {flasherMount && createPortal(<MiniBitFlasher />, flasherMount)}
+      {flasherMount && createPortal(
+          <FirmwareFlasher
+            name="MiniBit"
+            manifestUrl="/bitbot/minibit/firmware/manifest.json"
+            assetBase="/bitbot/minibit/firmware/"
+            chip={/ESP32-S3/i}
+            chipLabel="an ESP32-S3"
+          />,
+          flasherMount,
+        )}
     </>
   );
 }

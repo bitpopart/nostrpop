@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { MouseEvent } from 'react';
 import { useSeoMeta } from '@unhead/react';
 import { BotSwitch } from '@/components/BotSwitch';
+import { FirmwareFlasher } from '@/components/FirmwareFlasher';
 import html from './bitbot-crowdfunding.html?raw';
 import './bitbot-crowdfunding.css';
 
@@ -64,6 +66,14 @@ export default function BitBotCrowdfunding() {
     return () => ctl.abort();
   }, []);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [flasherMount, setFlasherMount] = useState<HTMLElement | null>(null);
+
+  // The flasher is a React component placed into a slot inside the static markup.
+  useEffect(() => {
+    setFlasherMount(rootRef.current?.querySelector<HTMLElement>('#flasher-root') ?? null);
+  }, []);
+
   const onClick = (e: MouseEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
 
@@ -95,7 +105,18 @@ export default function BitBotCrowdfunding() {
   return (
     <>
       <BotSwitch active="bitbot" />
-      <div className="bbcf" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+      <div className="bbcf" ref={rootRef} onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+      {flasherMount &&
+        createPortal(
+          <FirmwareFlasher
+            name="BitBot"
+            manifestUrl="/bitbot/firmware/manifest.json"
+            assetBase="/bitbot/firmware/"
+            chip={/ESP32/i}
+            chipLabel="an ESP32 chip"
+          />,
+          flasherMount,
+        )}
     </>
   );
 }

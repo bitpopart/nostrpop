@@ -178,6 +178,9 @@
 .bbcf .pillars li{display:flex;align-items:center;gap:12px;font-size:18px}
 .bbcf .pillars li i{flex:none;width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
 .bbcf #about .card .aboutsign{font:italic 400 28px/1.2 'BBCF Bangers',Impact,sans-serif;letter-spacing:.03em;margin-top:20px}
+.bbcf #flash .flash{margin-top:20px;--fl-bg:var(--paper);--fl-panel:var(--bone);--fl-ink:var(--ink);--fl-accent:var(--yellow);--fl-muted:#555;--fl-head:'BBCF Bangers',Impact,sans-serif;--fl-mono:'BBCF Space Mono',monospace;--fl-radius:14px;--fl-btn-radius:999px;--fl-shadow:4px 4px 0 var(--ink)}
+.bbcf #flash .flash .fh{font-style:italic;font-weight:400;font-size:26px;letter-spacing:.02em}
+.bbcf #flash .flash .fbtn{font-family:'BBCF Barlow Condensed',sans-serif;font-weight:700;font-size:16px;letter-spacing:.12em}
 @media(max-width:860px){
  .bbcf .hero-grid,.bbcf .two{grid-template-columns:1fr}
  .bbcf .hero-r{max-width:420px;margin:0 auto 10px}
