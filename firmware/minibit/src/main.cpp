@@ -112,6 +112,64 @@ static String pgHead(const String &sub) {
 }
 static String pgTail() { return F("<div class=foot>BitPopArt &middot; MiniBit</div></div></body></html>"); }
 
+static const char NOSTR_JS[] PROGMEM = R"JS(
+const m=document.getElementById('nmsg');const say=t=>m.textContent=t;
+const cb=location.origin+'/npub?r=';
+document.getElementById('amber').href='nostrsigner:?compressionType=none&returnType=signature&type=get_public_key&appName=MiniBit&callbackUrl='+encodeURIComponent(cb);
+document.getElementById('amber').onclick=()=>say('Approve in Amber, you come back here when done.');
+const save=pk=>{location.href='/npub?r='+pk};
+document.getElementById('clave').onclick=async e=>{
+  e.preventDefault();
+  try{
+    say('Loading ...');
+    const nt=await import('https://esm.sh/nostr-tools@2.10.4');
+    const sk=nt.generateSecretKey(),pk=nt.getPublicKey(sk);
+    const rel='wss://relay.nsec.app',sec=Math.random().toString(36).slice(2,12);
+    const uri='nostrconnect://'+pk+'?relay='+encodeURIComponent(rel)+'&secret='+sec+'&name=MiniBit&perms=get_public_key';
+    const ws=new WebSocket(rel);let signer=null;
+    const send=async(method,params)=>{const ck=nt.nip44.getConversationKey(sk,signer);const id=Math.random().toString(36).slice(2);
+      const ev=nt.finalizeEvent({kind:24133,created_at:Math.floor(Date.now()/1000),tags:[['p',signer]],content:nt.nip44.encrypt(JSON.stringify({id,method,params}),ck)},sk);
+      ws.send(JSON.stringify(['EVENT',ev]));return id;};
+    let want=null;
+    ws.onopen=()=>{ws.send(JSON.stringify(['REQ','c',{kinds:[24133],'#p':[pk],since:Math.floor(Date.now()/1000)-10}]));say('Opening Clave ... approve the connection there.');location.href=uri;};
+    ws.onmessage=async x=>{
+      const d=JSON.parse(x.data);if(d[0]!=='EVENT')return;const ev=d[2];
+      try{
+        const r=JSON.parse(nt.nip44.decrypt(ev.content,nt.nip44.getConversationKey(sk,ev.pubkey)));
+        if(!signer&&(r.result===sec||r.result==='ack')){signer=ev.pubkey;want=await send('get_public_key',[]);say('Connected, asking for your public key ...');}
+        else if(signer&&r.id===want&&/^[0-9a-f]{64}$/.test(r.result||'')){ws.close();save(r.result);}
+      }catch(_){}
+    };
+    ws.onerror=()=>say('Could not reach the relay. Check your internet connection.');
+  }catch(err){say('Something went wrong: '+err.message);}
+};
+)JS";
+static int b32v(char c) { const char *cs = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"; const char *p = strchr(cs, c); return (p && c) ? (int)(p - cs) : -1; }
+static bool npubToHex(const String &s, char *out) {   // bech32 npub1... -> 64 hex chars
+  if (!s.startsWith("npub1") || s.length() != 63) return false;
+  uint8_t v[64]; int n = 0;
+  for (int i = 5; i < 58; i++) { int x = b32v(s[i]); if (x < 0) return false; v[n++] = x; }
+  uint32_t acc = 0; int bits = 0, o = 0; uint8_t by[34];
+  for (int i = 0; i < n; i++) { acc = (acc << 5) | v[i]; bits += 5; if (bits >= 8) { bits -= 8; if (o < 34) by[o++] = (acc >> bits) & 255; } }
+  if (o < 32) return false;
+  for (int i = 0; i < 32; i++) sprintf(out + i * 2, "%02x", by[i]);
+  return true;
+}
+static bool zapRestart = false;
+static void handleNpub() {
+  String r = web.arg("r"); r.trim(); r.toLowerCase();
+  char hx[65]; bool ok = false;
+  if (r.length() == 64) { ok = true; for (int i = 0; i < 64; i++) if (!isxdigit(r[i])) ok = false; if (ok) strcpy(hx, r.c_str()); }
+  else if (r.startsWith("npub1")) ok = npubToHex(r, hx);
+  if (ok) { prefs.begin("minibit", false); prefs.putString("zpk", hx); prefs.end(); }
+  String h = pgHead("nostr account");
+  h += F("<div class=card><div class=big>"); h += ok ? F("<span class=ok>&#10003;</span>") : F("<span class=warn>!</span>"); h += F("</div><div class=c><b>");
+  h += ok ? F("Account connected") : F("Nothing received from the signer");
+  h += F("</b></div><p class='hint c'>"); h += ok ? F("MiniBit restarts now and then shows the zaps sent to your account.") : F("Try again. Pick Amber on Android or Clave on iOS.");
+  h += F("</p><p style='margin:18px 0 0'><a class=btn href='/'>Back</a></p></div>"); h += pgTail();
+  web.send(200, "text/html", h);
+  if (ok) zapRestart = true;
+}
 static void handleKeyPage() {
   prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; prefs.end();
   int rssi = WiFi.RSSI();
@@ -124,6 +182,16 @@ static void handleKeyPage() {
          "<input name=key type=password autocapitalize=none autocorrect=off autocomplete=off placeholder='paste your key'>"
          "<button>Save key</button></form><p class=hint>Free key: <a href='https://aistudio.google.com/apikey'>aistudio.google.com/apikey</a>. "
          "Then hold the button on the MiniBit voice screen and ask.</p></div>");
+  prefs.begin("minibit", true); String np = prefs.getString("zpk", ""); prefs.end();
+  h += F("<div class=card><h2>Nostr account</h2>");
+  if (np.length() == 64) { h += F("<div class=row><span>Zaps for</span><span class=ok>"); h += np.substring(0, 8); h += F("...</span></div>"); }
+  else h += F("<div class=row><span>Zaps for</span><span class=warn>bitpopart (default)</span></div>");
+  h += F("<p class=hint style='margin:0 0 14px'>Connect with a signer app. MiniBit only reads your public key and shows your incoming zaps. Your private key never leaves the signer.</p>"
+         "<a class=btn id=amber href='#'>Connect with Amber (Android)</a><div style='height:10px'></div>"
+         "<a class=btn id=clave href='#' style='background:#a77bff'>Connect with Clave (iOS)</a>"
+         "<p class=hint id=nmsg></p></div><script type=module>");
+  h += FPSTR(NOSTR_JS);
+  h += F("</script>");
   h += pgTail();
   web.send(200, "text/html", h);
 }
@@ -161,7 +229,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
@@ -188,6 +256,7 @@ static void wifiLoop() {
   if (!apOn && WiFi.status() == WL_CONNECTED && !webOn) { setRoutes(); web.begin(); MDNS.begin("minibit"); webOn = true; }
   if (webOn && WiFi.status() != WL_CONNECTED) { web.stop(); webOn = false; }
   if (webOn) web.handleClient();
+  if (zapRestart) { delay(1200); ESP.restart(); }
   if (credsIn) {
     credsIn = false; Serial.printf("Connecting to %s\n", selSsid);
     WiFi.begin(selSsid, selPass); wifiState = 1; connT0 = millis(); show(SCR_WIFIWAIT);
@@ -341,6 +410,7 @@ void setup() {
   screens = (const uint8_t *)ptr;
   extrasBase = screens + (size_t)SCR_COUNT * PW * PH * 2;
   liveBegin();
+  { prefs.begin("minibit", true); String z = prefs.getString("zpk", ""); prefs.end(); if (z.length() == 64) strcpy(ZAP_PK, z.c_str()); }
   zapBegin();
   wifiBoot();
   {                                          // after a crash or brown-out, say so (with the last step) before the boot screen

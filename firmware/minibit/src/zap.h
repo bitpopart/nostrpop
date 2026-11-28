@@ -3,7 +3,7 @@
 #pragma once
 #include <WebSocketsClient.h>
 
-static const char ZAP_PK[] = "43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c";   // npub1gwa27rpg... of bitpopart
+static char ZAP_PK[65] = "43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c";   // npub1gwa27rpg... of bitpopart
 static const char *ZR_HOST[2] = {"relay.damus.io", "nos.lol"};
 static WebSocketsClient zws[2];
 static volatile bool zapNew = false;
