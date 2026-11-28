@@ -179,7 +179,7 @@ menu_src = src('menu')
 hits = json.load(open(os.path.join(HERE, 'hits.json')))
 mh = {h['id']: h for h in [s for s in hits['screens'] if s['name'] == 'menu'][0]['hits']}
 order = [('Bit', 'mc0'), ('Face', 'mc1'), ('Moods', 'mc2'), ('Clock', 'mc3'), ('Timer', 'mc4'), ('Bitcoin', 'mc5'), ('Zap', 'mc6'),
-         ('Pay', 'mc7'), ('Power', 'mc8'), ('Steps', 'mc9'), ('Play', 'mc10'), ('Weather', 'mc11'), ('Voice', 'mc12'),
+         ('Pay', 'mc7'), ('Power', 'mc8'), ('Steps', 'mc9'), ('Play', 'mc10'), ('Weather', 'mc11'), ('Ask AI', 'mc12'),
          ('Wi-Fi', 'mcwifi'), ('Setup', 'mc13'), ('Edit home', 'mc14'), ('Themes', 'mc15'), ('Home', 'mc16')]
 TW, TH, GAP, PADX, PADY = 206, 64, 12, 12, 8
 ROWS = (len(order) + 1) // 2

@@ -1,1 +1,1 @@
-Voice fix: the button is now a round speaker icon, the recording no longer runs the device out of memory (zap listener pauses while you hold), and a hang now restarts the device with a message instead of a black screen.
+Ask AI now sits on the first home page (Pay moved to page 2) and in the menu. This build shows each voice start-up step on screen to find where the black screen starts.
