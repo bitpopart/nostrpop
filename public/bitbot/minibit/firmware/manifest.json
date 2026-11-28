@@ -1,26 +1,26 @@
 {
- "version": "0.5.8",
+ "version": "0.5.9",
  "date": "2026-11-28",
- "notes": "Moods now animate (blinking, breathing, tears, heartbeat, chewing). Voice test build: shows 'Recorded OK' before sending, and sends with lower Wi-Fi power.",
+ "notes": "Clave connect: loads the Nostr library from several sources and explains when none works.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.5.8/bootloader.bin",
+   "path": "0.5.9/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.5.8/partitions.bin",
+   "path": "0.5.9/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.5.8/app.bin",
+   "path": "0.5.9/app.bin",
    "offset": 65536,
-   "sha256": "d5b38dbaba8c292089b3fbd88e5d28c38b08224d80514571dd2da063d4081acb"
+   "sha256": "63e79c72e4662c98cd68b8ef01548ed7913167dbfa43e5a46c55fda5c5e9f2aa"
   },
   {
-   "path": "0.5.8/screens.bin.gz",
+   "path": "0.5.9/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
