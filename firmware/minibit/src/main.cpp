@@ -469,6 +469,7 @@ void loop() {
   wifiLoop();
   liveLoop(cur);
   gameTick();
+  faceTick();
   zapLoop();
   voiceTick();
   int px, py;
