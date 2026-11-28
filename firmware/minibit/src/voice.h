@@ -23,7 +23,8 @@ static char vTitle[24] = "Hold to ask", vText[420] = "";
 
 static void vSet(uint8_t mode, const char *title, const char *text);
 static bool vDebug = true;                 // shows each start-up step for a moment (to find where a problem happens)
-static void vStep(const char *t) { if (vDebug) { char b[70]; snprintf(b, sizeof(b), "%s  (free %uK, block %uK)", t, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMaxAllocHeap() / 1024)); vSet(4, "Starting ...", b); delay(1100); } }
+static int vStepN = 0;
+static void vStep(const char *t) { dbg(100 + (++vStepN)); if (vDebug) { char b[70]; snprintf(b, sizeof(b), "%s  (free %uK, block %uK)", t, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMaxAllocHeap() / 1024)); vSet(4, "Starting ...", b); delay(1100); } }
 static bool voiceAudioInit() {
   if (vAudioOk) return true;
   dbg(20); vStep("step 1: audio bus");
@@ -171,7 +172,7 @@ static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err)
 
 // ---- recording
 static void voiceStart() {
-  dbg(10); vStep("step 0: pausing network"); netPause = true; delay(900);                    // wait until the zap listener has let go of its memory
+  vStepN = 0; dbg(10); vStep("step 0: pausing network"); netPause = true; delay(900);                    // wait until the zap listener has let go of its memory
   if (!voiceAudioInit()) { netPause = false; vSet(4, "Microphone", "The microphone did not start."); return; }
   vStep("step 6: memory");
   size_t room = ESP.getMaxAllocHeap();

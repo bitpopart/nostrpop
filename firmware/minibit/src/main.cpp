@@ -384,10 +384,11 @@ void setup() {
   { esp_task_wdt_config_t wc; wc.timeout_ms = 20000; wc.idle_core_mask = 0; wc.trigger_panic = true; esp_task_wdt_reconfigure(&wc); esp_task_wdt_add(NULL); }   // a hang restarts the device and the reason is shown
   Serial.printf("MiniBit firmware %s\n", FW_VERSION);
   Wire.begin(I2C_SDA, I2C_SCL); Wire.setClock(400000);
+  bool warm = esp_reset_reason() != ESP_RST_POWERON;         // after a restart the display needs a longer reset pulse
   if (i2cProbe(EXP_ADDR)) {                 // V2: pulse display and touch reset through the expander
     i2cWrite(EXP_ADDR, 0x03, 0xF8);         // pins 0-2 as outputs
-    i2cWrite(EXP_ADDR, 0x01, 0x00); delay(20);
-    i2cWrite(EXP_ADDR, 0x01, 0x07); delay(60);
+    i2cWrite(EXP_ADDR, 0x01, 0x00); delay(warm ? 200 : 20);
+    i2cWrite(EXP_ADDR, 0x01, 0x07); delay(warm ? 250 : 60);
   }
   bool v2 = i2cProbe(TP_CST816);
   tpAddr = v2 ? TP_CST816 : (i2cProbe(TP_FT3168) ? TP_FT3168 : 0);
@@ -395,7 +396,7 @@ void setup() {
 
   bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
   gfx = new Arduino_CO5300(bus, GFX_NOT_DEFINED, 0, false /* ips */, GFX_W, GFX_H, v2 ? 16 : 0, 0, 0, 0);
-  if (!gfx->begin()) { Serial.println("display init failed"); while (true) delay(1000); }
+  if (!gfx->begin()) { Serial.println("display init failed"); delay(300); ESP.restart(); }
   gfx->setBrightness(220);
   gfx->fillScreen(0x0000);
 

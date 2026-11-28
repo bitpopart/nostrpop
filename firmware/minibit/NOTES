@@ -1,1 +1,1 @@
-Voice debug build: every step after recording is shown on screen with free memory, to find where it stops.
+Safer restart: longer display reset after a crash and a retry if the display does not start. Voice steps are also remembered across a restart.
