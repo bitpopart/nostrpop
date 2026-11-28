@@ -1,26 +1,26 @@
 {
- "version": "0.6.0",
+ "version": "0.6.1",
  "date": "2026-11-28",
- "notes": "Clave button is a real link (opens the app) and there is a paste-your-npub option.",
+ "notes": "The eyes blink twice on the start-up screen before the home page.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.6.0/bootloader.bin",
+   "path": "0.6.1/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.6.0/partitions.bin",
+   "path": "0.6.1/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.6.0/app.bin",
+   "path": "0.6.1/app.bin",
    "offset": 65536,
-   "sha256": "ea847d22066e58f14609001247d8e543d08895a48afc1ec14f9ac2043374726f"
+   "sha256": "792159f10836b9a45bdb03edcfdb7f5ecc972298b5463921a1cfb043b44105b7"
   },
   {
-   "path": "0.6.0/screens.bin.gz",
+   "path": "0.6.1/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
