@@ -1,1 +1,1 @@
-Safer restart: longer display reset after a crash and a retry if the display does not start. Voice steps are also remembered across a restart.
+Moods now animate (blinking, breathing, tears, heartbeat, chewing). Voice test build: shows 'Recorded OK' before sending, and sends with lower Wi-Fi power.

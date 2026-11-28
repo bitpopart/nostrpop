@@ -85,18 +85,52 @@ static void moodTiles(int m, Shp *o, int &n) {          // shapes from the mood 
     default: add(0, 365, 200, 15, 34, C_CY); add(0, 398, 200, 15, 34, C_CY); add(3, 377, 246, 24, 20, C_CY); break;
   }
 }
-static void faceDraw() {
-  Shp t[4], o[4]; int n;
+static void faceShapes(Shp *o, int &n) {                // the current mood, scaled up to the face screen
+  Shp t[4];
   moodTiles(curMood, t, n);
   float x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (int i = 0; i < n; i++) { if (t[i].x < x0) x0 = t[i].x; if (t[i].y < y0) y0 = t[i].y; if (t[i].x + t[i].w > x1) x1 = t[i].x + t[i].w; if (t[i].y + t[i].h > y1) y1 = t[i].y + t[i].h; }
   float S = 3.2f; if ((x1 - x0) * S > 380) S = 380 / (x1 - x0); if ((y1 - y0) * S > 220) S = 220 / (y1 - y0);
   float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   for (int i = 0; i < n; i++) { o[i] = t[i]; o[i].x = 224 + (t[i].x - cx) * S; o[i].y = 168 + (t[i].y - cy) * S; o[i].w = t[i].w * S; o[i].h = t[i].h * S; o[i].k = t[i].k * S * 0.8f; }
+}
+static int fKey = -1;
+static void faceDraw() {
+  Shp o[4]; int n;
+  faceShapes(o, n);
   drawShapes(0, 44, 448, 250, C_BG, o, n);
   char b[32]; snprintf(b, sizeof(b), "mood: %s", MOOD_NAMES[curMood]);
   Txt tx = {FN_SMALL, b, COL_GREY, 1, 224, 324};
   drawField(FLD_FACE_LABEL, &tx, 1);
+  fKey = -1;
+}
+static void scaleAbout(Shp &s, float f) { float cx = s.x + s.w / 2, cy = s.y + s.h / 2; s.w *= f; s.h *= f; s.x = cx - s.w / 2; s.y = cy - s.h / 2; s.k *= f; }
+static void faceTick() {                                  // little animations: blinking, breathing, tears, heartbeat ...
+  static uint32_t last = 0;
+  if (cur != SCR_FACE || millis() - last < 90) return;
+  last = millis(); uint32_t t = last;
+  Shp b[4], o[4]; int n; faceShapes(b, n);
+  for (int i = 0; i < n; i++) o[i] = b[i];
+  int key = (int)(t / 90);
+  bool blink = (t % 3400) < 170;
+  switch (curMood) {
+    case 0: key = blink; if (blink) for (int i = 0; i < n; i++) { float c = o[i].y + o[i].h / 2; o[i].h *= 0.12f; o[i].y = c - o[i].h / 2; } break;
+    case 1: { float dy = 7 * sinf(t / 650.0f); for (int i = 0; i < n; i++) o[i].y += dy; break; }
+    case 2: { float f = 1 + 0.09f * sinf(t / 260.0f); for (int i = 0; i < n; i++) scaleAbout(o[i], f); break; }
+    case 3: if (n > 2) { float ph = (t % 1800) / 1800.0f; o[2].y += ph * 80; if (ph > 0.8f) o[2].h = 0.01f; } break;
+    case 4: if ((t % 2600) < 900) { float dx = 3.5f * sinf(t / 45.0f); for (int i = 0; i < n; i++) o[i].x += dx; } else key = 0; break;
+    case 5: { float f = 1 + 0.10f * sinf(t / 180.0f); for (int i = 0; i < n; i++) scaleAbout(o[i], f); break; }
+    case 6: { bool w = (t % 2600) < 320; key = w; if (w) { float c = o[0].y + o[0].h / 2; o[0].h *= 0.12f; o[0].y = c - o[0].h / 2; } break; }
+    default: if (n > 2) { float f = 0.65f + 0.35f * (0.5f + 0.5f * sinf(t / 170.0f)); float c = o[2].y; o[2].h = b[2].h * f; o[2].y = c; } break;
+  }
+  if (key == fKey) return;
+  fKey = key;
+  float x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (int i = 0; i < n; i++) { float m = 0.18f * (b[i].w + b[i].h) + 12; if (b[i].x - m < x0) x0 = b[i].x - m; if (b[i].y - m < y0) y0 = b[i].y - m; if (b[i].x + b[i].w + m > x1) x1 = b[i].x + b[i].w + m; if (b[i].y + b[i].h + 80 > y1) y1 = b[i].y + b[i].h + 80; }
+  int rx = ((int)x0) & ~1, ry = ((int)y0) & ~1; if (rx < 0) rx = 0; if (ry < 44) ry = 44;
+  int rw = (((int)x1) + 1) & ~1; if (rw > 448) rw = 448; rw -= rx;
+  int rh = (((int)y1) + 1) & ~1; if (rh > 294) rh = 294; rh -= ry; if (rh > 250) rh = 250;
+  drawShapes(rx, ry, rw, rh, C_BG, o, n);
 }
 static void moodTap(int dx, int dy) {
   int best = -1, bd = 1 << 30;
