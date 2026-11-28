@@ -122,7 +122,9 @@ document.getElementById('clave').onclick=async e=>{
   e.preventDefault();
   try{
     say('Loading ...');
-    const nt=await import('https://esm.sh/nostr-tools@2.10.4');
+    let nt=null;const srcs=['https://esm.sh/nostr-tools@2.10.4?bundle','https://cdn.jsdelivr.net/npm/nostr-tools@2.10.4/+esm','https://esm.run/nostr-tools@2.10.4','https://esm.sh/nostr-tools@2.10.4'];
+    for(const u of srcs){try{nt=await import(u);if(nt&&nt.nip44)break;nt=null;}catch(_){}}
+    if(!nt){say('Could not load the Nostr library. Check that your phone has internet (mobile data or Wi-Fi with internet), then try again.');return;}
     const sk=nt.generateSecretKey(),pk=nt.getPublicKey(sk);
     const rel='wss://relay.nsec.app',sec=Math.random().toString(36).slice(2,12);
     const uri='nostrconnect://'+pk+'?relay='+encodeURIComponent(rel)+'&secret='+sec+'&name=MiniBit&perms=get_public_key';

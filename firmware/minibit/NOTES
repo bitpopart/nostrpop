@@ -1,1 +1,1 @@
-Moods now animate (blinking, breathing, tears, heartbeat, chewing). Voice test build: shows 'Recorded OK' before sending, and sends with lower Wi-Fi power.
+Clave connect: loads the Nostr library from several sources and explains when none works.
