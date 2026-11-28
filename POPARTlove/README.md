@@ -139,3 +139,7 @@ The card fan in the page header also shows 3 random cards and swaps one every 4 
 ## Shop products
 
 Admin, "Shop products": add products with a link (for example a Redbubble product page), a name, price and picture. Press "Get picture and name from the link" and the worker (`POST /api/product-lookup`, admin only, signed) reads the page's og:image, title, description and price, and the admin stores the picture on the site (same storage as other pictures). If a shop blocks the worker, paste the direct link of a picture, or upload your own. Products live in `/api/catalog?kind=shop`, show on the Shop page under "More from the shop" (hidden while empty), and can be ticked into collections (`shop` list on each collection) where they show under "Products" and link to the shop.
+
+## Pay with card (Stripe)
+
+Make a Payment Link in the Stripe dashboard (Payment Links, one per card or product), then paste it in admin in the card's "Shop link" cell or a product's link field. Links on buy.stripe.com or checkout.stripe.com get a "Pay with card" button, and the "Pay with card" panel on the Shop page appears when at least one exists. Stripe takes the payment and pays out to your bank. No Stripe keys are stored on the site.

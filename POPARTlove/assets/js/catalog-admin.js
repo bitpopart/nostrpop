@@ -51,7 +51,7 @@
     var dig = document.createElement("select");
     [["", "No digital file"], ["free", "Free download"], ["paid", "Paid download (buyer needs a code)"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; dig.appendChild(op); });
     var grid = el("div", "ev-grid");
-    (free ? [["Name", title], ["Category", cat]] : shop ? [["Product link (where people buy it)", link], ["Name", title], ["Status", status], ["Price", price]] : [["Name", title], ["Status", status], ["Price", price], ["Payment or shop link", link], ["Digital file to print at home", dig]]).forEach(function (p) { grid.appendChild(field(p[0], p[1])); });
+    (free ? [["Name", title], ["Category", cat]] : shop ? [["Product link or Stripe Payment Link (where people buy it)", link], ["Name", title], ["Status", status], ["Price", price]] : [["Name", title], ["Status", status], ["Price", price], ["Payment or shop link (a Stripe Payment Link works)", link], ["Digital file to print at home", dig]]).forEach(function (p) { grid.appendChild(field(p[0], p[1])); });
     var h3 = el("h3", "", "Add a " + one);
     form.appendChild(h3); form.appendChild(grid);
     var pull = el("button", "btn yellow", "Get picture and name from the link"); pull.type = "button"; var pullMsg = el("p", "form-msg"); pullMsg.setAttribute("role", "status");

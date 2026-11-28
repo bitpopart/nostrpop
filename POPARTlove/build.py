@@ -493,7 +493,8 @@ def where_html(online, offline, url, status, in_shop=False):
         return ""
     # online chip: external shop url when set, else the shop page (plain label on the shop page itself)
     if url:
-        on = f'<a class="tag where" data-where="online" href="{escape(url)}" target="_blank" rel="noopener">{ICON_CART} Buy online</a>'
+        label = "Pay with card" if re.match(r"https://(buy|checkout)\.stripe\.com/", url) else "Buy online"
+        on = f'<a class="tag where" data-where="online" href="{escape(url)}" target="_blank" rel="noopener">{ICON_CART} {label}</a>'
     elif in_shop:
         on = f'<a class="tag where" data-where="online">{ICON_CART} Online</a>'
     else:
@@ -914,6 +915,10 @@ def build_pages():
     shop = page_head("Shop", "Everything to collect, protect and show off your POPART cards.") + f"""
 <section class="section"><div class="container">
   <p class="notice"><strong>Cards are sold online and at events.</strong> Use the Online button on a card to buy it in the shop, or find a card at a pop-up event, see <a href="/popup/">PopUp</a> for the next one. You can pay with Bitcoin, of course. Join the newsletter in the footer to hear first.</p>
+  <div class="panel free-promo" style="margin-top:1.4rem" id="pay" hidden>
+    <h2>Pay with card</h2>
+    <p>Buttons that say <strong>Pay with card</strong> open a secure Stripe checkout. Pay with a credit card, debit card, Apple Pay, Google Pay or iDEAL, depending on your country. Stripe handles your payment details, we never see them.</p>
+  </div>
   <div class="panel yellow free-promo" style="margin-top:1.4rem">
     <h2>Free downloads</h2>
     <p>Wallpapers, coloring pages, printables and more. Free for everyone who loves pop art.</p>

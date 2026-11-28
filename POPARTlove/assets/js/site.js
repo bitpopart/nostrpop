@@ -104,7 +104,8 @@ window.popartRefreshStock = function () {
         var out = s.status === "sold-out";
         if (online) {
           online.hidden = out || s.online === false;
-          if (s.url) { online.setAttribute("href", s.url); online.setAttribute("target", "_blank"); online.setAttribute("rel", "noopener"); online.lastChild.textContent = " Buy online"; }
+          if (s.url) { online.setAttribute("href", s.url); online.setAttribute("target", "_blank"); online.setAttribute("rel", "noopener"); if (/^https:\/\/(buy|checkout)\.stripe\.com\//i.test(s.url)) { var pp = document.getElementById("pay"); if (pp) pp.hidden = false; }
+          online.lastChild.textContent = /^https:\/\/(buy|checkout)\.stripe\.com\//i.test(s.url) ? " Pay with card" : " Buy online"; }
         }
         if (offline) offline.hidden = out || s.offline === false;
       }
