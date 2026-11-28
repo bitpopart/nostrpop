@@ -1,26 +1,26 @@
 {
- "version": "0.5.6",
+ "version": "0.5.7",
  "date": "2026-11-28",
- "notes": "Voice debug build: every step after recording is shown on screen with free memory, to find where it stops.",
+ "notes": "Safer restart: longer display reset after a crash and a retry if the display does not start. Voice steps are also remembered across a restart.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.5.6/bootloader.bin",
+   "path": "0.5.7/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.5.6/partitions.bin",
+   "path": "0.5.7/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.5.6/app.bin",
+   "path": "0.5.7/app.bin",
    "offset": 65536,
-   "sha256": "9502829f910ebae00a2bfd64a8c46b02ed91b6fa1b5d4cdeb9ed5d8d9849542a"
+   "sha256": "6fddb568850a49d6b807da893648519bbc82be271f1f7f82a29b104d2e07e534"
   },
   {
-   "path": "0.5.6/screens.bin.gz",
+   "path": "0.5.7/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
