@@ -72,12 +72,14 @@ const CloudAppViewer = lazy(() => import("./pages/CloudAppViewer"));
 const Gallery = lazy(() => import("./pages/Gallery"));
 const IconDownloads = lazy(() => import("./pages/IconDownloads"));
 const Zapper = lazy(() => import("./pages/Zapper"));
+const Tribe = lazy(() => import("./pages/Tribe"));
 const ZapWall = lazy(() => import("./pages/ZapWall"));
 const JustB = lazy(() => import("./pages/JustB"));
 const Rare = lazy(() => import("./pages/Rare"));
 const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 const TCG = lazy(() => import("./pages/TCG"));
 const BitBot = lazy(() => import("./pages/BitBot"));
+const NFC = lazy(() => import("./pages/NFC"));
 const BitBotCrowdfunding = lazy(() => import("./pages/BitBotCrowdfunding"));
 const MiniBit = lazy(() => import("./pages/MiniBit"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -180,6 +182,8 @@ export function AppRouter() {
         <Route path="/gallery" element={<LayoutIframe><Gallery /></LayoutIframe>} />
         {/* Zapper — ZAPPER zap lamps updates & control, inline under the site menu/footer */}
         <Route path="/zapper" element={<Layout><Zapper /></Layout>} />
+        {/* TriBe — black and white brand page with USB device flasher, inline under the site menu/footer */}
+        <Route path="/tribe" element={<Layout><Tribe /></Layout>} />
         {/* Zapwall — Stream Road live channels & zap walls, inline under the site menu/footer */}
         <Route path="/zapwall" element={<Layout><ZapWall /></Layout>} />
         {/* Just B — Mystery Box, inline under the site menu/footer */}
@@ -197,6 +201,8 @@ export function AppRouter() {
         <Route path="/bitbot/guide" element={<Layout><BitBot /></Layout>} />
         {/* BitBot crowdfunding — campaign page, inline under the site menu/footer */}
         <Route path="/bitbot/crowdfunding" element={<Layout><BitBotCrowdfunding /></Layout>} />
+        {/* NFC — BitPopArt NFC keychains promo page, inline under the site menu/footer */}
+        <Route path="/nfc" element={<Layout><NFC /></Layout>} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="/:slug" element={<Layout><CustomPage /></Layout>} />
         <Route path="*" element={<Layout><NotFound /></Layout>} />

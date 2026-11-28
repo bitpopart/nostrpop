@@ -68,3 +68,7 @@
 .mbp a.tlink{display:block;text-decoration:none;color:#141414;transition:transform .12s cubic-bezier(.34,1.56,.64,1),box-shadow .12s}
 .mbp a.tlink:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 #f7931a}
 .mbp a.tlink:focus-visible{outline:3px solid #141414;outline-offset:3px}
+
+.mbp .flashsec{margin:46px 0 0}
+.mbp .flashsec h2{font:500 14px/1 'MBP JBM',monospace;letter-spacing:.24em;text-transform:uppercase;color:#6e6d68;margin:0 0 16px}
+.mbp .flash{--fl-bg:#fbfaf7;--fl-panel:#efeeea;--fl-ink:#141414;--fl-accent:#f7931a;--fl-muted:#6e6d68;--fl-head:'MBP Inter',sans-serif;--fl-mono:'MBP JBM',monospace;--fl-radius:14px;--fl-btn-radius:8px;--fl-shadow:6px 6px 0 #f7931a}

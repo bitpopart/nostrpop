@@ -1,0 +1,137 @@
+[
+ {
+  "version": "0.4.5",
+  "date": "2026-11-27",
+  "notes": "Real weather for Sneek over Wi-Fi (Open-Meteo): temperature, conditions, rain chance, wind, feels like. Tap the Updated line to refresh.",
+  "app": "0.4.5/app.bin",
+  "full": "0.4.5/full.bin",
+  "sha256_app": "602ca68325c99c14b3fc6c24b6c76249fe78b59dfdd8574e2d86122a2acf5346",
+  "sha256_full": "b3ab8128260640d4315b11ab24c4633424d34cf5ad871a170897d9e371e89a64"
+ },
+ {
+  "version": "0.4.4",
+  "date": "2026-11-27",
+  "notes": "Wi-Fi icon in the status bar when connected. Nostr step: QR opens a page on the board where you paste your npub (public key only), saved on the device.",
+  "app": "0.4.4/app.bin",
+  "full": "0.4.4/full.bin",
+  "sha256_app": "7aa0a6ac678c48970cde18f31ec18b370b1088e0d1388101cc417c631d40fa23",
+  "sha256_full": "23a5007c90090310238a9be6d146286afdb92bbbbb3fb78bba57a7a7b99da590"
+ },
+ {
+  "version": "0.4.3",
+  "date": "2026-11-27",
+  "notes": "Pick one scrolls by dragging, with momentum (12 workouts in one list). Bigger Wi-Fi QR plus setup network status and manual steps.",
+  "app": "0.4.3/app.bin",
+  "full": "0.4.3/full.bin",
+  "sha256_app": "7228764d144293a0d9b6d1f8a1baa1f92ecd233fa54f2da8580ffee94516b409",
+  "sha256_full": "fc71a94703620bbdf46451c5367b1fcb268b912eef0a258830c9e355bc58c19d"
+ },
+ {
+  "version": "0.4.2",
+  "date": "2026-11-27",
+  "notes": "Real Wi-Fi setup: scans networks, QR joins the board setup network, phone types the password, board connects and sets its clock from the internet.",
+  "app": "0.4.2/app.bin",
+  "full": "0.4.2/full.bin",
+  "sha256_app": "2388fcc50ccf3cd68231718812d5b3ce45d5d356477b932e36f98be8edaca478",
+  "sha256_full": "979c5b18f023408cd2d9e3a5afa8f4ef624a88d5a9ab181cb1e9afc30a04460e"
+ },
+ {
+  "version": "0.4.1",
+  "date": "2026-11-27",
+  "notes": "Menu icons drawn, text uses sharper Inter fonts.",
+  "app": "0.4.1/app.bin",
+  "full": "0.4.1/full.bin",
+  "sha256_app": "115cd5f119fa2f654972af9d5e7a033554a4cb16bfb33c0bb47df562c4b6cd12",
+  "sha256_full": "40f2c576683b61000dd56b59b32733a68c0fe4b863f5a2d1b3315bfabeb54499"
+ },
+ {
+  "version": "0.4.0",
+  "date": "2026-11-27",
+  "notes": "Fix: the display chip needs even-aligned writes, so small text, icons and the heart were missing. All screens now draw into a frame buffer and are sent aligned.",
+  "app": "0.4.0/app.bin",
+  "full": "0.4.0/full.bin",
+  "sha256_app": "6690755c6c83d76ce00856ee3a74667d8495cfe357738a505f7ff35c5202b7da",
+  "sha256_full": "5109dbb10c8894bff4cc53d271a7091659d2513b3148bd4195a48b5a82c75c86"
+ },
+ {
+  "version": "0.3.2",
+  "date": "2026-11-27",
+  "notes": "Brighter, thicker menu and microphone icons.",
+  "app": "0.3.2/app.bin",
+  "full": "0.3.2/full.bin",
+  "sha256_app": "8713e642db05638d5ad57bfcc4c04e2d3fdba1abe38eeaf024bd38d9861c2da8",
+  "sha256_full": "3dd996b6872f746eef4a62239425fe67c823781ea7417218f416143b50f39e6f"
+ },
+ {
+  "version": "0.3.1",
+  "date": "2026-11-27",
+  "notes": "Colour test removed. Layout shrunk with a safe margin so rounded corners and edges do not cut off content.",
+  "app": "0.3.1/app.bin",
+  "full": "0.3.1/full.bin",
+  "sha256_app": "3255ae2f669b427b68fb92ade91fed928be462c026d4e236e3004857a8bda709",
+  "sha256_full": "2ad603ed066175f84ed737ee337fd360f7c35f944ca9387997bd403b04131343"
+ },
+ {
+  "version": "0.3.0",
+  "date": "2026-11-27",
+  "notes": "All design screens: Home, Menu, workouts (reps, intervals, timers), Weather, Breathe, Food, Voice, Proof, Share, Setup and the mood faces. Touch and swipe to navigate, BOOT = back.",
+  "app": "0.3.0/app.bin",
+  "full": "0.3.0/full.bin",
+  "sha256_app": "f280b2d5381c785cf7e8ece387449a3cb63f07800cb880cd8e21ab94adc740af",
+  "sha256_full": "e3d29512e03eef12c868e47dbaab483501bbf89a2946d6634a6429eec834b5f5"
+ },
+ {
+  "version": "0.2.4",
+  "date": "2026-11-27",
+  "notes": "Safer boot settings (no PSRAM, DIO flash) in case the chip failed to start. Same status report over USB every 3 seconds.",
+  "app": "0.2.4/app.bin",
+  "full": "0.2.4/full.bin",
+  "sha256_app": "a43f46eb39e9bcb023a91cdbe7e1c80800477adbcb8562480593eaad3afe0361",
+  "sha256_full": "617932dd9a2b26bf6c23d2f981ea6591fac1ee58d97c01fe23d20789ea4a3689"
+ },
+ {
+  "version": "0.2.3",
+  "date": "2026-11-27",
+  "notes": "Diagnostic: repeats a status report over USB every 3 seconds (stage, memory, I2C devices, power chip) so the Monitor button always shows something.",
+  "app": "0.2.3/app.bin",
+  "full": "0.2.3/full.bin",
+  "sha256_app": "ed9e0403ee311f1249a1ea5e78c288e40746cb842d5c263866cda1b8ae144d2a",
+  "sha256_full": "5abf69f6c93fd09b3e0bba8bb250ca43a2c98575ad84bb2efba55a83464af6de"
+ },
+ {
+  "version": "0.2.2",
+  "date": "2026-11-27",
+  "notes": "Diagnostic build: colour test on start, power chip report over USB serial. Flasher page has a Monitor button.",
+  "app": "0.2.2/app.bin",
+  "full": "0.2.2/full.bin",
+  "sha256_app": "a4acd033fb5494da9fde20ce9d6b701999b021ca25268d82ff5efc1e9320d63a",
+  "sha256_full": "034665e1e5b8a11950cce378883190d16e2cdeb9c740895198b5dad56115045f"
+ },
+ {
+  "version": "0.2.1",
+  "date": "2026-11-27",
+  "notes": "Fixes the black screen: the display was set up with the wrong arguments. POWout UI: Home, Menu, Breathe picker, Calm, Box, 4-7-8.",
+  "app": "0.2.1/app.bin",
+  "full": "0.2.1/full.bin",
+  "sha256_app": "dd77f53c07dfc9c18c7f6e5596a5330398986c555b9318e7a2efb0ee86587361",
+  "sha256_full": "13021f41085455daa8638f3c91ffc9cae01e1f6b764f5224655833f02c1903df"
+ },
+ {
+  "version": "0.2.0",
+  "date": "2026-11-27",
+  "notes": "POWout UI on the AMOLED: Home, Menu, Breathe picker, Calm 4-6, Box 4-4-4-4, 4-7-8. Touch plus BOOT button as back.",
+  "app": "0.2.0/app.bin",
+  "full": "0.2.0/full.bin",
+  "sha256_app": "843f145fa2367278337b435205fb8e07a93f83f82bc79574dfcb81536924c9ac",
+  "sha256_full": "ffefa15de1db0392b41161ea37d6de640c21f347ec5b9f7e20afd0bc6373243d"
+ },
+ {
+  "version": "0.1.0",
+  "date": "2026-11-27",
+  "notes": "First test build: boots and prints its version over USB. No screen UI.",
+  "app": "0.1.0/app.bin",
+  "full": "0.1.0/full.bin",
+  "sha256_app": "28d058dc90c383d13e85ebdef97734bdccb41c564274dd958b99df81c83cc537",
+  "sha256_full": "ed6bc3e0c68913e637d7ed8a328feffe2f1278dde9fc80c2978c4661c6ed9cf7"
+ }
+]
