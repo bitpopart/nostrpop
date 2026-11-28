@@ -118,33 +118,38 @@ const cb=location.origin+'/npub?r=';
 document.getElementById('amber').href='nostrsigner:?compressionType=none&returnType=signature&type=get_public_key&appName=MiniBit&callbackUrl='+encodeURIComponent(cb);
 document.getElementById('amber').onclick=()=>say('Approve in Amber, you come back here when done.');
 const save=pk=>{location.href='/npub?r='+pk};
-document.getElementById('clave').onclick=async e=>{
-  e.preventDefault();
+const cl=document.getElementById('clave');cl.textContent='Preparing Clave link ...';
+(async()=>{
   try{
-    say('Loading ...');
     let nt=null;const srcs=['https://esm.sh/nostr-tools@2.10.4?bundle','https://cdn.jsdelivr.net/npm/nostr-tools@2.10.4/+esm','https://esm.run/nostr-tools@2.10.4','https://esm.sh/nostr-tools@2.10.4'];
     for(const u of srcs){try{nt=await import(u);if(nt&&nt.nip44)break;nt=null;}catch(_){}}
-    if(!nt){say('Could not load the Nostr library. Check that your phone has internet (mobile data or Wi-Fi with internet), then try again.');return;}
+    if(!nt){cl.textContent='Clave needs internet on your phone';say('Could not load the Nostr library. Use the paste option below, or check your internet connection.');return;}
     const sk=nt.generateSecretKey(),pk=nt.getPublicKey(sk);
     const rel='wss://relay.nsec.app',sec=Math.random().toString(36).slice(2,12);
-    const uri='nostrconnect://'+pk+'?relay='+encodeURIComponent(rel)+'&secret='+sec+'&name=MiniBit&perms=get_public_key';
-    const ws=new WebSocket(rel);let signer=null;
+    let signer=null,want=null,ws=null;
     const send=async(method,params)=>{const ck=nt.nip44.getConversationKey(sk,signer);const id=Math.random().toString(36).slice(2);
       const ev=nt.finalizeEvent({kind:24133,created_at:Math.floor(Date.now()/1000),tags:[['p',signer]],content:nt.nip44.encrypt(JSON.stringify({id,method,params}),ck)},sk);
       ws.send(JSON.stringify(['EVENT',ev]));return id;};
-    let want=null;
-    ws.onopen=()=>{ws.send(JSON.stringify(['REQ','c',{kinds:[24133],'#p':[pk],since:Math.floor(Date.now()/1000)-10}]));say('Opening Clave ... approve the connection there.');location.href=uri;};
-    ws.onmessage=async x=>{
-      const d=JSON.parse(x.data);if(d[0]!=='EVENT')return;const ev=d[2];
-      try{
-        const r=JSON.parse(nt.nip44.decrypt(ev.content,nt.nip44.getConversationKey(sk,ev.pubkey)));
-        if(!signer&&(r.result===sec||r.result==='ack')){signer=ev.pubkey;want=await send('get_public_key',[]);say('Connected, asking for your public key ...');}
-        else if(signer&&r.id===want&&/^[0-9a-f]{64}$/.test(r.result||'')){ws.close();save(r.result);}
-      }catch(_){}
+    const open=()=>{
+      ws=new WebSocket(rel);
+      ws.onopen=()=>ws.send(JSON.stringify(['REQ','c',{kinds:[24133],'#p':[pk],since:Math.floor(Date.now()/1000)-60}]));
+      ws.onmessage=async x=>{
+        const d=JSON.parse(x.data);if(d[0]!=='EVENT')return;const ev=d[2];
+        try{
+          const r=JSON.parse(nt.nip44.decrypt(ev.content,nt.nip44.getConversationKey(sk,ev.pubkey)));
+          if(!signer&&(r.result===sec||r.result==='ack')){signer=ev.pubkey;want=await send('get_public_key',[]);say('Connected, asking for your public key ...');}
+          else if(signer&&r.id===want&&/^[0-9a-f]{64}$/.test(r.result||'')){ws.close();save(r.result);}
+        }catch(_){}
+      };
+      ws.onerror=()=>say('Could not reach the relay. Check your internet connection.');
     };
-    ws.onerror=()=>say('Could not reach the relay. Check your internet connection.');
-  }catch(err){say('Something went wrong: '+err.message);}
-};
+    open();
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))open();});
+    cl.href='nostrconnect://'+pk+'?relay='+encodeURIComponent(rel)+'&secret='+sec+'&name=MiniBit&perms=get_public_key';
+    cl.textContent='Connect with Clave (iOS)';
+    cl.onclick=()=>say('Approve in Clave, then come back to this page. If nothing happens, use the paste option below.');
+  }catch(err){cl.textContent='Clave connect failed';say('Something went wrong: '+err.message);}
+})();
 )JS";
 static int b32v(char c) { const char *cs = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"; const char *p = strchr(cs, c); return (p && c) ? (int)(p - cs) : -1; }
 static bool npubToHex(const String &s, char *out) {   // bech32 npub1... -> 64 hex chars
@@ -191,7 +196,7 @@ static void handleKeyPage() {
   h += F("<p class=hint style='margin:0 0 14px'>Connect with a signer app. MiniBit only reads your public key and shows your incoming zaps. Your private key never leaves the signer.</p>"
          "<a class=btn id=amber href='#'>Connect with Amber (Android)</a><div style='height:10px'></div>"
          "<a class=btn id=clave href='#' style='background:#a77bff'>Connect with Clave (iOS)</a>"
-         "<p class=hint id=nmsg></p></div><script type=module>");
+         "<p class=hint id=nmsg></p><form method=GET action=/npub style='margin-top:16px'><label>Or paste your npub</label><input name=r placeholder='npub1...' autocapitalize=none autocorrect=off><button style='background:#28344a;color:#dce9ff'>Use this account</button></form></div><script type=module>");
   h += FPSTR(NOSTR_JS);
   h += F("</script>");
   h += pgTail();
