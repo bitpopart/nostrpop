@@ -1,31 +1,31 @@
 {
- "version": "0.5.3",
+ "version": "0.5.4",
  "date": "2026-11-28",
- "notes": "Voice fix: the button is now a round speaker icon, the recording no longer runs the device out of memory (zap listener pauses while you hold), and a hang now restarts the device with a message instead of a black screen.",
+ "notes": "Ask AI now sits on the first home page (Pay moved to page 2) and in the menu. This build shows each voice start-up step on screen to find where the black screen starts.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.5.3/bootloader.bin",
+   "path": "0.5.4/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.5.3/partitions.bin",
+   "path": "0.5.4/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.5.3/app.bin",
+   "path": "0.5.4/app.bin",
    "offset": 65536,
-   "sha256": "2efddcfb11b8d64109635365b58c891bb544746f1a62c4b8af4afde34419eef1"
+   "sha256": "a8da5db0dadf2979386f9194b2e90d129dd34294a91980b5f02315caf641a092"
   },
   {
-   "path": "0.5.3/screens.bin.gz",
+   "path": "0.5.4/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "d531089196bfe69542c577ad1f3f2fd6a8a09c718a7bfe8975e9357131090ae9",
+   "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
    "rawSize": 11509580,
-   "rawSha256": "1b954739ecc98d36031af48c0728f8657e46c4ae7115d76b45067d071da4763a"
+   "rawSha256": "521b7a4e516911e1c8cfee11e72892938b6e79f749e42d4bbbac46534373199d"
   }
  ]
 }
