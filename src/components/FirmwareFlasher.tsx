@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-
-const MANIFEST_URL = '/bitbot/minibit/firmware/manifest.json';
+import './FirmwareFlasher.css';
 
 type Part = { path: string; offset: number; sha256?: string; gz?: boolean; rawSha256?: string };
 type Manifest = { version: string; parts: Part[] };
@@ -38,10 +37,23 @@ function parseOffset(text: string): number | null {
 }
 
 /**
- * Web flasher for MiniBit (ESP32-S3). Uses the browser's Web Serial API
+ * Web flasher for the BitBot series. Uses the browser's Web Serial API
  * through esptool-js, so nothing is installed and nothing leaves the browser.
  */
-export function MiniBitFlasher() {
+export type FlasherProps = {
+  /** Shown in the texts, for example "MiniBit". */
+  name: string;
+  /** Manifest with the official build: { version, parts: [{ path, offset }] }. */
+  manifestUrl: string;
+  /** Folder the manifest's part paths are relative to, with a trailing slash. */
+  assetBase: string;
+  /** Only chips whose name matches are written to. */
+  chip: RegExp;
+  /** Human wording of the accepted chip, for example "an ESP32-S3". */
+  chipLabel: string;
+};
+
+export function FirmwareFlasher({ name, manifestUrl, assetBase, chip: chipRe, chipLabel }: FlasherProps) {
   const supported = typeof navigator !== 'undefined' && 'serial' in navigator;
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [manifestChecked, setManifestChecked] = useState(false);
@@ -56,7 +68,7 @@ export function MiniBitFlasher() {
 
   useEffect(() => {
     const ctl = new AbortController();
-    fetch(MANIFEST_URL, { signal: ctl.signal, cache: 'no-cache' })
+    fetch(manifestUrl, { signal: ctl.signal, cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: unknown) => {
         if (isManifest(j)) setManifest(j);
@@ -64,7 +76,7 @@ export function MiniBitFlasher() {
       .catch(() => undefined)
       .finally(() => setManifestChecked(true));
     return () => ctl.abort();
-  }, []);
+  }, [manifestUrl]);
 
   useEffect(() => {
     const el = logRef.current;
@@ -98,8 +110,8 @@ export function MiniBitFlasher() {
       });
       const chip = await loader.main();
       addLog(`Connected: ${chip}`);
-      if (!/ESP32-S3/i.test(chip)) {
-        throw new Error(`This is ${chip}. MiniBit uses an ESP32-S3, so nothing was written.`);
+      if (!chipRe.test(chip)) {
+        throw new Error(`This is ${chip}. ${name} uses ${chipLabel}, so nothing was written.`);
       }
       setPhase('flashing');
       addLog(`Writing ${label} ...`);
@@ -118,14 +130,14 @@ export function MiniBitFlasher() {
       await loader.after('hard_reset');
       setProgress(100);
       setPhase('done');
-      setMessage('Done. MiniBit restarts with the new firmware. You can unplug it now.');
+      setMessage(`Done. ${name} restarts with the new firmware. You can unplug it now.`);
     } catch (e) {
       setPhase('error');
       const text = e instanceof Error ? e.message : String(e);
       setMessage(
         /No port selected|cancel/i.test(text)
-          ? 'No device chosen. Pick MiniBit in the list to continue.'
-          : `${text} If MiniBit is not found, hold the BOOT button while plugging in USB, then try again.`,
+          ? `No device chosen. Pick ${name} in the list to continue.`
+          : `${text} If ${name} is not found, hold the BOOT button while plugging in USB, then try again.`,
       );
     } finally {
       try {
@@ -141,7 +153,7 @@ export function MiniBitFlasher() {
     try {
       const parts = await Promise.all(
         manifest.parts.map(async (p) => {
-          const r = await fetch(`/bitbot/minibit/firmware/${p.path}`);
+          const r = await fetch(`${assetBase}${p.path}`);
           if (!r.ok) throw new Error(`Could not download ${p.path}.`);
           let data: Uint8Array<ArrayBuffer> = new Uint8Array(await r.arrayBuffer());
           if (p.sha256 && (await sha256Hex(data)) !== p.sha256) {
@@ -180,7 +192,7 @@ export function MiniBitFlasher() {
       <div className="flash">
         <p className="fnote">
           Flashing needs Chrome or Edge on a computer (Web Serial). This browser does not offer it. Open this page in
-          Chrome or Edge, plug MiniBit in with USB-C and come back.
+          Chrome or Edge, plug {name} in with USB-C and come back.
         </p>
       </div>
     );
@@ -189,8 +201,8 @@ export function MiniBitFlasher() {
   return (
     <div className="flash">
       <ol className="fsteps">
-        <li>Plug MiniBit into your computer with USB-C.</li>
-        <li>Press a button below and choose MiniBit in the list that opens.</li>
+        <li>Plug {name} into your computer with USB-C.</li>
+        <li>Press a button below and choose {name} in the list that opens.</li>
         <li>Wait until it says Done. Do not unplug while it writes.</li>
       </ol>
 
@@ -200,7 +212,7 @@ export function MiniBitFlasher() {
           <>
             <div className="fd">Version {manifest.version}</div>
             <button className="fbtn" disabled={busy} onClick={flashOfficial}>
-              Flash MiniBit
+              Flash {name}
             </button>
           </>
         ) : (

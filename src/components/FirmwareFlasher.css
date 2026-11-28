@@ -1,0 +1,22 @@
+/* Shared look of the firmware flasher. Each page sets the --fl-* variables on .flash. */
+.flash{background-color:var(--fl-bg,#fff);border:2px solid var(--fl-ink,#141414);border-radius:var(--fl-radius,14px);padding:22px;box-shadow:var(--fl-shadow,none);display:flex;flex-direction:column;gap:16px;color:var(--fl-ink,#141414)}
+.flash .fsteps{margin:0;padding-left:26px;list-style:decimal;font:400 14px/1.7 var(--fl-mono,monospace)}
+.flash .fnote{margin:0;font:400 14px/1.6 var(--fl-mono,monospace)}
+.flash .fbox{border:2px solid var(--fl-ink,#141414);border-radius:12px;padding:16px 18px;background-color:var(--fl-panel,#efeeea)}
+.flash .fh{font:500 20px/1.1 var(--fl-head,sans-serif);letter-spacing:-.01em}
+.flash .fd{font:400 13px/1.6 var(--fl-mono,monospace);color:var(--fl-muted,#6e6d68);margin:8px 0 12px}
+.flash .frow{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.flash .frow input[type=file]{font:400 13px var(--fl-mono,monospace);max-width:100%}
+.flash .foff{display:flex;align-items:center;gap:8px;font:400 13px var(--fl-mono,monospace);text-transform:uppercase;letter-spacing:.06em}
+.flash .foff input{width:96px;font:400 14px var(--fl-mono,monospace);border:2px solid var(--fl-ink,#141414);border-radius:8px;padding:6px 8px;background-color:#fff;color:var(--fl-ink,#141414)}
+.flash .fbtn{font:500 13px/1 var(--fl-mono,monospace);letter-spacing:.08em;text-transform:uppercase;color:var(--fl-ink,#141414);background-color:var(--fl-accent,#f7931a);border:2px solid var(--fl-ink,#141414);border-radius:var(--fl-btn-radius,8px);padding:10px 16px;cursor:pointer;box-shadow:3px 3px 0 var(--fl-ink,#141414);transition:transform .12s,box-shadow .12s}
+.flash .fbtn:hover:not(:disabled){transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--fl-ink,#141414)}
+.flash .fbtn:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.flash .fchk{display:flex;align-items:center;gap:8px;font:400 13px var(--fl-mono,monospace)}
+.flash .fstat{display:flex;flex-direction:column;gap:10px}
+.flash .fbar{height:14px;border:2px solid var(--fl-ink,#141414);border-radius:8px;background-color:#fff;overflow:hidden}
+.flash .fbar span{display:block;height:100%;background-color:var(--fl-accent,#f7931a);transition:width .15s}
+.flash .fmsg{font:500 14px/1.5 var(--fl-mono,monospace)}
+.flash .fmsg.error{color:#b3261e}
+.flash .fmsg.done{color:#1a7f37}
+.flash .fstat pre{margin:0;max-height:180px;overflow:auto;background-color:#141414;color:#dce9ff;border-radius:8px;padding:10px 12px;font:400 12px/1.5 var(--fl-mono,monospace);white-space:pre-wrap}
