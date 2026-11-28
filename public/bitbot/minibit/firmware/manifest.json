@@ -1,26 +1,26 @@
 {
- "version": "0.5.5",
+ "version": "0.5.6",
  "date": "2026-11-28",
- "notes": "Phone page can connect a Nostr account through Amber (Android) or Clave (iOS); MiniBit then shows zaps sent to that account.",
+ "notes": "Voice debug build: every step after recording is shown on screen with free memory, to find where it stops.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.5.5/bootloader.bin",
+   "path": "0.5.6/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.5.5/partitions.bin",
+   "path": "0.5.6/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.5.5/app.bin",
+   "path": "0.5.6/app.bin",
    "offset": 65536,
-   "sha256": "873521d5e5fda8888d688fcfa12d557a198046848df76eb21b20b1f2a7fb9b2f"
+   "sha256": "9502829f910ebae00a2bfd64a8c46b02ed91b6fa1b5d4cdeb9ed5d8d9849542a"
   },
   {
-   "path": "0.5.5/screens.bin.gz",
+   "path": "0.5.6/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
