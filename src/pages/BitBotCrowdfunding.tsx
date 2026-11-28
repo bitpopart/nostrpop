@@ -112,8 +112,8 @@ export default function BitBotCrowdfunding() {
             name="BitBot"
             manifestUrl="/bitbot/firmware/manifest.json"
             assetBase="/bitbot/firmware/"
-            chip={/ESP32/i}
-            chipLabel="an ESP32 chip"
+            chip={/ESP32-S3/i}
+            chipLabel="an ESP32-S3"
           />,
           flasherMount,
         )}
