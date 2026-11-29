@@ -80,6 +80,7 @@ const WhatsNew = lazy(() => import("./pages/WhatsNew"));
 const TCG = lazy(() => import("./pages/TCG"));
 const BitBot = lazy(() => import("./pages/BitBot"));
 const NFC = lazy(() => import("./pages/NFC"));
+const Pins = lazy(() => import("./pages/Pins"));
 const BitBotCrowdfunding = lazy(() => import("./pages/BitBotCrowdfunding"));
 const MiniBit = lazy(() => import("./pages/MiniBit"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -203,6 +204,8 @@ export function AppRouter() {
         <Route path="/bitbot/crowdfunding" element={<Layout><BitBotCrowdfunding /></Layout>} />
         {/* NFC — BitPopArt NFC keychains promo page, inline under the site menu/footer */}
         <Route path="/nfc" element={<Layout><NFC /></Layout>} />
+        {/* Pins — Zapicon pins promo page, inline under the site menu/footer */}
+        <Route path="/pins" element={<Layout><Pins /></Layout>} />
         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
         <Route path="/:slug" element={<Layout><CustomPage /></Layout>} />
         <Route path="*" element={<Layout><NotFound /></Layout>} />

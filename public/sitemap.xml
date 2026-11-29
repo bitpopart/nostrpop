@@ -260,6 +260,13 @@
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>
   </url>
+  <!-- Zapicon Pins -->
+  <url>
+    <loc>https://bitpopart.com/pins</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
   <!-- NFC Keychains -->
   <url>
     <loc>https://bitpopart.com/nfc</loc>
