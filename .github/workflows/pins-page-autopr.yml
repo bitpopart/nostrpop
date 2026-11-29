@@ -1,8 +1,9 @@
 name: Pins page auto PR
 
-# Every push to the pins-page branch is built. If the build passes, a pull
-# request to main is opened (or reused) and merged, and the Pages deploy is
-# started, so the page goes live at bitpopart.com/pins without manual steps.
+# Every push to the pins-page branch is built. If the build passes, the branch
+# is merged into main and the Pages deploy is started, so the page goes live at
+# bitpopart.com/pins without manual steps. (The repository does not allow
+# GitHub Actions to create pull requests, so this merges directly.)
 # The page itself lives in public/pins-app/index.html. Pushes made with
 # GITHUB_TOKEN do not trigger other workflows, so the deploy is started
 # explicitly.
@@ -41,30 +42,24 @@ jobs:
       - name: Build check
         run: npm run build:ci
 
-      - name: Open or reuse the pull request
-        id: pr
+      - name: Merge into main
+        id: merge
         run: |
           set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          SHA=$(git rev-parse HEAD)
           git fetch origin main
-          AHEAD=$(git rev-list --count origin/main..HEAD)
+          AHEAD=$(git rev-list --count origin/main..$SHA)
           if [ "$AHEAD" = "0" ]; then
             echo "Nothing new on $BRANCH, skipping."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          NUM=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')
-          if [ -z "$NUM" ]; then
-            gh pr create --base main --head "$BRANCH" \
-              --title "Pins page update" \
-              --body "Automatic pull request for the Zapicon pins page (bitpopart.com/pins)."
-            NUM=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number')
-          fi
-          echo "num=$NUM" >> "$GITHUB_OUTPUT"
-
-      - name: Merge
-        if: steps.pr.outputs.skip != 'true'
-        run: gh pr merge "${{ steps.pr.outputs.num }}" --merge
+          git checkout -B main origin/main
+          git merge --no-ff -m "Merge $BRANCH (Zapicon pins page update)" "$SHA"
+          git push origin main
 
       - name: Start the Pages deploy
-        if: steps.pr.outputs.skip != 'true'
+        if: steps.merge.outputs.skip != 'true'
         run: gh workflow run deploy.yml --ref main
