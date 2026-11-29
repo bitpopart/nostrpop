@@ -386,6 +386,14 @@ export function JustBAdmin() {
         next,
         `Added ${added.length} code${added.length === 1 ? '' : 's'} and published — /b now verifies them (hashes only, the codes themselves never reach Nostr).`,
       );
+      // A code with no item + number has nothing for VERIFY MY ITEM to match
+      // against, so it would silently fail on /b. Say so instead.
+      const orphans = added.length - addedItems.length;
+      if (orphans > 0) {
+        toast.warning(
+          `${orphans} of those ${orphans === 1 ? 'has' : 'have'} no item and number, so VERIFY MY ITEM on /b cannot match ${orphans === 1 ? 'it' : 'them'}. Give each row three columns: item, number, code — e.g. 3d-b-beautiful, 1, ZA8F-36F8-FMGE`,
+        );
+      }
     } catch (e) {
       toast.error('Could not hash the codes: ' + (e instanceof Error ? e.message : String(e)));
     } finally {

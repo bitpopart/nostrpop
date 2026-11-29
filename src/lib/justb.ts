@@ -489,6 +489,23 @@ export function normalizeJustBCode(code: string): string {
 }
 
 /**
+ * Clean one cell of a pasted or uploaded row.
+ *
+ * Spreadsheet exports (Excel, Numbers, Google Sheets) wrap cells in double
+ * quotes and put a UTF-8 BOM on the first cell of the file. Without stripping
+ * those, a number cell arrives as `"1"` instead of `1`, fails the digit test,
+ * and the row loses its item and serial number — so the code is stored but
+ * VERIFY MY ITEM on /b can never match it.
+ */
+function cleanCell(cell: string): string {
+  return cell
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .replace(/^["']+|["']+$/g, '')
+    .trim();
+}
+
+/**
  * Pull claim codes out of pasted text. Handles one code per line, but also
  * rows pasted from a spreadsheet (e.g. "3d-b-beautiful<TAB>1<TAB>ZA8F-36F8-FMGE")
  * and sheet titles: if the text contains codes shaped like XXXX-XXXX-XXXX they
@@ -500,7 +517,7 @@ export function extractJustBCodes(text: string): string[] {
     ? shaped
     : text
         .split(/\r?\n/)
-        .map((line) => line.split(/[\t,;]/).map((c) => c.trim()).filter(Boolean).pop() ?? '')
+        .map((line) => line.split(/[\t,;]/).map(cleanCell).filter(Boolean).pop() ?? '')
         .filter(Boolean);
   return Array.from(new Set(found.map((c) => normalizeJustBCode(c))));
 }
@@ -527,7 +544,7 @@ export function extractJustBCodeRows(text: string): JustBCodeRow[] {
     if (!m) continue;
     any = true;
     const code = normalizeJustBCode(m[0]);
-    const cells = line.split(/[\t,;]/).map((c) => c.trim()).filter(Boolean);
+    const cells = line.split(/[\t,;]/).map(cleanCell).filter(Boolean);
     const num = cells.find((c) => /^\d{1,6}$/.test(c));
     const name = cells.find((c) => !re.test(c) && !/^\d+$/.test(c));
     let item: string | undefined;
