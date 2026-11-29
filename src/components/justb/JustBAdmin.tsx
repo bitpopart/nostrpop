@@ -358,26 +358,49 @@ export function JustBAdmin() {
     setHashing(true);
     try {
       const existing = new Set(config.codes?.hashes ?? []);
+      // Hashes that are stored but have no item + number, so the ledger cannot
+      // match them. Re-uploading a fixed file should repair those in place
+      // rather than skipping them as duplicates.
+      const haveItem = new Set((config.codes?.items ?? []).map((i) => i.h));
       const added: string[] = [];
       const addedItems: JustBCodeItem[] = [];
+      const repaired: JustBCodeItem[] = [];
       for (const r of raw) {
         if (existing.size + added.length >= MAX_JUSTB_CODES) break;
         const h = await justbHashCode(r.code);
         if (!existing.has(h) && !added.includes(h)) {
           added.push(h);
           if (r.item && r.n) addedItems.push({ h, item: r.item, n: r.n });
+        } else if (r.item && r.n && !haveItem.has(h) && !repaired.some((x) => x.h === h)) {
+          repaired.push({ h, item: r.item, n: r.n });
         }
       }
-      if (added.length === 0) {
+      if (added.length === 0 && repaired.length === 0) {
         toast.info('All codes you entered are already stored (or the registry is at its cap).');
         setCodeInput('');
+        return;
+      }
+      if (added.length === 0) {
+        const next: JustBData = {
+          ...config,
+          codes: {
+            hashes: config.codes?.hashes ?? [],
+            items: [...(config.codes?.items ?? []), ...repaired],
+          },
+        };
+        setConfig(next);
+        setCodeInput('');
+        publish(
+          next,
+          `Linked ${repaired.length} stored code${repaired.length === 1 ? '' : 's'} to their item and number — VERIFY MY ITEM on /b can match ${repaired.length === 1 ? 'it' : 'them'} now.`,
+        );
         return;
       }
       const next: JustBData = {
         ...config,
         codes: {
           hashes: [...(config.codes?.hashes ?? []), ...added],
-          items: [...(config.codes?.items ?? []), ...addedItems],
+          items: [...(config.codes?.items ?? []), ...repaired, ...addedItems],
         },
       };
       setConfig(next);
