@@ -11,6 +11,312 @@
     "set": "PeepPops",
     "thumb": "thumbs/fizz.png",
     "app": "fw/0.7.2/fizz/app.bin",
+    "appSha256": "80363a123e693ce04b14a2e7d9c94e3bfc1419b860f6b949fe112729361af26d",
+    "full": "fw/0.7.2/fizz/full.bin",
+    "fullSha256": "09d13a5a34b54e84fea84258dd2e3b098de533169448b032a37177e545464721"
+   },
+   "uno": {
+    "name": "Uno",
+    "set": "PeepPops",
+    "thumb": "thumbs/uno.png",
+    "app": "fw/0.7.2/uno/app.bin",
+    "appSha256": "f77be8d13d18f9602caf98a89febd33d756760782829fa2c3d4082faa85d86e9",
+    "full": "fw/0.7.2/uno/full.bin",
+    "fullSha256": "6ced0dacc23d7d5fb7de67dad9098f30c1bb59ade07099e1a245100575f5b801"
+   },
+   "zig": {
+    "name": "Zig",
+    "set": "PeepPops",
+    "thumb": "thumbs/zig.png",
+    "app": "fw/0.7.2/zig/app.bin",
+    "appSha256": "f8c74bc177f9087122a8216385bb9bcb5ef47feb37161f5429ec7a41a9b9004e",
+    "full": "fw/0.7.2/zig/full.bin",
+    "fullSha256": "4eb8cb850fa5251ae3debd7043a25c50db44a5b80388460e40bc91a07b3faaea"
+   },
+   "buck": {
+    "name": "Buck",
+    "set": "Poopies",
+    "thumb": "thumbs/buck.png",
+    "app": "fw/0.7.2/buck/app.bin",
+    "appSha256": "6db5fc64830017b8f3274716480b4a879571c82ad1cc2e30441773c62007af31",
+    "full": "fw/0.7.2/buck/full.bin",
+    "fullSha256": "e1c05f7d1617a02025b06c2a0fe896c3dee31f6fecbfb79a4e74125575b2c0f0"
+   },
+   "burp": {
+    "name": "Burp",
+    "set": "Poopies",
+    "thumb": "thumbs/burp.png",
+    "app": "fw/0.7.2/burp/app.bin",
+    "appSha256": "731f31ba6b54d772ff90a134c1e972b7ea5b6fae1c92650ba1db12270c9296a2",
+    "full": "fw/0.7.2/burp/full.bin",
+    "fullSha256": "3dd4d480f146555e68a40875af324ced83f2989248ffac863b00c7b23f13466d"
+   },
+   "snicker": {
+    "name": "Snicker",
+    "set": "Poopies",
+    "thumb": "thumbs/snicker.png",
+    "app": "fw/0.7.2/snicker/app.bin",
+    "appSha256": "16e596fbde521a7257b98e851da44b4fc7acde303006b6ec46387ccd4b46ecff",
+    "full": "fw/0.7.2/snicker/full.bin",
+    "fullSha256": "964e0216b7f7eac904fef71f459bf8da9bf8bb661f34e44fa970b06095b8637c"
+   },
+   "chomp": {
+    "name": "Chomp",
+    "set": "Poopies",
+    "thumb": "thumbs/chomp.png",
+    "app": "fw/0.7.2/chomp/app.bin",
+    "appSha256": "d0d3ddb191075665db27a8b2055c541b930ebe82106c2dd32d6c769b3b632318",
+    "full": "fw/0.7.2/chomp/full.bin",
+    "fullSha256": "aa823c2bc4b1ccef4873a79109ada35370fe44cfbce7a5a9e360ddc58daa43ba"
+   },
+   "drool": {
+    "name": "Drool",
+    "set": "Poopies",
+    "thumb": "thumbs/drool.png",
+    "app": "fw/0.7.2/drool/app.bin",
+    "appSha256": "c8bd1cfb01b05e2c8ea9b2abc63b4e272103f87d6e56553a56e29a4b630a3f64",
+    "full": "fw/0.7.2/drool/full.bin",
+    "fullSha256": "1586d20632236e2d66b1fa16e79b91266584be5b500907c02b7b1596f27e3014"
+   },
+   "heli": {
+    "name": "Heli",
+    "set": "UniPops",
+    "thumb": "thumbs/heli.png",
+    "app": "fw/0.7.2/heli/app.bin",
+    "appSha256": "b4a2454823eaa229e7f89ee51392183b120708a5e27e1417a734298e959eb8c9",
+    "full": "fw/0.7.2/heli/full.bin",
+    "fullSha256": "f2f2b582aa8f0cbcb52592ea5e4b015da4e4a580e9918bd147581549be88271e"
+   },
+   "bloop": {
+    "name": "Bloop",
+    "set": "UniPops",
+    "thumb": "thumbs/bloop.png",
+    "app": "fw/0.7.2/bloop/app.bin",
+    "appSha256": "e566861f34afacd46336dee7d9e3278e2ddc35ecd384cf91e7bda0e57acae314",
+    "full": "fw/0.7.2/bloop/full.bin",
+    "fullSha256": "00b46d9be3f39e6fb2a3dfa647bd516f3838a89710d03f50ade59b3251fca298"
+   },
+   "chili": {
+    "name": "Chili",
+    "set": "UniPops",
+    "thumb": "thumbs/chili.png",
+    "app": "fw/0.7.2/chili/app.bin",
+    "appSha256": "b8e52f941278bbc132c26b85ca513e7514906c74e272dd5dcec4fdb7fb04a67f",
+    "full": "fw/0.7.2/chili/full.bin",
+    "fullSha256": "3942719d8e3bb455d7b004d15d67daed65a5f1e664f1564e4cf4de0aff81529b"
+   },
+   "giggle": {
+    "name": "Giggle",
+    "set": "UniPops",
+    "thumb": "thumbs/giggle.png",
+    "app": "fw/0.7.2/giggle/app.bin",
+    "appSha256": "f42e62353ce18c5c4cf9933053dcc1668056f7139544c51a624f8bedaa3c6b7e",
+    "full": "fw/0.7.2/giggle/full.bin",
+    "fullSha256": "94e78dfb366c352fbb770bb44a5370568d87203aa3f24838ff6bd8ee9ca632b7"
+   },
+   "smooch": {
+    "name": "Smooch",
+    "set": "UniPops",
+    "thumb": "thumbs/smooch.png",
+    "app": "fw/0.7.2/smooch/app.bin",
+    "appSha256": "2b771776b5b0014b7d8389694b9abcf3dc470c4e2af01512e69f403876ed02b1",
+    "full": "fw/0.7.2/smooch/full.bin",
+    "fullSha256": "0b0f41d1d143d74e08abeb53900c98e6ff64def38a937e89b4efb492d6d1c939"
+   },
+   "razz": {
+    "name": "Razz",
+    "set": "UniPops",
+    "thumb": "thumbs/razz.png",
+    "app": "fw/0.7.2/razz/app.bin",
+    "appSha256": "7950b71c3018539814f782a77774eaa52c72ec22c7da195378961ed7701a7fc2",
+    "full": "fw/0.7.2/razz/full.bin",
+    "fullSha256": "8f842b4aa5893fb310b5a4fd1434935718ad940f811d5114b01cebeefdfba009"
+   },
+   "pling": {
+    "name": "Pling",
+    "set": "Monsterlings",
+    "thumb": "thumbs/pling.png",
+    "app": "fw/0.7.2/pling/app.bin",
+    "appSha256": "19346bcfe7e35a01d6d819bf9d3b21025bd504e87c71ae6f6f91c81e83c701fd",
+    "full": "fw/0.7.2/pling/full.bin",
+    "fullSha256": "8c963af20d21a1e8e215e33ed913e007161cdadb17d00abba846c9e455452b12"
+   },
+   "fang": {
+    "name": "Fang",
+    "set": "Monsterlings",
+    "thumb": "thumbs/fang.png",
+    "app": "fw/0.7.2/fang/app.bin",
+    "appSha256": "bfed190303e800bb74d50f6684adfe43ee4b24998dac199c7503b6ab873ac1a3",
+    "full": "fw/0.7.2/fang/full.bin",
+    "fullSha256": "4c5dbfabcaec96b90b09c856e46f5278302c3176b1477eaf285d92c091174685"
+   },
+   "gem": {
+    "name": "Gem",
+    "set": "Monsterlings",
+    "thumb": "thumbs/gem.png",
+    "app": "fw/0.7.2/gem/app.bin",
+    "appSha256": "3b3ed44d8050d789c7b090c742106c132a886ea63712a7c091a5cbb71b76941c",
+    "full": "fw/0.7.2/gem/full.bin",
+    "fullSha256": "bd662ffd18fe37cc1fccf5fa64522735c7af955ec6c691183c84da279ba94e97"
+   },
+   "jab": {
+    "name": "Jab",
+    "set": "Monsterlings",
+    "thumb": "thumbs/jab.png",
+    "app": "fw/0.7.2/jab/app.bin",
+    "appSha256": "0e289acb31dfe12d14f89195fdaa432eac3bda3a459773fd019e837c99090dd7",
+    "full": "fw/0.7.2/jab/full.bin",
+    "fullSha256": "b473509d3e1abb952b8663ed98863e343051bd9fb477649a9608e8c8efcab221"
+   },
+   "lumo": {
+    "name": "Lumo",
+    "set": "Monsterlings",
+    "thumb": "thumbs/lumo.png",
+    "app": "fw/0.7.2/lumo/app.bin",
+    "appSha256": "acd1035b18cc3d87f02bff4ae3df1cff12596e21486abd9db1eccfc49ee2e74b",
+    "full": "fw/0.7.2/lumo/full.bin",
+    "fullSha256": "70e91fa5d278dea149a9c700a7cf519b1d273a629d4c684f6775d9d6cdce7ef5"
+   },
+   "mimi": {
+    "name": "Mimi",
+    "set": "Lovelings",
+    "thumb": "thumbs/mimi.png",
+    "app": "fw/0.7.2/mimi/app.bin",
+    "appSha256": "4503de95fe192d5bcf9b4e2c5bbd053cbe061ec98992ed2f7722a8f4cccbcef1",
+    "full": "fw/0.7.2/mimi/full.bin",
+    "fullSha256": "343b9568738be3e8f8df56a50630eb27216f54dfd1848a217b8d7da7677d7831"
+   },
+   "jay": {
+    "name": "Jay",
+    "set": "Lovelings",
+    "thumb": "thumbs/jay.png",
+    "app": "fw/0.7.2/jay/app.bin",
+    "appSha256": "b0e57cca23bd0f60281ed3b6a6354c02cc2efbf050d69a1ea92a2671ca16410f",
+    "full": "fw/0.7.2/jay/full.bin",
+    "fullSha256": "31c9f8d73b724d10359bdb5fe0171a05bf5498a8c3930c9403eaeab3a4de76ad"
+   },
+   "blu": {
+    "name": "Blu",
+    "set": "Lovelings",
+    "thumb": "thumbs/blu.png",
+    "app": "fw/0.7.2/blu/app.bin",
+    "appSha256": "caf0fa69ef889a24a38c6fcf7b548d6871d64fe610141c1c8d905025ae83abbe",
+    "full": "fw/0.7.2/blu/full.bin",
+    "fullSha256": "a72e9565897ee61a886ec7801ee70b58b0378e29d4499057599c61417747b1ba"
+   },
+   "bun": {
+    "name": "Bun",
+    "set": "Joylings",
+    "thumb": "thumbs/bun.png",
+    "app": "fw/0.7.2/bun/app.bin",
+    "appSha256": "b44a6e872f026fbe1059a796db9466b55510e2d2f48067dcea8e54df68d207a0",
+    "full": "fw/0.7.2/bun/full.bin",
+    "fullSha256": "71ce385d86ea20bce1f328e8f9e4dc083770a2c7f25fff5bea5e3dbda6cf6e3c"
+   },
+   "dax": {
+    "name": "Dax",
+    "set": "Joylings",
+    "thumb": "thumbs/dax.png",
+    "app": "fw/0.7.2/dax/app.bin",
+    "appSha256": "42ecdccef66cbf61bf311c82694b63aadba235ded9dad7fef990c7c6ad84244e",
+    "full": "fw/0.7.2/dax/full.bin",
+    "fullSha256": "e4e54e5fb64935a3df77858d18958ec607df909e85e50201ffe138598fb01990"
+   },
+   "flap": {
+    "name": "Flap",
+    "set": "Joylings",
+    "thumb": "thumbs/flap.png",
+    "app": "fw/0.7.2/flap/app.bin",
+    "appSha256": "b877b4df1ec028ad7a53d53d4c99385210feeee0426149016d663234e47c1a3d",
+    "full": "fw/0.7.2/flap/full.bin",
+    "fullSha256": "bf4906e5c2c23bfa96ba6d987e1f41073a1ecfaafda1770067eee41eed6c66f5"
+   },
+   "slurp": {
+    "name": "Slurp",
+    "set": "Joylings",
+    "thumb": "thumbs/slurp.png",
+    "app": "fw/0.7.2/slurp/app.bin",
+    "appSha256": "bfc0057c91cbec06dacf9dde0d3e7bdb09cc0b5ab4eb7db02c656881a3adb098",
+    "full": "fw/0.7.2/slurp/full.bin",
+    "fullSha256": "bc72d427d933139d7aa76ef66be9eb34789e10b7c0d63338b1cb17c14a3230ee"
+   },
+   "twirl": {
+    "name": "Twirl",
+    "set": "Joylings",
+    "thumb": "thumbs/twirl.png",
+    "app": "fw/0.7.2/twirl/app.bin",
+    "appSha256": "bc18a9784e705b5a0da5ed83da66cd238fdcc7082841566509d9361c649251bb",
+    "full": "fw/0.7.2/twirl/full.bin",
+    "fullSha256": "1c0cbff54d45809dda95b42eeeb93b83fc67518471ceb5a77ee2c8eab843acd0"
+   },
+   "wiggle": {
+    "name": "Wiggle",
+    "set": "Joylings",
+    "thumb": "thumbs/wiggle.png",
+    "app": "fw/0.7.2/wiggle/app.bin",
+    "appSha256": "9ef16417dea4c772b360ecd793ee1e1d9b7c22c44a04013e8780ccc8394e7ba4",
+    "full": "fw/0.7.2/wiggle/full.bin",
+    "fullSha256": "9dcc09ad5d6048701ec9c3a801e4eb6cef721e2f1ef85652f7f4d60b3b411931"
+   },
+   "moo": {
+    "name": "Moo",
+    "set": "Joylings",
+    "thumb": "thumbs/moo.png",
+    "app": "fw/0.7.2/moo/app.bin",
+    "appSha256": "f90355f3c0bb1868028c8137e009a4746be59ed5cf3fed39797ce87e5239e973",
+    "full": "fw/0.7.2/moo/full.bin",
+    "fullSha256": "c63eb1f339b45c46dcde9d05e14fd8678b10c10db358e9885aa0e4efd7004643"
+   },
+   "lilmoo": {
+    "name": "Lil Moo",
+    "set": "Lovelings",
+    "thumb": "thumbs/lilmoo.png",
+    "app": "fw/0.7.2/lilmoo/app.bin",
+    "appSha256": "20f562564fadebab07e1fb5fafa322455ebcfaae8c569f83aed2c78ef6b0f912",
+    "full": "fw/0.7.2/lilmoo/full.bin",
+    "fullSha256": "a19af1b75cd485d9a048557973f79ee3262bf8a6cd4cb7e6ccb4e62fce2fae2b"
+   },
+   "oki": {
+    "name": "Oki",
+    "set": "Lovelings",
+    "thumb": "thumbs/oki.png",
+    "app": "fw/0.7.2/oki/app.bin",
+    "appSha256": "e97d0254fca52c1f0763de2a8c146d1a0e249881029ae040484e2573eed76f50",
+    "full": "fw/0.7.2/oki/full.bin",
+    "fullSha256": "51ea75afcf7e7c1bc81ae5b8fa9e0e45e3e744c5f08d28bf857c322da19e4162"
+   },
+   "pip": {
+    "name": "Pip",
+    "set": "Lovelings",
+    "thumb": "thumbs/pip.png",
+    "app": "fw/0.7.2/pip/app.bin",
+    "appSha256": "378d05c3dc38a7d38e0d012c9b0697b89538bb74bbe252ef3405b49565913040",
+    "full": "fw/0.7.2/pip/full.bin",
+    "fullSha256": "a492f405331ec735477656044d9000c59d4e503164bcb9440bc5d08f029d1860"
+   },
+   "toot": {
+    "name": "Toot",
+    "set": "Lovelings",
+    "thumb": "thumbs/toot.png",
+    "app": "fw/0.7.2/toot/app.bin",
+    "appSha256": "bb20f75531097daa52119e928a0904251e7703043a536a47267459adc6c20fea",
+    "full": "fw/0.7.2/toot/full.bin",
+    "fullSha256": "d1b7ad530c8fc6a74703f1bf804785162969d24bb0055796c0ba55d292f8eecc"
+   }
+  }
+ },
+ {
+  "version": "0.7.2",
+  "date": "2026-11-30",
+  "notes": {
+   "en": "One toon per device: pick a category and a toon in the flasher (with thumbnails) and the device holds just that toon. When the eyes open you see the toon with three eyes around it: Age (when it was born, in days), Facts (fun facts, tap for the next one) and Care (eat, play, sleep). New Shop eye (under Games): coins earned in the catch game buy a party hat, shades, bow tie, crown or heart pin for the toon. Names and labels are now all capitals in the Bangers font, black. New Sound eye under Care mutes and unmutes (a speaker icon shows while muted). New Games eye (under Age) starts the catch game, and the time is shown just above the hearts once the clock is set. The toons keep clear of the hearts. The panels use the poptoons.fun look: white cards with a black outline and shadow, a collection-colored label pill and Poppins text. The Games eye sits further left, the DON'T LEAVE ME text is gone, and the pick screen now reads KEEP AN EYE ON YOUR TOON with icons around the eye showing the toon's health (hungry, play, sleep, care hearts, poop, sick). The pick screen also has a SETTINGS button under the title, same as the red eye. The shop sunglasses are now the pixel shades from your Flap file, for every toon. Flap plays a full animation with sunglasses on while the shades are worn. New sounds: a fart when poop is cleaned away (and when the poop toons are tapped), chirps for Flap and Jay, meows for Mimi and Wiggle, barks for Blu. The eyes around the toon sit a bit further to the side and their labels are a bit smaller. Toon names now show in the collection colour. Mimi is now animated, and four new Lovelings join: Lil Moo, Oki, Pip and Toot (animated, with speech bubbles, facts and care). White leftovers behind Bun, Slurp, Twirl, Jab, Giggle, Chili and Heli are gone. Not yet tested on a real board."
+  },
+  "variants": {
+   "fizz": {
+    "name": "Fizz",
+    "set": "PeepPops",
+    "thumb": "thumbs/fizz.png",
+    "app": "fw/0.7.2/fizz/app.bin",
     "appSha256": "b0e843cb4b11c1c347e91765bd5e7285868b27289eb0b6db299e45f39d288fd8",
     "full": "fw/0.7.2/fizz/full.bin",
     "fullSha256": "3036684d3fc7ed00cc0d4d2bdedb232d3a2bc1a142c7ccc26dc4571078d2b4c3"
