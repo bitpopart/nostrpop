@@ -112,6 +112,8 @@ export default function CustomPage() {
     () => (page?.brand_site ? htmlCache.get(page.brand_site) ?? null : null)
   );
   const [fetchingHtml, setFetchingHtml] = useState(false);
+  const [htmlFetchFailed, setHtmlFetchFailed] = useState(false);
+  const [htmlRetry, setHtmlRetry] = useState(0);
   const fetchingUrlRef = useRef<string | null>(null);
 
   // Reset iframe loaded state whenever the page/URL changes
@@ -174,16 +176,21 @@ export default function CustomPage() {
     if (fetchingUrlRef.current === url) return;
     fetchingUrlRef.current = url;
     setFetchingHtml(true);
+    setHtmlFetchFailed(false);
     // Abort a hung Blossom request so the loading overlay can't get stuck forever.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const timeout = setTimeout(() => controller.abort(), 12000);
     fetch(url, { signal: controller.signal, priority: 'high' } as RequestInit)
-      .then(r => r.text())
+      .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); })
       .then(html => { htmlCache.set(url, html); setFetchedHtml(html); setFetchingHtml(false); })
-      .catch(() => setFetchingHtml(false))
+      .catch(() => {
+        if (controller.signal.aborted && fetchingUrlRef.current !== url) return; // unmounted / url changed
+        setFetchingHtml(false);
+        setHtmlFetchFailed(true);
+      })
       .finally(() => clearTimeout(timeout));
     return () => { clearTimeout(timeout); controller.abort(); fetchingUrlRef.current = null; };
-  }, [page?.brand_site, isRemoteHtml]);
+  }, [page?.brand_site, isRemoteHtml, htmlRetry]);
 
   // Listen for download requests posted from inside the iframe.
   useEffect(() => {
@@ -332,6 +339,26 @@ export default function CustomPage() {
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
             onLoad={handleIframeLoad}
           />
+        </div>
+      );
+    }
+
+    // A remote .html file (Blossom) must NEVER be loaded with src=: Blossom
+    // serves it as a download, so the browser would save the file instead of
+    // showing the page. Wait for the fetched HTML (srcDoc) or offer a retry.
+    if (isRemoteHtml) {
+      return (
+        <div className={wrapperClassName} style={{ position: 'relative', minHeight: 400 }}>
+          {htmlFetchFailed ? (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-gradient-to-br from-pink-50 via-purple-50 to-indigo-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-indigo-900/20 px-6 text-center">
+              <img src="/bitpopart-logo.png" alt="BitPopArt" className="h-14 w-auto opacity-80"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />
+              <p className="text-sm font-medium text-purple-700 dark:text-purple-300">This page didn't load. Check your connection and try again.</p>
+              <Button onClick={() => { fetchingUrlRef.current = null; setHtmlRetry((n) => n + 1); }}>Try again</Button>
+            </div>
+          ) : (
+            <IframeLoadingOverlay visible />
+          )}
         </div>
       );
     }
