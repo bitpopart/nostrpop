@@ -250,6 +250,10 @@ export default function GamesProjectView() {
             className="w-full flex-1 border-0"
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox"
           />
+        ) : /\.html?(\?|$)/i.test(brandSiteUrl ?? '') ? (
+          // A Blossom .html file must never be loaded with src=: it is served
+          // as a download. Wait for the fetched HTML (srcDoc) instead.
+          <div className="flex-1 flex items-center justify-center text-sm text-muted-foreground">Loading game…</div>
         ) : (
           <iframe
             ref={iframeRef}
