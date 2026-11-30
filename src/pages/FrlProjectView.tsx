@@ -28,7 +28,26 @@ function injectLinkBridge(html: string): string {
     var a = e.target && e.target.closest ? e.target.closest('a') : null;
     if (!a) return;
     var href = a.getAttribute('href') || '';
-    if (!href || href === '#') return;
+    if (!href) return;
+    if (href.charAt(0) === '#') {
+      // In a srcdoc frame a bare #anchor resolves against the parent URL and
+      // loads the whole site inside the frame, so scroll within the page.
+      e.preventDefault(); e.stopImmediatePropagation();
+      var id = '';
+      try { id = decodeURIComponent(href.slice(1)); } catch (err) { id = href.slice(1); }
+      var el = id ? (document.getElementById(id) || document.getElementsByName(id)[0]) : null;
+      if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth' });
+      else if (!id || id === 'top') window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (/^(mailto|tel|sms):/i.test(href)) {
+      // Opening these inside the sandboxed frame turns it into an error page,
+      // so let the parent page open the mail/phone app.
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.parent.postMessage({ type: '__open__', url: href }, '*');
+      return;
+    }
+    if (/^(javascript|data|blob):/i.test(href)) { e.preventDefault(); return; }
     var hasDownload = a.hasAttribute('download');
     if (hasDownload || FILE_RE.test(href)) {
       e.preventDefault(); e.stopImmediatePropagation();
@@ -56,6 +75,14 @@ function injectLinkBridge(html: string): string {
 }
 
 export default function FrlProjectView() {
+  const { projectId } = useParams<{ projectId: string }>();
+  // Remount per project: going from one /frl/<id> to another reuses this route,
+  // and the old project's HTML/state would otherwise linger and flash
+  // "Project not found" while the new one loads.
+  return <FrlProjectViewInner key={projectId} />;
+}
+
+function FrlProjectViewInner() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
   const { nostr } = useNostr();
@@ -101,6 +128,7 @@ export default function FrlProjectView() {
     () => (brandSiteUrl ? getMemoryHtml(brandSiteUrl) : null)
   );
   const [fetchingHtml, setFetchingHtml] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     if (!brandSiteUrl) return;
@@ -112,7 +140,7 @@ export default function FrlProjectView() {
       .then(html => { if (alive) { setFetchedHtml(html); setFetchingHtml(false); } })
       .catch(() => { if (alive) setFetchingHtml(false); });
     return () => { alive = false; };
-  }, [brandSiteUrl]);
+  }, [brandSiteUrl, retry]);
 
   // Message bridge
   useEffect(() => {
@@ -120,8 +148,22 @@ export default function FrlProjectView() {
       if (!e.data) return;
 
       if (e.data.type === '__navigate__') {
-        const path = e.data.path as string;
+        const raw = String(e.data.path || '');
+        let path = '';
+        if (raw.charAt(0) === '/' && raw.charAt(1) !== '/') path = raw;
+        else {
+          try {
+            const u = new URL(raw, window.location.origin);
+            if (u.origin === window.location.origin) path = u.pathname + u.search + u.hash;
+          } catch { /* ignore malformed links */ }
+        }
         if (path) navigate(path);
+        return;
+      }
+
+      if (e.data.type === '__open__') {
+        const url = String(e.data.url || '');
+        if (/^(mailto|tel|sms):/i.test(url)) window.location.href = url;
         return;
       }
 
@@ -153,7 +195,7 @@ export default function FrlProjectView() {
   });
 
   // Show the page as soon as we have the HTML, even while the relay is still answering
-  if (!fetchedHtml && (isLoading || fetchingHtml)) {
+  if (!fetchedHtml && (isLoading || fetchingHtml || !brandSiteUrl)) {
     return (
       <div className="flex-1 overflow-auto bg-gradient-to-br from-pink-50 via-purple-50 to-indigo-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-indigo-900/20">
         <div className="container mx-auto px-4 py-12">
@@ -164,7 +206,7 @@ export default function FrlProjectView() {
     );
   }
 
-  if (!brandSiteUrl) {
+  if (!brandSiteUrl && !isLoading) {
     return (
       <div className="flex-1 overflow-auto bg-gradient-to-br from-pink-50 via-purple-50 to-indigo-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-indigo-900/20 flex items-center justify-center">
         <div className="text-center space-y-4">
@@ -187,12 +229,11 @@ export default function FrlProjectView() {
           sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
         />
       ) : (
-        <iframe
-          src={brandSiteUrl}
-          title={projectName}
-          className="w-full flex-1 border-0"
-          sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
-        />
+        // Never load the file with src=: Blossom serves it as a download.
+        <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center bg-gradient-to-br from-pink-50 via-purple-50 to-indigo-50 dark:from-gray-900 dark:via-purple-900/20 dark:to-indigo-900/20">
+          <p className="text-sm font-medium text-purple-700 dark:text-purple-300">This page didn't load. Check your connection and try again.</p>
+          <Button onClick={() => setRetry((n) => n + 1)}>Try again</Button>
+        </div>
       )}
     </div>
   );
