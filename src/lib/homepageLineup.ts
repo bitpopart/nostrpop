@@ -68,6 +68,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'shop', name: 'Shop', category: 'merch', blurb: 'Wear the pop art. Tees and more.', url: '/shop', target: 'same', enabled: true, order: 15 },
   { id: 'studio', name: 'Studio', category: 'media', blurb: 'Behind the scenes of the pop art studio.', url: 'https://bitpopart.com/studio', target: 'same', enabled: true, order: 16 },
   { id: 'print', name: 'Print', category: 'media', blurb: 'Pop art on paper. Print it your way.', url: 'https://bitpopart.com/print', target: 'same', enabled: true, order: 17 },
+  { id: 'events', name: 'Events', category: 'art', blurb: 'Pop-ups and shows. Come say hi.', url: 'https://bitpopart.com/popup', target: 'same', enabled: true, order: 18 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {
