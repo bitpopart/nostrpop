@@ -10,7 +10,7 @@
  * precache navigation URLs (their response is NOT ok and addAll would abort).
  * We precache only static files that return HTTP 200.
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 const CACHE = 'bitpopart-fanapp-' + VERSION;
 const SHELL = [
   '/index.html',
@@ -73,7 +73,12 @@ self.addEventListener('fetch', (event) => {
     caches.match(req).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
-        if (res.ok || res.type === 'basic') {
+        // Only keep real, successful files. Never keep an error page or an HTML
+        // answer to a script/style request (that made a missing page file stick).
+        const type = res.headers.get('content-type') || '';
+        const isDoc = /text\/html/i.test(type);
+        const wantsDoc = req.destination === 'document' || req.destination === '';
+        if (res.ok && res.type === 'basic' && (!isDoc || wantsDoc)) {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put(req, copy)).catch(() => {});
         }

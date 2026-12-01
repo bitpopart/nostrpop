@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { ScrollToTop } from "./components/ScrollToTop";
 import { Layout } from "./components/Layout";
 import { LayoutIframe } from "./components/LayoutIframe";
@@ -94,6 +95,11 @@ function PageFallback() {
   );
 }
 
+function GuardedRoutes({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
+  return <RouteErrorBoundary resetKey={pathname}>{children}</RouteErrorBoundary>;
+}
+
 export function AppRouter() {
   // Use the base URL that Vite injects based on build config
   const basename = import.meta.env.BASE_URL;
@@ -102,6 +108,7 @@ export function AppRouter() {
     <BrowserRouter basename={basename}>
       <ScrollToTop />
       <SeoCanonical />
+      <GuardedRoutes>
       <Suspense fallback={<PageFallback />}>
       <Routes>
         {/* Full-screen admin route — no site Layout */}
@@ -211,6 +218,7 @@ export function AppRouter() {
         <Route path="*" element={<Layout><NotFound /></Layout>} />
       </Routes>
       </Suspense>
+      </GuardedRoutes>
     </BrowserRouter>
   );
 }

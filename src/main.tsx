@@ -25,4 +25,11 @@ import '@fontsource/black-ops-one';
 import '@fontsource/righteous';
 import '@fontsource/permanent-marker';
 
+// A page file that fails to preload (stale cache after a deploy): clear caches and reload once
+import { recoverFromChunkError } from './lib/chunkRecovery.ts';
+window.addEventListener('vite:preloadError', (event) => {
+  event.preventDefault();
+  void recoverFromChunkError();
+});
+
 createRoot(document.getElementById("root")!).render(<App />);
