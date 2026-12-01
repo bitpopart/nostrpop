@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { useSocialMediaLinks } from '@/hooks/usePages';
 import { Button } from '@/components/ui/button';
 import { Users, Zap, ShoppingBag } from 'lucide-react';
+import { FooterArtLinks } from '@/components/FooterArtLinks';
 import BitPopArtLogo from '@/assets/bitpopart-logo.png';
 
 export function AppFooter() {
@@ -91,6 +92,9 @@ export function AppFooter() {
             ))}
           </div>
         )}
+
+        {/* Block + NFT, under the social icons */}
+        <FooterArtLinks className="mb-6" />
 
         {/* Copyright */}
         <div className="border-t pt-4 text-center space-y-1">

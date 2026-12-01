@@ -8,6 +8,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { RelaySelector } from '@/components/RelaySelector';
 import { EcashSupportDialog } from '@/components/EcashSupportDialog';
 import { Send, Zap, Wallet, Users } from 'lucide-react';
+import { FooterArtLinks } from '@/components/FooterArtLinks';
 import BitPopArtLogo from '@/assets/bitpopart-logo.png';
 
 export function Footer() {
@@ -126,6 +127,9 @@ export function Footer() {
                 ))}
               </div>
             )}
+
+            {/* Block + NFT, under the social icons */}
+            <FooterArtLinks className="mt-4" />
           </div>
 
           {/* Quick Links */}
