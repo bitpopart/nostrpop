@@ -75,7 +75,10 @@ export const DEFAULT_LINEUP: LineupSettings = {
  */
 export function resolveLineup(saved?: Partial<LineupSettings> | null): LineupSettings {
   if (!saved) return DEFAULT_LINEUP;
-  const savedItems = Array.isArray(saved.items) ? saved.items : [];
+  // An earlier default of PopMag (ART family, no link) may have been saved with the lineup.
+  // Drop that untouched copy so the current default (MEDIA, /magazine, last) takes its place.
+  const savedItems = (Array.isArray(saved.items) ? saved.items : [])
+    .filter((i) => !(i.id === 'popmag' && i.name === 'Pop Mag' && i.category === 'art' && !i.url));
   const items = [...savedItems].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const known = new Set(items.map((i) => i.id));
   DEFAULT_LINEUP_ITEMS.forEach((d, idx) => {
