@@ -57,7 +57,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 5 },
   { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 6 },
   { id: 'powout', name: 'POWout', category: 'build', blurb: 'Pocket power with a Bitcoin attitude.', url: '', target: 'same', enabled: true, order: 7 },
-  { id: 'justb', name: 'Just-B', sub: 'COLLECTIBLES', category: 'collect', blurb: '3D collectibles. 21 B make a 3D collection.', url: '/b', target: 'same', enabled: true, order: 8 },
+  { id: 'justb', name: 'Just-B', sub: '3D COLLECTIBLES', category: 'collect', blurb: "A 3D collection of B's in a mystery box", url: '/b', target: 'same', enabled: true, order: 8 },
   { id: 'pins', name: 'PINs', category: 'collect', blurb: 'Enamel pins. Stick them everywhere.', url: '/pins', target: 'same', enabled: true, order: 9 },
   { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 10 },
   { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 11 },
@@ -82,10 +82,16 @@ export function resolveLineup(saved?: Partial<LineupSettings> | null): LineupSet
   // Drop that untouched copy so the current default (MEDIA, /magazine, last) takes its place.
   const savedItems = (Array.isArray(saved.items) ? saved.items : [])
     .filter((i) => !(i.id === 'popmag' && i.name === 'Pop Mag' && i.category === 'art' && !i.url));
-  // Swap the untouched earlier Just-B text for the current default
-  const refreshed = savedItems.map((i) =>
-    i.id === 'justb' && i.blurb === '21 B-characters. Blind boxes and card game.' ? { ...i, blurb: '3D collectibles. 21 B make a 3D collection.' } : i,
-  );
+  // Swap the untouched earlier Just-B texts for the current default
+  const OLD_JUSTB = ['21 B-characters. Blind boxes and card game.', '3D collectibles. 21 B make a 3D collection.'];
+  const refreshed = savedItems.map((i) => {
+    if (i.id !== 'justb') return i;
+    return {
+      ...i,
+      blurb: OLD_JUSTB.includes(i.blurb) ? "A 3D collection of B's in a mystery box" : i.blurb,
+      sub: i.sub === 'COLLECTIBLES' ? '3D COLLECTIBLES' : i.sub,
+    };
+  });
   const items = [...refreshed].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
   const known = new Set(items.map((i) => i.id));
   DEFAULT_LINEUP_ITEMS.forEach((d, idx) => {
