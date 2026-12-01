@@ -56,6 +56,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'justb', name: 'Just-B', sub: 'COLLECTIBLES', category: 'collect', blurb: '21 B-characters. Blind boxes and card game.', url: '/b', target: 'same', enabled: true, order: 7 },
   { id: 'pins', name: 'PINs', category: 'collect', blurb: 'Enamel pins. Stick them everywhere.', url: '/pins', target: 'same', enabled: true, order: 8 },
   { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 9 },
+  { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 10 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {
