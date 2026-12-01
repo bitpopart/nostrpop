@@ -2,8 +2,7 @@
   <rect width="512" height="512" rx="112" fill="#fff"/>
   <rect x="124" y="60" width="300" height="384" rx="44" fill="#fff" stroke="#000" stroke-width="28"/>
   <rect x="88" y="92" width="300" height="384" rx="44" fill="#fff" stroke="#000" stroke-width="28"/>
-  <path d="M148 106 V462" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round"/>
-  <path d="M118 176 H132 M118 392 H132" fill="none" stroke="#000" stroke-width="16" stroke-linecap="round"/>
+  <g transform="translate(-32 0)">
   <path d="M188 152 H352" fill="none" stroke="#000" stroke-width="34" stroke-linecap="round"/>
   <rect x="188" y="204" width="164" height="150" rx="24" fill="none" stroke="#000" stroke-width="14"/>
   <circle cx="238" cy="256" r="12" fill="#000"/>
@@ -11,4 +10,5 @@
   <path d="M236 294 Q270 320 304 294" fill="none" stroke="#000" stroke-width="14" stroke-linecap="round"/>
   <path d="M188 392 H352" fill="none" stroke="#000" stroke-width="12" stroke-linecap="round"/>
   <path d="M188 424 H292" fill="none" stroke="#000" stroke-width="12" stroke-linecap="round"/>
+  </g>
 </svg>
