@@ -590,3 +590,9 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .page-head.has-img { background: linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.12) 70%), var(--head-img) center / cover no-repeat, var(--panel); padding: 4rem 0 2.6rem; min-height: 230px; display: flex; align-items: flex-end; }
 .page-head.has-img > .container { width: 100%; }
 .page-head.has-img p { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+
+/* Product pictures: white box, picture always centred and whole */
+.grid[data-kind] .card figure { background: #fff; aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.grid[data-kind] .card figure img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
+.coll-item.square img { aspect-ratio: 1 / 1; object-fit: contain; object-position: center; background: #fff; }
+.grid[data-kind] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }

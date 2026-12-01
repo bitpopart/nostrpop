@@ -70,8 +70,8 @@
         return { cards: cards, stickers: r[2], prints: r[3], free: r[4], shop: r[5] || [] };
       }));
     }
-    function itemCard(img, title, sub, href, outside) {
-      var a = el("a", "coll-item"); a.href = href;
+    function itemCard(img, title, sub, href, outside, square) {
+      var a = el("a", "coll-item" + (square ? " square" : "")); a.href = href;
       if (outside) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
       if (img) { var i = document.createElement("img"); i.src = img; i.alt = ""; i.loading = "lazy"; a.appendChild(i); }
       a.appendChild(el("strong", "", title)); if (sub) a.appendChild(el("small", "", sub));
@@ -91,7 +91,7 @@
           ["Cards", sel.cards.map(function (f) { return d.cards.filter(function (c) { return c.file === f; })[0]; }).filter(Boolean).map(function (c) {
             return itemCard(c._front || (c.front ? "/api/event-image?id=c-" + encodeURIComponent(c.file) + "&v=" + (c.imv || 0) : (c.thumb || "/assets/img/cards/" + c.file + ".webp")), c.name, c.rarity, "/cards/");
           })],
-          ["Products", (sel.shop || []).map(function (i) { return (d.shop || []).filter(function (x) { return x.id === i; })[0]; }).filter(Boolean).map(function (x) { return itemCard(x.image ? "/api/event-image?id=" + encodeURIComponent(x.id) + "&v=" + (x.imv || 0) : "", x.title, x.price, x.url || "/shop/", !!x.url); })],
+          ["Products", (sel.shop || []).map(function (i) { return (d.shop || []).filter(function (x) { return x.id === i; })[0]; }).filter(Boolean).map(function (x) { return itemCard(x.image ? "/api/event-image?id=" + encodeURIComponent(x.id) + "&v=" + (x.imv || 0) : "", x.title, x.price, x.url || "/shop/", !!x.url, true); })],
           ["Stickers", (sel.stickers || []).map(function (i) { return d.stickers.filter(function (x) { return x.id === i; })[0]; }).filter(Boolean).map(function (x) { return itemCard(x.image ? (x._src || "/api/event-image?id=" + encodeURIComponent(x.id) + "&v=" + (x.imv || 0)) : "", x.title, x.price, "/stickers/"); })],
           ["Prints", (sel.prints || []).map(function (i) { return d.prints.filter(function (x) { return x.id === i; })[0]; }).filter(Boolean).map(function (x) { return itemCard(x.image ? (x._src || "/api/event-image?id=" + encodeURIComponent(x.id) + "&v=" + (x.imv || 0)) : "", x.title, x.price, "/prints/"); })],
           ["Free downloads", (sel.free || []).map(function (i) { return (d.free || []).filter(function (x) { return x.id === i; })[0]; }).filter(Boolean).map(function (x) { return itemCard(x.image ? "/api/event-image?id=" + encodeURIComponent(x.id) + "&v=" + (x.imv || 0) : "", x.title, x.category || "Free download", "/api/file?id=" + encodeURIComponent(x.id)); })]
