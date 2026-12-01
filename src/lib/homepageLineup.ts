@@ -6,7 +6,7 @@
  * default product shows up on its own without wiping the admin's edits.
  */
 
-export type LineupCategory = 'zap' | 'build' | 'collect' | 'art' | 'media' | 'games';
+export type LineupCategory = 'zap' | 'build' | 'collect' | 'art' | 'media' | 'games' | 'merch';
 export type LineupTarget = 'same' | 'new';
 
 export interface LineupItem {
@@ -46,6 +46,7 @@ export const CATEGORY_LABEL: Record<LineupCategory, string> = {
   art: 'ART',
   media: 'MEDIA',
   games: 'Games',
+  merch: 'Merch',
 };
 
 export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
@@ -64,6 +65,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'popmag', name: 'PopMag', category: 'media', blurb: 'The digital pop art magazine. 21 pages of fun.', url: '/magazine', target: 'same', enabled: true, order: 12 },
   { id: 'cards', name: 'Cards', category: 'collect', blurb: 'Pop art trading cards. Collect them all.', url: 'https://bitpopart.com/tcg', target: 'same', enabled: true, order: 13 },
   { id: 'games', name: 'Games', category: 'games', blurb: 'Browser games with a pop art bite. Press start.', url: '/games', target: 'same', enabled: true, order: 14 },
+  { id: 'shop', name: 'Shop', category: 'merch', blurb: 'Wear the pop art. Tees and more.', url: '/shop', target: 'same', enabled: true, order: 15 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {
