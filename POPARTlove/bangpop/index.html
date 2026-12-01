@@ -240,6 +240,64 @@ section{padding:clamp(64px,9vw,124px) clamp(20px,6vw,80px);}
 </head>
 <body>
 
+<!-- ============ POPART.love SITE HEADER ============ -->
+<style>
+.plh{position:sticky;top:0;z-index:200;background:#ffffff;border-bottom:1px solid #ddd8cf;font-family:'Barlow Condensed','Arial Narrow',sans-serif;}
+.plh *{box-sizing:border-box;}
+.plh-inner{width:100%;max-width:1180px;margin:0 auto;padding:0 1rem;display:flex;align-items:center;justify-content:space-between;height:64px;gap:1rem;}
+.plh-brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;}
+.plh-brand img{width:auto;height:40px;display:block;}
+.plh-brand .plh-word{height:30px;width:auto;max-width:52vw;}
+.plh-links{display:none;align-items:center;gap:.15rem;list-style:none;margin:0;padding:0;}
+.plh-links a{display:block;text-decoration:none;white-space:nowrap;font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:14px;padding:.5rem .85rem;border-radius:999px;color:#5f5a52;border:1.5px solid transparent;}
+.plh-links a:hover{color:#0d0c0a;background:#efece6;}
+.plh-links a[aria-current="page"]{color:#0d0c0a;border-color:#ff7a14;background:color-mix(in srgb,#ff7a14 16%,#efece6);}
+.plh-actions{display:flex;align-items:center;gap:.4rem;}
+.plh-btn{width:38px;height:38px;border-radius:50%;border:1.5px solid #ddd8cf;background:#efece6;color:#0d0c0a;font-size:1.05rem;cursor:pointer;display:grid;place-items:center;line-height:1;}
+.plh-btn:hover{border-color:#ff7a14;}
+.plh-panel{display:none;border-top:1px solid #ddd8cf;background:#ffffff;padding:.6rem 1rem 1rem;}
+.plh-panel.open{display:block;}
+.plh-panel ul{list-style:none;margin:0;padding:0;display:grid;gap:.4rem;}
+.plh-panel a{display:block;text-decoration:none;font-weight:700;letter-spacing:.8px;text-transform:uppercase;font-size:15px;padding:.6rem .85rem;border-radius:12px;color:#0d0c0a;border:1.5px solid #ddd8cf;background:#efece6;}
+.plh-panel a[aria-current="page"]{border-color:#ff7a14;background:color-mix(in srgb,#ff7a14 16%,#efece6);}
+@media(min-width:1000px){.plh-links{display:flex;}.plh-btn,.plh-panel{display:none!important;}}
+</style>
+<header class="plh">
+  <div class="plh-inner">
+    <a class="plh-brand" href="/" aria-label="POPART.love home">
+      <img src="/assets/img/logo.svg" alt="" width="52" height="44">
+      <img class="plh-word" src="/assets/img/popart-love.svg" alt="POPART.love" width="256" height="37">
+    </a>
+    <ul class="plh-links">
+      <li><a href="/news/">News</a></li>
+      <li><a href="/studio/">Studio</a></li>
+      <li><a href="/popup/">PopUp</a></li>
+      <li><a href="/cards/">Cards</a></li>
+      <li><a href="/collections/">Collections</a></li>
+      <li><a href="/bangpop/" aria-current="page">BangPOP</a></li>
+      <li><a href="/poptoons/">POPtoons</a></li>
+      <li><a href="/stickers/">Stickers</a></li>
+      <li><a href="/prints/">Prints</a></li>
+      <li><a href="/shop/">Shop</a></li>
+    </ul>
+    <div class="plh-actions">
+      <button class="plh-btn" id="plh-menu-btn" type="button" aria-expanded="false" aria-controls="plh-menu-panel" aria-label="Menu">&#9776;</button>
+    </div>
+  </div>
+  <nav class="plh-panel" id="plh-menu-panel" aria-label="Menu"><ul>
+    <li><a href="/news/">News</a></li>
+    <li><a href="/studio/">Studio</a></li>
+    <li><a href="/popup/">PopUp</a></li>
+    <li><a href="/cards/">Cards</a></li>
+    <li><a href="/collections/">Collections</a></li>
+    <li><a href="/bangpop/" aria-current="page">BangPOP</a></li>
+    <li><a href="/poptoons/">POPtoons</a></li>
+    <li><a href="/stickers/">Stickers</a></li>
+    <li><a href="/prints/">Prints</a></li>
+    <li><a href="/shop/">Shop</a></li>
+  </ul></nav>
+</header>
+
 <!-- ============ HERO ============ -->
 <header class="hero s-cyan">
   <div class="hero-top">
@@ -440,5 +498,6 @@ function fallbackCopy(text,done){
   els.forEach(function(e){io.observe(e);});
 })();
 </script>
+<script>(function(){var b=document.getElementById("plh-menu-btn"),p=document.getElementById("plh-menu-panel");if(b&&p){b.addEventListener("click",function(){var o=p.classList.toggle("open");b.setAttribute("aria-expanded",o?"true":"false");});}})();</script>
 </body>
 </html>
