@@ -284,6 +284,7 @@ NAV = [
     ("PopUp", "/popup/"),
     ("Cards", "/cards/"),
     ("Collections", "/collections/"),
+    ("BangPOP", "/bangpop/"),
     ("POPtoons", "/poptoons/"),
     ("Stickers", "/stickers/"),
     ("Prints", "/prints/"),
@@ -1116,6 +1117,7 @@ def news_cards():
 
 def build_meta():
     pages_written.append("/cards/maker/")  # static page: cards/maker/index.html
+    pages_written.append("/bangpop/")  # static page: bangpop/index.html (self-contained BangPOP promo)
     urls = "".join(
         f"  <url><loc>{DOMAIN}{p}</loc><lastmod>{TODAY}</lastmod></url>\n" for p in sorted(set(pages_written))
     )
