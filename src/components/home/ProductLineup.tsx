@@ -107,7 +107,7 @@ export function ProductLineup({ settings }: { settings?: Partial<LineupSettings>
   return (
     <section aria-label="Product lineup" className="mb-12">
       {categories.length > 1 && (
-        <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <div className="mb-4 flex flex-wrap justify-center gap-2">
           {(['all', ...categories] as const).map((c) => (
             <button
               key={c}
