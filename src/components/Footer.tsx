@@ -7,9 +7,21 @@ import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { RelaySelector } from '@/components/RelaySelector';
 import { EcashSupportDialog } from '@/components/EcashSupportDialog';
-import { Send, Zap, Wallet, Users } from 'lucide-react';
+import { Send, Zap, Wallet, Users, Image as ImageIcon, LayoutGrid, Wand2, Play, Clapperboard, Frame, Paintbrush, CreditCard } from 'lucide-react';
 import { FooterArtLinks } from '@/components/FooterArtLinks';
 import BitPopArtLogo from '@/assets/bitpopart-logo.png';
+
+const FREE_DOWNLOADS = [
+  { to: '/free', label: 'Images', Icon: ImageIcon, color: 'text-pink-500' },
+  { to: '/wallpapers', label: 'Wallpapers', Icon: LayoutGrid, color: 'text-violet-500' },
+  { to: '/memes', label: 'Memes', Icon: Wand2, color: 'text-yellow-500' },
+  { to: '/avatars', label: 'Avatars', Icon: Users, color: 'text-blue-500' },
+  { to: '/gifs', label: 'GIFs', Icon: Play, color: 'text-green-500' },
+  { to: '/animations', label: 'Animations', Icon: Clapperboard, color: 'text-orange-500' },
+  { to: '/banners', label: 'Banners', Icon: Frame, color: 'text-sky-500' },
+  { to: '/coloring-pages', label: 'Coloring', Icon: Paintbrush, color: 'text-teal-500' },
+  { to: '/cards', label: 'Cards', Icon: CreditCard, color: 'text-indigo-500' },
+];
 
 export function Footer() {
   const { data: footerPages = [] } = useFooterPages();
@@ -251,6 +263,19 @@ export function Footer() {
                 />
               </form>
             )}
+
+            {/* Free downloads, same icons as the top of the site */}
+            <h3 className="font-semibold mt-6 mb-3">Free Downloads</h3>
+            <div className="flex flex-wrap gap-x-2 gap-y-3">
+              {FREE_DOWNLOADS.map(({ to, label, Icon, color }) => (
+                <Link key={to} to={to} title={label} className="flex flex-col items-center gap-0.5 group w-[52px]">
+                  <div className="w-9 h-9 rounded-lg bg-white/70 dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 border shadow-sm flex items-center justify-center group-hover:scale-110 transition-all duration-200">
+                    <Icon className={`h-4 w-4 ${color}`} />
+                  </div>
+                  <span className="text-[9px] font-semibold text-muted-foreground leading-tight">{label}</span>
+                </Link>
+              ))}
+            </div>
           </div>
         </div>
 
