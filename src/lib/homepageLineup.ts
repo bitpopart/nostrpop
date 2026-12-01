@@ -61,6 +61,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 10 },
   { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 11 },
   { id: 'popmag', name: 'PopMag', category: 'media', blurb: 'The digital pop art magazine. 21 pages of fun.', url: '/magazine', target: 'same', enabled: true, order: 12 },
+  { id: 'cards', name: 'Cards', category: 'collect', blurb: 'Pop art trading cards. Collect them all.', url: 'https://bitpopart.com/tcg', target: 'same', enabled: true, order: 13 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {
