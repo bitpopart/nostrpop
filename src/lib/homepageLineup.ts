@@ -66,6 +66,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'cards', name: 'Cards', category: 'collect', blurb: 'Pop art trading cards. Collect them all.', url: 'https://bitpopart.com/tcg', target: 'same', enabled: true, order: 13 },
   { id: 'games', name: 'Games', category: 'games', blurb: 'Browser games with a pop art bite. Press start.', url: '/games', target: 'same', enabled: true, order: 14 },
   { id: 'shop', name: 'Shop', category: 'merch', blurb: 'Wear the pop art. Tees and more.', url: '/shop', target: 'same', enabled: true, order: 15 },
+  { id: 'studio', name: 'Studio', category: 'media', blurb: 'Behind the scenes of the pop art studio.', url: 'https://bitpopart.com/studio', target: 'same', enabled: true, order: 16 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {
