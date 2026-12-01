@@ -94,7 +94,7 @@ export function ProductLineup({ settings }: { settings?: Partial<LineupSettings>
   const [filter, setFilter] = useState<'all' | LineupCategory>('all');
 
   const items = lineup.items.filter((i) => i.enabled);
-  const categories = (['zap', 'build', 'collect'] as LineupCategory[]).filter((c) => items.some((i) => i.category === c));
+  const categories = (['collect', 'zap', 'build'] as LineupCategory[]).filter((c) => items.some((i) => i.category === c));
 
   if (!lineup.enabled || items.length === 0) return null;
 
