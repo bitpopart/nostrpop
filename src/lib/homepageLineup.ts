@@ -6,7 +6,7 @@
  * default product shows up on its own without wiping the admin's edits.
  */
 
-export type LineupCategory = 'zap' | 'build' | 'collect';
+export type LineupCategory = 'zap' | 'build' | 'collect' | 'art';
 export type LineupTarget = 'same' | 'new';
 
 export interface LineupItem {
@@ -43,20 +43,22 @@ export const CATEGORY_LABEL: Record<LineupCategory, string> = {
   zap: 'Zap',
   build: 'Build',
   collect: 'Collect',
+  art: 'ART',
 };
 
 export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'bitbot', name: 'BITBOT', sub: 'MINIBIT', category: 'build', blurb: 'Pocket-size 3D DIY bot. Print it, build it, give it a brain.', url: '/bitbot', target: 'same', enabled: true, order: 0, wide: true },
-  { id: 'zapper', name: 'Zapper', category: 'zap', blurb: 'Mini desk zapper. Lights up when sats land.', url: '/zapper', target: 'same', enabled: true, order: 1 },
-  { id: 'zapwall', name: 'ZAPWALL', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: '', target: 'same', enabled: true, order: 2 },
-  { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: '', target: 'same', enabled: true, order: 3 },
-  { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 4 },
-  { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 5 },
-  { id: 'powout', name: 'POWout', category: 'build', blurb: 'Pocket power with a Bitcoin attitude.', url: '', target: 'same', enabled: true, order: 6 },
-  { id: 'justb', name: 'Just-B', sub: 'COLLECTIBLES', category: 'collect', blurb: '21 B-characters. Blind boxes and card game.', url: '/b', target: 'same', enabled: true, order: 7 },
-  { id: 'pins', name: 'PINs', category: 'collect', blurb: 'Enamel pins. Stick them everywhere.', url: '/pins', target: 'same', enabled: true, order: 8 },
-  { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 9 },
-  { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 10 },
+  { id: 'popartlove', name: 'POPart Love', category: 'art', blurb: 'Pop art with love. Go see the art.', url: 'https://www.popart.love', target: 'new', enabled: true, order: 1 },
+  { id: 'zapper', name: 'Zapper', category: 'zap', blurb: 'Mini desk zapper. Lights up when sats land.', url: '/zapper', target: 'same', enabled: true, order: 2 },
+  { id: 'zapwall', name: 'ZAPWALL', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: '', target: 'same', enabled: true, order: 3 },
+  { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: '', target: 'same', enabled: true, order: 4 },
+  { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 5 },
+  { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 6 },
+  { id: 'powout', name: 'POWout', category: 'build', blurb: 'Pocket power with a Bitcoin attitude.', url: '', target: 'same', enabled: true, order: 7 },
+  { id: 'justb', name: 'Just-B', sub: 'COLLECTIBLES', category: 'collect', blurb: '21 B-characters. Blind boxes and card game.', url: '/b', target: 'same', enabled: true, order: 8 },
+  { id: 'pins', name: 'PINs', category: 'collect', blurb: 'Enamel pins. Stick them everywhere.', url: '/pins', target: 'same', enabled: true, order: 9 },
+  { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 10 },
+  { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 11 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {
@@ -72,16 +74,23 @@ export const DEFAULT_LINEUP: LineupSettings = {
 export function resolveLineup(saved?: Partial<LineupSettings> | null): LineupSettings {
   if (!saved) return DEFAULT_LINEUP;
   const savedItems = Array.isArray(saved.items) ? saved.items : [];
-  const known = new Set(savedItems.map((i) => i.id));
-  const maxOrder = savedItems.reduce((m, i) => Math.max(m, i.order ?? 0), -1);
-  const missing = DEFAULT_LINEUP_ITEMS
-    .filter((d) => !known.has(d.id))
-    .map((d, i) => ({ ...d, order: maxOrder + 1 + i }));
-  const items = [...savedItems, ...missing].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const items = [...savedItems].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const known = new Set(items.map((i) => i.id));
+  DEFAULT_LINEUP_ITEMS.forEach((d, idx) => {
+    if (known.has(d.id)) return;
+    // Slot a new default in right after the default that precedes it, if that one exists
+    let at = items.length;
+    for (let j = idx - 1; j >= 0; j--) {
+      const pos = items.findIndex((i) => i.id === DEFAULT_LINEUP_ITEMS[j].id);
+      if (pos >= 0) { at = pos + 1; break; }
+    }
+    items.splice(at, 0, d);
+    known.add(d.id);
+  });
   return {
     enabled: saved.enabled ?? true,
     showSoonCard: saved.showSoonCard ?? true,
-    items,
+    items: items.map((it, i) => ({ ...it, order: i })),
   };
 }
 
