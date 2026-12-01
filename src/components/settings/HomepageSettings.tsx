@@ -1663,13 +1663,6 @@ export function HomepageSettings() {
                   />
                   <span className="text-sm font-medium">Show the lineup on the homepage</span>
                 </div>
-                <div className="flex items-center gap-3">
-                  <Switch
-                    checked={lineup.showSoonCard}
-                    onCheckedChange={(v) => { isDirty.current = true; setLineup(prev => ({ ...prev, showSoonCard: v })); }}
-                  />
-                  <span className="text-sm font-medium">Show the dashed "More drops on the way" card at the end</span>
-                </div>
               </CardContent>
             </Card>
 

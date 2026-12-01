@@ -128,19 +128,6 @@ export function ProductLineup({ settings }: { settings?: Partial<LineupSettings>
         {shown.map((item) => (
           <LineupCard key={item.id} item={item} />
         ))}
-        {filter === 'all' && lineup.showSoonCard && (
-          <div className="flex flex-col overflow-hidden rounded-[22px] border-2 border-dashed border-neutral-300">
-            <div className="flex h-36 items-center justify-center text-6xl font-light text-neutral-300 sm:h-44">+</div>
-            <div className="mt-auto flex flex-col gap-2 px-4 pb-4 pt-3 sm:px-5">
-              <div className="flex items-center gap-2.5">
-                <span className="rounded-full border-[1.5px] border-neutral-400 bg-neutral-100 px-2.5 py-[3px] text-[10px] font-bold uppercase tracking-[0.16em] text-neutral-500">Soon</span>
-                <span className="text-[13px] text-neutral-400 sm:text-[15px]" style={PIXEL}>More</span>
-              </div>
-              <p className="min-h-[2.6em] text-[13px] leading-snug text-neutral-500 sm:text-sm">More drops on the way. Follow along on Nostr.</p>
-              <span className="text-[13px] font-bold text-transparent">.</span>
-            </div>
-          </div>
-        )}
       </div>
     </section>
   );
