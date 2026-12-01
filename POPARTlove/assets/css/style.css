@@ -585,3 +585,8 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .grid[data-random]:not([data-ready]) > article:nth-child(n+4) { display: none; }
 .card-fan[data-fan]:not([data-ready]) { visibility: hidden; }
 .card-fan img { transition: opacity .25s; }
+
+/* Page header with an uploaded picture (admin > Page headers, or a collection header) */
+.page-head.has-img { background: linear-gradient(90deg, rgba(0,0,0,.6), rgba(0,0,0,.12) 70%), var(--head-img) center / cover no-repeat, var(--panel); padding: 4rem 0 2.6rem; min-height: 230px; display: flex; align-items: flex-end; }
+.page-head.has-img > .container { width: 100%; }
+.page-head.has-img p { color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.7); }

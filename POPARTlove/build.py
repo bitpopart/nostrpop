@@ -406,8 +406,18 @@ def ld_json(path, full_title, desc, url_path):
     return json.dumps({"@context": "https://schema.org", "@graph": data}).replace("</", "<\\/")
 
 
+HEADS = []
+
+
 def page(path, title, desc, body, current=None, head_class=None, noindex=False):
     """path: '' for home, 'art' for /art/index.html."""
+    if path and not noindex and not path.startswith("404"):
+        m = re.search(r'<section class="page-head"><div class="container"><h1>(.*?)</h1><p>(.*?)</p>', body, re.S)
+        if m:
+            key = re.sub(r"[^a-z0-9-]", "-", path.lower()).strip("-")[:40]
+            plain = lambda t: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", t)).strip()
+            HEADS.append({"key": key, "name": plain(m.group(1)), "title": plain(m.group(1)), "text": plain(m.group(2))})
+            body = body.replace('<section class="page-head">', f'<section class="page-head" data-head="{key}">', 1)
     url_path = "/" if path == "" else f"/{path}/"
     full_title = "POPART.love | Love, Freedom & Joy" if path == "" else f"{title} | POPART.love"
     html = f"""<!doctype html>
@@ -1062,6 +1072,7 @@ def build_pages():
 <script src="/assets/js/cards-admin.js" defer></script>
 <script src="/assets/js/collections-admin.js" defer></script>
 <script src="/assets/js/news-admin.js" defer></script>
+<script src="/assets/js/headers-admin.js" defer></script>
 <script src="/assets/js/events-admin.js" defer></script>
 <script src="/assets/js/catalog-admin.js" defer></script>
 <script src="/assets/js/admin.js" defer></script>"""
@@ -1122,6 +1133,7 @@ def build_meta():
         f"  <url><loc>{DOMAIN}{p}</loc><lastmod>{TODAY}</lastmod></url>\n" for p in sorted(set(pages_written))
     )
     write("sitemap.xml", f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n')
+    write("assets/page-headers.json", json.dumps(HEADS, ensure_ascii=False, indent=1))
     write("_redirects", "/artist/ /studio/ 301\n/artist /studio/ 301\n/pins/ /poppins/ 301\n/pins /poppins/ 301\n/popicons/ /poppins/ 301\n/popicons /poppins/ 301\n")
     write("robots.txt", f"User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: {DOMAIN}/sitemap.xml\n")
     write("CNAME", "popart.love\n")
@@ -1133,8 +1145,20 @@ def build_meta():
   X-Frame-Options: SAMEORIGIN
   Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-/assets/*
+/assets/js/*
   Cache-Control: public, max-age=31536000, immutable
+
+/assets/css/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/assets/img/*
+  Cache-Control: public, max-age=86400
+
+/assets/*.json
+  Cache-Control: no-cache
 
 /*.html
   Cache-Control: no-cache

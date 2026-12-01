@@ -210,6 +210,23 @@ function cleanCollections(input) {
   return out;
 }
 
+// ---- Page headers (title, tagline, picture for each page) ------------------
+function cleanHeaders(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const keys = Object.keys(input);
+  if (keys.length > 80) return null;
+  const out = {};
+  for (const k of keys) {
+    if (!/^[a-z0-9-]{1,40}$/.test(k)) return null;
+    const e = input[k] || {};
+    const title = str(e.title, 80), text = str(e.text, 300);
+    if (title === null || text === null) return null;
+    const img = e.img === true, imv = img && Number.isFinite(e.imv) ? Math.floor(e.imv) : 0;
+    if (title || text || img) out[k] = { title, text, img, imv };
+  }
+  return out;
+}
+
 // ---- News items ------------------------------------------------------------
 function cleanNews(input) {
   if (!Array.isArray(input) || input.length > 200) return null;
@@ -605,6 +622,19 @@ export default {
       }
       await env.CARDS_KV.put("collections", JSON.stringify(list));
       return json({ ok: true, collections: list });
+    }
+    if (url.pathname === "/api/headers") {
+      if (request.method === "GET") return json((await env.CARDS_KV.get("headers", "json")) || {}, 200, { "cache-control": "public, max-age=30", ...CORS });
+      if (request.method !== "PUT") return json({ error: "method not allowed" }, 405, { allow: "GET, PUT" });
+      const body = await request.text();
+      if (!(await isAdmin(request, env, body))) return json({ error: "not allowed" }, 401);
+      let map;
+      try { map = cleanHeaders(JSON.parse(body)); } catch { map = null; }
+      if (!map) return json({ error: "invalid headers" }, 400);
+      const old = (await env.CARDS_KV.get("headers", "json")) || {};
+      for (const k of Object.keys(old)) if (!map[k] || !map[k].img) await env.CARDS_KV.delete("evimg:g-" + k);
+      await env.CARDS_KV.put("headers", JSON.stringify(map));
+      return json({ ok: true, headers: map });
     }
     if (url.pathname === "/api/news") {
       if (request.method === "GET") return json((await env.CARDS_KV.get("news", "json")) || [], 200, { "cache-control": "public, max-age=30" });

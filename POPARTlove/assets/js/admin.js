@@ -86,6 +86,15 @@
     var newsBox = document.createElement("div");
     newsBox.style.marginTop = "2.4rem";
     root.appendChild(newsBox);
+    var headBox = document.createElement("div");
+    headBox.style.marginTop = "2.4rem";
+    root.appendChild(headBox);
+    window.PopartHeadersAdmin.mount(headBox, {
+      pages: function () { return fetch("/assets/page-headers.json", { cache: "no-store" }).then(function (r) { return r.json(); }); },
+      load: function () { return fresh("/api/headers").then(function (r) { return r.ok ? r.json() : {}; }); },
+      putImage: function (key, b64) { return signedPut("/api/event-image?id=g-" + encodeURIComponent(key), b64); },
+      save: function (map) { return signedPut("/api/headers", JSON.stringify(map)); }
+    });
     var evBox = document.createElement("div");
     evBox.style.marginTop = "2.4rem";
     root.appendChild(evBox);
@@ -249,7 +258,7 @@
       }
     });
     listBox.appendChild(cardsBox.querySelector(".ev-list"));
-    var jumps = [["Add card", cardsBox], ["Cards", document.getElementById("sec-stock")], ["Edit cards", listBox], ["Collections", collBox], ["News", newsBox], ["PopUp", evBox]];
+    var jumps = [["Add card", cardsBox], ["Cards", document.getElementById("sec-stock")], ["Edit cards", listBox], ["Collections", collBox], ["News", newsBox], ["Page headers", headBox], ["PopUp", evBox]];
     [["Shop products", "shop"], ["Stickers", "stickers"], ["Prints", "prints"], ["Free downloads", "free"]].forEach(function (k) { jumps.push([k[0], root.querySelector('[data-kind="' + k[1] + '"]')]); });
     var jbar = root.querySelector(".admin-jump");
     jumps.forEach(function (j) {

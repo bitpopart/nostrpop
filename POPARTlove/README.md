@@ -143,3 +143,11 @@ Admin, "Shop products": add products with a link (for example a Redbubble produc
 ## Pay with card (Stripe)
 
 Make a Payment Link in the Stripe dashboard (Payment Links, one per card or product), then paste it in admin in the card's "Shop link" cell or a product's link field. Links on buy.stripe.com or checkout.stripe.com get a "Pay with card" button, and the "Pay with card" panel on the Shop page appears when at least one exists. Stripe takes the payment and pays out to your bank. No Stripe keys are stored on the site.
+
+## Page headers
+
+Admin, "Page headers": every page (News, Studio, PopUp, Cards, Shop, Stickers, Prints, Free downloads, Collections, and so on) can get its own title, line under the title and a wide header picture. The list of pages comes from `assets/page-headers.json` (written by build.py from each page's header). Overrides live in KV `headers` (`/api/headers`, GET public, PUT admin) and pictures at `/api/event-image?id=g-<page>`. `site.js` applies them to any `.page-head[data-head]`, painting from the last visit at once. A collection's own header is edited in Collections with the Edit header button; its picture is also shown as the background of the header band. The POPtoons page (logo header) is not in the list yet.
+
+## Cache rules (restored)
+
+`_headers` is written by build.py: js, css and fonts are immutable (links carry `?v=<hash>`), images one day, every `/assets/*.json` no-cache.

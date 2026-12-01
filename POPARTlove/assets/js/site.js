@@ -126,3 +126,28 @@ window.popartRefreshStock();
     ul.appendChild(li);
   });
 })();
+
+/* Page headers: title, tagline and picture set in the admin. Shown from the last visit at once, then refreshed. */
+(function () {
+  var heads = document.querySelectorAll(".page-head[data-head]");
+  if (!heads.length || /^\/collections\/[^/]+/.test(location.pathname)) return;
+  function apply(map) {
+    heads.forEach(function (ph) {
+      var e = map && map[ph.getAttribute("data-head")];
+      if (!e) return;
+      var h1 = ph.querySelector("h1"), p = ph.querySelector("p");
+      if (e.title && h1) h1.textContent = e.title;
+      if (e.text && p) { p.textContent = e.text; p.hidden = false; }
+      if (e.img) {
+        ph.classList.add("has-img");
+        ph.style.setProperty("--head-img", 'url("/api/event-image?id=g-' + encodeURIComponent(ph.getAttribute("data-head")) + "&v=" + (e.imv || 0) + '")');
+      }
+    });
+  }
+  try { apply(JSON.parse(localStorage.getItem("popart-heads") || "null")); } catch (e) {}
+  fetch("/api/headers").then(function (r) { return r.ok ? r.json() : null; }).then(function (map) {
+    if (!map) return;
+    try { localStorage.setItem("popart-heads", JSON.stringify(map)); } catch (e) {}
+    apply(map);
+  }).catch(function () {});
+})();

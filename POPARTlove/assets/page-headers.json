@@ -1,0 +1,74 @@
+[
+ {
+  "key": "verify",
+  "name": "Verify my card",
+  "title": "Verify my card",
+  "text": "Type the code from the back of your card to check that it is a real POPART card."
+ },
+ {
+  "key": "popplay",
+  "name": "POPPLAY",
+  "title": "POPPLAY",
+  "text": "A two minute card game for two collectors. Collecting stays the main thing."
+ },
+ {
+  "key": "full-collection",
+  "name": "A full collection",
+  "title": "A full collection",
+  "text": "What every POPART card adds up to, from one card to the whole set."
+ },
+ {
+  "key": "stickers",
+  "name": "Stickers",
+  "title": "Stickers",
+  "text": "Pop art stickers with thick black outlines. Stick them on a laptop, a bike or a notebook."
+ },
+ {
+  "key": "prints",
+  "name": "Prints",
+  "title": "Prints",
+  "text": "Pop art prints for your wall, in the three themes: Love, Freedom and Joy."
+ },
+ {
+  "key": "cards",
+  "name": "Cards",
+  "title": "Cards",
+  "text": "POPART collectible cards: pop art you can collect, swap and keep. All kinds of art, one big collection."
+ },
+ {
+  "key": "shop",
+  "name": "Shop",
+  "title": "Shop",
+  "text": "Everything to collect, protect and show off your POPART cards."
+ },
+ {
+  "key": "free",
+  "name": "Free downloads",
+  "title": "Free downloads",
+  "text": "Free pop art for everyone: wallpapers, printables and more. Download, enjoy, share."
+ },
+ {
+  "key": "collections",
+  "name": "Collections",
+  "title": "Collections",
+  "text": "Cards, stickers and prints, grouped into collections."
+ },
+ {
+  "key": "news",
+  "name": "News",
+  "title": "News",
+  "text": "What is happening in the POPART studio."
+ },
+ {
+  "key": "studio",
+  "name": "Studio",
+  "title": "Studio",
+  "text": "POPART.love is the fan page of the studio BitPopArt."
+ },
+ {
+  "key": "popup",
+  "name": "PopUp",
+  "title": "PopUp",
+  "text": "Live pop art: markets, exhibitions and pop-up shops."
+ }
+]

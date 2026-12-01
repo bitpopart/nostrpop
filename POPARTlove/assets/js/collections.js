@@ -133,7 +133,7 @@
             var h1 = ph && ph.querySelector("h1"); if (h1) h1.textContent = c.name;
             if (lead) { lead.textContent = c.text || ""; lead.hidden = !c.text; }
             document.title = c.name + " | POPART.love";
-            if (c.hdr && ph) { var ban = document.createElement("img"); ban.className = "coll-banner"; ban.alt = ""; ban.src = "/api/event-image?id=h-" + encodeURIComponent(c.id) + "&v=" + (c.himv || 0); ph.parentNode.insertBefore(ban, ph.nextSibling); }
+            if (c.hdr && ph) { ph.classList.add("has-img"); ph.style.setProperty("--head-img", 'url("/api/event-image?id=h-' + encodeURIComponent(c.id) + "&v=" + (c.himv || 0) + '")'); }
             showDetail(list, true);
             var back = el("p", "coll-back"); var a = el("a", "btn ghost", "All collections"); a.href = "/collections/"; back.appendChild(a); box.appendChild(back);
           } else {
