@@ -18,8 +18,10 @@
  */
 
 import { useMemo } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
+import type { NPool } from '@nostrify/nostrify';
+import { useAppContext } from './useAppContext';
 import type { NostrEvent } from '@nostrify/nostrify';
 import { useCurrentUser } from './useCurrentUser';
 import { useToast } from './useToast';
@@ -299,96 +301,217 @@ function parseNip15Event(event: NostrEvent): MarketplaceProduct | null {
   }
 }
 
+// ─── Relay helpers ─────────────────────────────────────────────────────────────
+
+/**
+ * Ask every read relay on its own and merge what comes back.
+ *
+ * The shared pool answers as soon as the first relay says "done" (plus a short
+ * grace period), so which products you saw depended on which relay was fastest.
+ * Here each relay is queried separately: we wait for all of them, but stop
+ * `graceMs` after the first one has answered so one slow relay can't hold the
+ * shop back. Relays that fail or time out are simply skipped.
+ */
+async function queryAllRelays(
+  nostr: NPool,
+  relays: string[],
+  filters: Parameters<NPool['query']>[0],
+  parentSignal: AbortSignal,
+  { perRelayMs = 6000, graceMs = 2500 } = {},
+): Promise<NostrEvent[]> {
+  const byId = new Map<string, NostrEvent>();
+  const stop = new AbortController();
+  const signal = AbortSignal.any([parentSignal, stop.signal, AbortSignal.timeout(perRelayMs)]);
+  let firstAnswerAt = 0;
+
+  const tasks = relays.map(async (url) => {
+    try {
+      const events = await nostr.relay(url).query(filters, { signal });
+      for (const e of events) byId.set(e.id, e);
+      if (!firstAnswerAt) firstAnswerAt = Date.now();
+    } catch {
+      // unreachable / AUTH-gated relay: ignore, the others carry on
+    }
+  });
+
+  await new Promise<void>((resolve) => {
+    const timer = setInterval(() => {
+      if (firstAnswerAt && Date.now() - firstAnswerAt > graceMs) {
+        clearInterval(timer);
+        resolve();
+      }
+    }, 150);
+    Promise.allSettled(tasks).then(() => {
+      clearInterval(timer);
+      resolve();
+    });
+  });
+
+  stop.abort();
+  return [...byId.values()];
+}
+
+function readRelayList(relayUrl: string, presets?: Array<{ url: string; read?: boolean }>): string[] {
+  const urls = new Set<string>([relayUrl]);
+  for (const r of presets ?? []) if (r.read !== false) urls.add(r.url);
+  return [...urls];
+}
+
+const dTagOf = (e: NostrEvent): string | undefined => {
+  const d = e.tags.find(([t]) => t === 'd')?.[1];
+  if (d) return d;
+  if (e.kind === 30018) {
+    try { return JSON.parse(e.content || '{}').id; } catch { return undefined; }
+  }
+  return undefined;
+};
+
+/** Newest event wins (ties broken by id so every relay combination agrees). */
+const isNewer = (a: NostrEvent, b: NostrEvent) =>
+  a.created_at > b.created_at || (a.created_at === b.created_at && a.id > b.id);
+
+/**
+ * Turn raw relay events into the product list. Pure, so it also runs on the
+ * cached events at startup.
+ */
+function buildProducts(events: NostrEvent[]): MarketplaceProduct[] {
+  // Legacy ecards were once published as 30402; they are never shop products.
+  const isEcard = (e: NostrEvent) => e.tags.some(([name, value]) => name === 't' && value === 'ecard');
+
+  // 1. Latest version per listing (kind + d-tag)
+  const latest = new Map<string, NostrEvent>();
+  for (const e of events) {
+    if ((e.kind !== 30402 && e.kind !== 30018) || isEcard(e)) continue;
+    const d = dTagOf(e);
+    if (!d) continue;
+    const key = `${e.kind}:${d}`;
+    const cur = latest.get(key);
+    if (!cur || isNewer(e, cur)) latest.set(key, e);
+  }
+
+  // 2. Deletions: a delete only removes versions that existed when it was
+  //    published, so a product re-published afterwards comes back.
+  const deletedAt = new Map<string, number>();
+  for (const e of events) {
+    if (e.kind !== 5) continue;
+    for (const [name, address] of e.tags) {
+      if (name === 'a' && address && (address.startsWith('30402:') || address.startsWith('30018:'))) {
+        deletedAt.set(address, Math.max(deletedAt.get(address) ?? 0, e.created_at));
+      }
+    }
+  }
+  const locallyDeleted = getDeletedProducts();
+
+  const isDeleted = (e: NostrEvent, d: string) => {
+    const address = `${e.kind}:${e.pubkey}:${d}`;
+    const at = deletedAt.get(address);
+    if (at !== undefined) return at >= e.created_at;
+    return locallyDeleted.has(address);
+  };
+
+  // 3. Parse. NIP-99 wins over NIP-15 when both exist for the same d-tag.
+  const seen = new Set<string>();
+  const products: MarketplaceProduct[] = [];
+  const ordered = [...latest.values()].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 30402 ? -1 : 1));
+  for (const e of ordered) {
+    const d = dTagOf(e)!;
+    if (seen.has(d) || isDeleted(e, d)) continue;
+    const product = e.kind === 30402 ? parseNip99Event(e) : parseNip15Event(e);
+    if (product) {
+      products.push(product);
+      seen.add(d);
+    }
+  }
+
+  return products.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+}
+
+// ─── Persistent cache (shop opens instantly, then refreshes quietly) ───────────
+
+const CACHE_KEY = 'marketplace-events-cache-v2';
+const CACHE_MAX_EVENTS = 600;
+
+interface EventCache { savedAt: number; admin: string; events: NostrEvent[] }
+
+function readCache(admin: string): EventCache | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as EventCache;
+    if (parsed.admin !== admin || !Array.isArray(parsed.events)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(admin: string, events: NostrEvent[]) {
+  try {
+    // Keep only what buildProducts needs: newest version of each listing + deletions
+    const keep = events
+      .filter((e) => e.kind === 5 || e.kind === 30402 || e.kind === 30018)
+      .sort((a, b) => b.created_at - a.created_at)
+      .slice(0, CACHE_MAX_EVENTS);
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ savedAt: Date.now(), admin, events: keep } satisfies EventCache));
+  } catch {
+    // storage full / unavailable: the shop just loads from the relays as before
+  }
+}
+
 // ─── Main hook ─────────────────────────────────────────────────────────────────
+
+const PRODUCTS_STALE_MS = 60_000;
 
 export function useMarketplaceProducts(category?: string) {
   const { nostr } = useNostr();
+  const { config, presetRelays } = useAppContext();
   const { user: _user } = useCurrentUser();
   const adminPubkey = getAdminPubkeyHex();
 
+  const cached = useMemo(() => (adminPubkey ? readCache(adminPubkey) : null), [adminPubkey]);
+
   const query = useQuery({
-    queryKey: ['marketplace-products'],
+    queryKey: ['marketplace-products', config.relayUrl],
     queryFn: async (c) => {
-      const signal = AbortSignal.any([c.signal, AbortSignal.timeout(8000)]);
+      const relays = readRelayList(config.relayUrl, presetRelays);
 
-      // Fetch NIP-99 (30402), NIP-15 (30018), and deletion events (5) in one request
-      const allEvents = await nostr.query([
-        {
-          kinds: [30402, 30018],
-          authors: [adminPubkey],
-          limit: 500,
-        },
-        {
-          kinds: [5],
-          authors: [adminPubkey],
-          limit: 1000,
-        },
-      ], { signal });
+      // Listings and deletions for the shop owner, in one request per relay
+      const events = await queryAllRelays(
+        nostr,
+        relays,
+        [
+          { kinds: [30402, 30018], authors: [adminPubkey], limit: 500 },
+          { kinds: [5], authors: [adminPubkey], limit: 500 },
+        ],
+        c.signal,
+      );
 
-      // Exclude legacy ecards that were published as kind 30402 before the migration to kind 35007.
-      // Ecards are identified by having a ['t', 'ecard'] tag — they are never shop products.
-      const isEcard = (e: NostrEvent) => e.tags.some(([name, value]) => name === 't' && value === 'ecard');
-
-      const nip99Events = allEvents.filter(e => e.kind === 30402 && !isEcard(e));
-      const nip15Events = allEvents.filter(e => e.kind === 30018 && !isEcard(e));
-      const deletionEvents = allEvents.filter(e => e.kind === 5);
-
-      console.log(`Found ${nip99Events.length} NIP-99 + ${nip15Events.length} NIP-15 products, ${deletionEvents.length} deletions`);
-
-      // Build set of deleted product addresses
-      const deletedAddresses = new Set<string>();
-      deletionEvents.forEach(delEvent => {
-        const aTags = delEvent.tags.filter(([name]) => name === 'a');
-        aTags.forEach(([, address]) => {
-          if (address && (address.startsWith('30402:') || address.startsWith('30018:'))) {
-            deletedAddresses.add(address);
-          }
-        });
-      });
-      const locallyDeleted = getDeletedProducts();
-      locallyDeleted.forEach(address => deletedAddresses.add(address));
-
-      // Track which d-tags we've already processed (NIP-99 takes priority)
-      const seenDTags = new Set<string>();
-      const products: MarketplaceProduct[] = [];
-
-      // Process NIP-99 events first (higher priority)
-      for (const event of nip99Events) {
-        const dTag = event.tags.find(([t]) => t === 'd')?.[1];
-        if (!dTag) continue;
-        const address = `30402:${event.pubkey}:${dTag}`;
-        if (deletedAddresses.has(address)) continue;
-        if (seenDTags.has(dTag)) continue;
-        const product = parseNip99Event(event);
-        if (product) {
-          products.push(product);
-          seenDTags.add(dTag);
-        }
+      // Every relay failed (offline?): keep showing what we already have
+      if (events.length === 0) {
+        const fallback = readCache(adminPubkey);
+        if (fallback) return buildProducts(fallback.events);
+        throw new Error('No relay returned any products');
       }
 
-      // Process NIP-15 events as fallback (skip if d-tag already seen from NIP-99)
-      for (const event of nip15Events) {
-        const dTag = event.tags.find(([t]) => t === 'd')?.[1];
-        const contentId = (() => { try { return JSON.parse(event.content || '{}').id; } catch { return undefined; } })();
-        const resolvedDTag = dTag || contentId;
-        if (!resolvedDTag) continue;
-        const address = `30018:${event.pubkey}:${resolvedDTag}`;
-        if (deletedAddresses.has(address)) continue;
-        if (seenDTags.has(resolvedDTag)) continue; // already have this product as NIP-99
-        const product = parseNip15Event(event);
-        if (product) {
-          products.push(product);
-          seenDTags.add(resolvedDTag);
-        }
-      }
-
-      // Sort newest first
-      return products.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      // Merge with the cached events so a relay that is missing a product
+      // can't make it vanish; newest-version logic in buildProducts resolves
+      // duplicates, and cached events never override a newer one.
+      const previous = readCache(adminPubkey)?.events ?? [];
+      const merged = new Map<string, NostrEvent>();
+      for (const e of [...previous, ...events]) merged.set(e.id, e);
+      const all = [...merged.values()];
+      writeCache(adminPubkey, all);
+      return buildProducts(all);
     },
     enabled: !!adminPubkey,
-    staleTime: 120000,   // 2 min — products rarely change, avoid unnecessary re-fetches
-    refetchInterval: 120000,
-    retry: 1,            // Only retry once to surface errors faster
+    // Paint from the cache right away; the query then refreshes in the background
+    initialData: cached ? () => buildProducts(cached.events) : undefined,
+    initialDataUpdatedAt: cached?.savedAt,
+    placeholderData: keepPreviousData,
+    staleTime: PRODUCTS_STALE_MS,
+    refetchInterval: 120_000,
+    refetchOnWindowFocus: true,
+    retry: 1,
   });
 
   // Apply category filter client-side
@@ -405,48 +528,45 @@ export function useMarketplaceProducts(category?: string) {
 
 export function useMarketplaceProduct(productId: string) {
   const { nostr } = useNostr();
+  const { config, presetRelays } = useAppContext();
+  const queryClient = useQueryClient();
   const adminPubkey = getAdminPubkeyHex();
 
   return useQuery({
-    queryKey: ['marketplace-product', productId],
+    queryKey: ['marketplace-product', productId, config.relayUrl],
     queryFn: async (c) => {
-      const signal = AbortSignal.any([c.signal, AbortSignal.timeout(8000)]);
-
-      // Fetch NIP-99 first, then NIP-15 as fallback, plus deletion events
-      const allEvents = await nostr.query([
-        { kinds: [30402, 30018], '#d': [productId], limit: 10 },
-        { kinds: [5], authors: adminPubkey ? [adminPubkey] : undefined, limit: 500 },
-      ], { signal });
-
-      const nip99 = allEvents.filter(e => e.kind === 30402);
-      const nip15 = allEvents.filter(e => e.kind === 30018);
-      const deletionEvents = allEvents.filter(e => e.kind === 5);
-
-      // Prefer NIP-99 over NIP-15
-      const productEvent = nip99[0] || nip15[0];
-      if (!productEvent) throw new Error('Product not found');
-
-      // Check deletion
-      const kindPrefix = productEvent.kind === 30402 ? '30402' : '30018';
-      const productAddress = `${kindPrefix}:${productEvent.pubkey}:${productId}`;
-
-      const locallyDeleted = getDeletedProducts();
-      if (locallyDeleted.has(productAddress)) throw new Error('Product has been deleted');
-
-      const isDeleted = deletionEvents.some(delEvent =>
-        delEvent.tags.some(([name, value]) => name === 'a' && value === productAddress)
+      // Only the shop owner's listings count: without `authors`, anyone could
+      // publish a product with the same d-tag and have it shown here.
+      const events = await queryAllRelays(
+        nostr,
+        readRelayList(config.relayUrl, presetRelays),
+        [
+          { kinds: [30402, 30018], authors: [adminPubkey], '#d': [productId], limit: 10 },
+          { kinds: [5], authors: [adminPubkey], limit: 500 },
+        ],
+        c.signal,
+        { perRelayMs: 6000, graceMs: 1500 },
       );
-      if (isDeleted) throw new Error('Product has been deleted');
 
-      const product = productEvent.kind === 30402
-        ? parseNip99Event(productEvent)
-        : parseNip15Event(productEvent);
-
-      if (!product) throw new Error('Failed to parse product');
+      const product = buildProducts(events).find((p) => p.id === productId);
+      if (!product) {
+        const deleted = events.some((e) => e.kind === 5 && e.tags.some(([n, v]) => n === 'a' && v?.endsWith(`:${productId}`)));
+        throw new Error(deleted ? 'Product has been deleted' : 'Product not found');
+      }
       return product;
     },
-    enabled: !!productId,
-    staleTime: 30000,
+    enabled: !!productId && !!adminPubkey,
+    // Show the product instantly when the shop list already has it
+    initialData: () => {
+      const lists = queryClient.getQueriesData<MarketplaceProduct[]>({ queryKey: ['marketplace-products'] });
+      for (const [, list] of lists) {
+        const hit = list?.find((p) => p.id === productId);
+        if (hit) return hit;
+      }
+      const cached = adminPubkey ? readCache(adminPubkey) : null;
+      return cached ? buildProducts(cached.events).find((p) => p.id === productId) : undefined;
+    },
+    staleTime: 30_000,
     retry: 2,
   });
 }
