@@ -6,7 +6,7 @@
  * default product shows up on its own without wiping the admin's edits.
  */
 
-export type LineupCategory = 'zap' | 'build' | 'collect' | 'art';
+export type LineupCategory = 'zap' | 'build' | 'collect' | 'art' | 'media';
 export type LineupTarget = 'same' | 'new';
 
 export interface LineupItem {
@@ -44,22 +44,23 @@ export const CATEGORY_LABEL: Record<LineupCategory, string> = {
   build: 'Build',
   collect: 'Collect',
   art: 'ART',
+  media: 'MEDIA',
 };
 
 export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'bitbot', name: 'BITBOT', sub: 'MINIBIT', category: 'build', blurb: 'Pocket-size 3D DIY bot. Print it, build it, give it a brain.', url: '/bitbot', target: 'same', enabled: true, order: 0, wide: true },
   { id: 'popartlove', name: 'POPart Love', category: 'art', blurb: 'Pop art with love. Go see the art.', url: 'https://www.popart.love', target: 'new', enabled: true, order: 1 },
-  { id: 'popmag', name: 'Pop Mag', category: 'art', blurb: 'The digital pop art magazine. 21 pages of fun.', url: '', target: 'same', enabled: true, order: 2 },
-  { id: 'zapper', name: 'Zapper', category: 'zap', blurb: 'Mini desk zapper. Lights up when sats land.', url: '/zapper', target: 'same', enabled: true, order: 3 },
-  { id: 'zapwall', name: 'ZAPWALL', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: '', target: 'same', enabled: true, order: 4 },
-  { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: '', target: 'same', enabled: true, order: 5 },
-  { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 6 },
-  { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 7 },
-  { id: 'powout', name: 'POWout', category: 'build', blurb: 'Pocket power with a Bitcoin attitude.', url: '', target: 'same', enabled: true, order: 8 },
-  { id: 'justb', name: 'Just-B', sub: 'COLLECTIBLES', category: 'collect', blurb: '21 B-characters. Blind boxes and card game.', url: '/b', target: 'same', enabled: true, order: 9 },
-  { id: 'pins', name: 'PINs', category: 'collect', blurb: 'Enamel pins. Stick them everywhere.', url: '/pins', target: 'same', enabled: true, order: 10 },
-  { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 11 },
-  { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 12 },
+  { id: 'zapper', name: 'Zapper', category: 'zap', blurb: 'Mini desk zapper. Lights up when sats land.', url: '/zapper', target: 'same', enabled: true, order: 2 },
+  { id: 'zapwall', name: 'ZAPWALL', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: '', target: 'same', enabled: true, order: 3 },
+  { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: '', target: 'same', enabled: true, order: 4 },
+  { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 5 },
+  { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 6 },
+  { id: 'powout', name: 'POWout', category: 'build', blurb: 'Pocket power with a Bitcoin attitude.', url: '', target: 'same', enabled: true, order: 7 },
+  { id: 'justb', name: 'Just-B', sub: 'COLLECTIBLES', category: 'collect', blurb: '21 B-characters. Blind boxes and card game.', url: '/b', target: 'same', enabled: true, order: 8 },
+  { id: 'pins', name: 'PINs', category: 'collect', blurb: 'Enamel pins. Stick them everywhere.', url: '/pins', target: 'same', enabled: true, order: 9 },
+  { id: 'nfc', name: 'NFC Tags', category: 'collect', blurb: 'Tap a tag, open the art.', url: '/nfc', target: 'same', enabled: true, order: 10 },
+  { id: 'magnets', name: 'Magnets', category: 'collect', blurb: 'Zap icons that stick to your fridge.', url: '', target: 'same', enabled: true, order: 11 },
+  { id: 'popmag', name: 'PopMag', category: 'media', blurb: 'The digital pop art magazine. 21 pages of fun.', url: '/magazine', target: 'same', enabled: true, order: 12 },
 ];
 
 export const DEFAULT_LINEUP: LineupSettings = {

@@ -19,6 +19,7 @@ const CHIP: Record<LineupCategory, string> = {
   build: 'text-teal-700 bg-teal-100 border-teal-700',
   collect: 'text-pink-700 bg-pink-100 border-pink-700',
   art: 'text-red-600 bg-red-100 border-red-600',
+  media: 'text-violet-700 bg-violet-100 border-violet-700',
 };
 
 const CARD_BASE =
@@ -95,7 +96,7 @@ export function ProductLineup({ settings }: { settings?: Partial<LineupSettings>
   const [filter, setFilter] = useState<'all' | LineupCategory>('all');
 
   const items = lineup.items.filter((i) => i.enabled);
-  const categories = (['collect', 'zap', 'build', 'art'] as LineupCategory[]).filter((c) => items.some((i) => i.category === c));
+  const categories = (['collect', 'zap', 'build', 'art', 'media'] as LineupCategory[]).filter((c) => items.some((i) => i.category === c));
 
   if (!lineup.enabled || items.length === 0) return null;
 
