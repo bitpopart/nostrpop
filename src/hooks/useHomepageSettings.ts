@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNostr } from '@nostrify/react';
 import { getAdminPubkeyHex } from '@/lib/adminUtils';
+import type { LineupSettings } from '@/lib/homepageLineup';
 
 export type BannerStyle = 'orange' | 'blue' | 'green' | 'red' | 'purple' | 'dark';
 
@@ -62,6 +63,8 @@ export interface HomepageSettings {
   defaultView?: HomepageView;
   /** Tiles shown in the photo-grid view */
   gridTiles?: GridTile[];
+  /** Product lineup grid above the thumbnails (admin: Homepage Settings → Lineup) */
+  lineup?: LineupSettings;
 }
 
 // The last good settings are kept in this browser so the tile grid can draw
@@ -186,6 +189,7 @@ export function useHomepageSettings() {
 
             let defaultView: HomepageView | undefined;
             let gridTiles: GridTile[] | undefined;
+            let lineup: LineupSettings | undefined;
 
             if (Array.isArray(parsed)) {
               // Legacy format: just sections array
@@ -197,6 +201,7 @@ export function useHomepageSettings() {
               buttons = p.buttons || DEFAULT_BUTTONS;
               defaultView = p.defaultView ?? 'grid';
               gridTiles = p.gridTiles;
+              lineup = p.lineup;
             } else {
               sections = DEFAULT_SECTIONS;
               buttons = DEFAULT_BUTTONS;
@@ -233,6 +238,7 @@ export function useHomepageSettings() {
               buttons: buttons.sort((a, b) => a.order - b.order),
               defaultView,
               gridTiles: (gridTiles || []).sort((a, b) => a.order - b.order),
+              lineup,
             } as HomepageSettings;
             writeSettingsCache(result);
             return result;

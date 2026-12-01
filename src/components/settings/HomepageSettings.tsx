@@ -34,10 +34,22 @@ import { useNostrPublish } from '@/hooks/useNostrPublish';
 import { getAdminPubkeyHex } from '@/lib/adminUtils';
 import type { HomepageSection, HomepageButton, HomepageSettings, SiteBanner, BannerStyle, GridTile, HomepageView } from '@/hooks/useHomepageSettings';
 import { useUploadFile } from '@/hooks/useUploadFile';
+import {
+  CATEGORY_LABEL,
+  DEFAULT_LINEUP,
+  DEFAULT_LINEUP_ITEMS,
+  lineupImage,
+  resolveLineup,
+  type LineupCategory,
+  type LineupItem,
+  type LineupSettings,
+  type LineupTarget,
+} from '@/lib/homepageLineup';
 import { gifFileToStaticPreview } from '@/utils/staticPreview';
 import { TilePickerDialog } from './TilePickerDialog';
 import {
   Home,
+  Package,
   GripVertical,
   Eye,
   EyeOff,
@@ -627,7 +639,8 @@ export function HomepageSettings() {
   const [banners, setBanners] = useState<SiteBanner[]>(nostrSettings?.banners || []);
   const [gridTiles, setGridTiles] = useState<GridTile[]>(nostrSettings?.gridTiles || []);
   const [defaultView, setDefaultView] = useState<HomepageView>(nostrSettings?.defaultView || 'gallery');
-  const [activeTab, setActiveTab] = useState<'sections' | 'buttons' | 'banners' | 'grid'>('sections');
+  const [lineup, setLineup] = useState<LineupSettings>(() => resolveLineup(nostrSettings?.lineup));
+  const [activeTab, setActiveTab] = useState<'sections' | 'buttons' | 'banners' | 'grid' | 'lineup'>('sections');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [editingTileId, setEditingTileId] = useState<string | null>(null);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
@@ -674,6 +687,7 @@ export function HomepageSettings() {
     setBanners(nostrSettings.banners || []);
     setGridTiles((nostrSettings.gridTiles || []).sort((a, b) => a.order - b.order));
     setDefaultView(nostrSettings.defaultView || 'gallery');
+    setLineup(resolveLineup(nostrSettings.lineup));
   }, [nostrSettings]);
 
   // ─── Section handlers ────────────────────────────────────────────────────
@@ -906,6 +920,48 @@ export function HomepageSettings() {
     setBanners(prev => prev.filter(b => b.id !== id));
   };
 
+  // ─── Lineup handlers ─────────────────────────────────────────────────────
+  const defaultLineupIds = new Set(DEFAULT_LINEUP_ITEMS.map((d) => d.id));
+
+  const updateLineupItem = (id: string, patch: Partial<LineupItem>) => {
+    isDirty.current = true;
+    setLineup(prev => ({ ...prev, items: prev.items.map(it => it.id === id ? { ...it, ...patch } : it) }));
+  };
+
+  const moveLineupItem = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    isDirty.current = true;
+    setLineup(prev => {
+      if (target < 0 || target >= prev.items.length) return prev;
+      const items = [...prev.items];
+      [items[index], items[target]] = [items[target], items[index]];
+      return { ...prev, items: items.map((it, i) => ({ ...it, order: i })) };
+    });
+  };
+
+  const addLineupItem = () => {
+    isDirty.current = true;
+    setLineup(prev => ({
+      ...prev,
+      items: [...prev.items, {
+        id: `custom-${Date.now().toString(36)}`,
+        name: 'New product',
+        category: 'collect' as LineupCategory,
+        blurb: 'One short line about it.',
+        url: '',
+        target: 'same' as LineupTarget,
+        enabled: true,
+        order: prev.items.length,
+        imageUrl: '',
+      }],
+    }));
+  };
+
+  const deleteLineupItem = (id: string) => {
+    isDirty.current = true;
+    setLineup(prev => ({ ...prev, items: prev.items.filter(it => it.id !== id) }));
+  };
+
   // ─── Save / Reset / Publish tiles ────────────────────────────────────────
   /** Build the full homepage settings payload from local state. */
   const buildPayload = (): HomepageSettings => ({
@@ -914,6 +970,7 @@ export function HomepageSettings() {
     banners,
     defaultView,
     gridTiles: gridTiles.map((t, i) => ({ ...t, order: i })),
+    lineup: { ...lineup, items: lineup.items.map((it, i) => ({ ...it, order: i })) },
   });
 
   /** Shared post-publish bookkeeping: refresh queries, notify open tabs, resync state. */
@@ -974,7 +1031,8 @@ export function HomepageSettings() {
     setBanners([]);
     setGridTiles([]);
     setDefaultView('gallery');
-    const payload: HomepageSettings = { sections: DEFAULT_SECTIONS, buttons: DEFAULT_BUTTONS, banners: [], gridTiles: [], defaultView: 'gallery' };
+    setLineup(DEFAULT_LINEUP);
+    const payload: HomepageSettings = { sections: DEFAULT_SECTIONS, buttons: DEFAULT_BUTTONS, banners: [], gridTiles: [], defaultView: 'gallery', lineup: DEFAULT_LINEUP };
     publishEvent({
       kind: 30078,
       content: JSON.stringify(payload),
@@ -1060,6 +1118,17 @@ export function HomepageSettings() {
             Grid Tiles
             {gridTiles.length > 0 && (
               <span className="ml-1.5 inline-flex items-center justify-center w-4 h-4 rounded-full bg-purple-500 text-white text-[10px]">{gridTiles.length}</span>
+            )}
+          </Button>
+          <Button
+            variant={activeTab === 'lineup' ? 'default' : 'ghost'}
+            size="sm"
+            onClick={() => setActiveTab('lineup')}
+          >
+            <Package className="h-4 w-4 mr-2" />
+            Lineup
+            {!lineup.enabled && (
+              <span className="ml-1.5 text-[10px] text-muted-foreground">(off)</span>
             )}
           </Button>
         </div>
@@ -1579,6 +1648,141 @@ export function HomepageSettings() {
           </div>
         )}
 
+        {/* ===== LINEUP TAB ===== */}
+        {activeTab === 'lineup' && (
+          <div className="space-y-4">
+            <Card>
+              <CardContent className="p-4 space-y-4">
+                <p className="text-sm text-muted-foreground">
+                  The product grid above the thumbnails on the homepage. Change the link, text and order of each card here, then press <strong>Save to Nostr</strong> at the bottom.
+                </p>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    checked={lineup.enabled}
+                    onCheckedChange={(v) => { isDirty.current = true; setLineup(prev => ({ ...prev, enabled: v })); }}
+                  />
+                  <span className="text-sm font-medium">Show the lineup on the homepage</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Switch
+                    checked={lineup.showSoonCard}
+                    onCheckedChange={(v) => { isDirty.current = true; setLineup(prev => ({ ...prev, showSoonCard: v })); }}
+                  />
+                  <span className="text-sm font-medium">Show the dashed "More drops on the way" card at the end</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {lineup.items.map((item, index) => {
+              const isCustom = !defaultLineupIds.has(item.id);
+              return (
+                <Card key={item.id} className={!item.enabled ? 'opacity-60' : ''}>
+                  <CardContent className="p-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-20 h-20 shrink-0 rounded-lg border bg-white flex items-center justify-center p-2">
+                        <img src={lineupImage(item)} alt={item.name} className="max-h-full max-w-full object-contain" />
+                      </div>
+                      <div className="flex-1 space-y-3 min-w-0">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div className="flex items-center gap-3">
+                            <Switch
+                              checked={item.enabled}
+                              onCheckedChange={(v) => updateLineupItem(item.id, { enabled: v })}
+                            />
+                            <span className="text-sm font-medium">{item.enabled ? 'Visible' : 'Hidden'}</span>
+                          </div>
+                          <div className="flex gap-1">
+                            <Button variant="outline" size="sm" onClick={() => moveLineupItem(index, -1)} disabled={index === 0}>↑</Button>
+                            <Button variant="outline" size="sm" onClick={() => moveLineupItem(index, 1)} disabled={index === lineup.items.length - 1}>↓</Button>
+                            {isCustom && (
+                              <Button variant="outline" size="sm" onClick={() => deleteLineupItem(item.id)} title="Delete this card">
+                                <Trash2 className="h-4 w-4 text-red-500" />
+                              </Button>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Name</Label>
+                            <Input value={item.name} onChange={(e) => updateLineupItem(item.id, { name: e.target.value })} />
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Small line under the name (optional)</Label>
+                            <Input value={item.sub ?? ''} onChange={(e) => updateLineupItem(item.id, { sub: e.target.value })} placeholder="for example COLLECTIBLES" />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-xs">Short text</Label>
+                          <Input value={item.blurb} onChange={(e) => updateLineupItem(item.id, { blurb: e.target.value })} />
+                        </div>
+
+                        <div className="space-y-1">
+                          <Label className="text-xs">Link</Label>
+                          <Input
+                            value={item.url}
+                            onChange={(e) => updateLineupItem(item.id, { url: e.target.value })}
+                            placeholder="/zapwall or https://bitpopart.com/zapwall (empty = no link yet)"
+                          />
+                          <p className="text-[11px] text-muted-foreground">Empty keeps the card unclickable and shows "Link soon". Addresses on bitpopart.com always open inside the site.</p>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <div className="space-y-1">
+                            <Label className="text-xs">Family</Label>
+                            <Select value={item.category} onValueChange={(v) => updateLineupItem(item.id, { category: v as LineupCategory })}>
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                {(Object.keys(CATEGORY_LABEL) as LineupCategory[]).map((c) => (
+                                  <SelectItem key={c} value={c}>{CATEGORY_LABEL[c]}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Opens in</Label>
+                            <Select value={item.target} onValueChange={(v) => updateLineupItem(item.id, { target: v as LineupTarget })}>
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="same">The same tab</SelectItem>
+                                <SelectItem value="new">A new tab</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="space-y-1">
+                            <Label className="text-xs">Wide card</Label>
+                            <div className="flex items-center gap-2 h-9">
+                              <Switch checked={!!item.wide} onCheckedChange={(v) => updateLineupItem(item.id, { wide: v })} />
+                              <span className="text-xs text-muted-foreground">Spans two columns</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {isCustom && (
+                          <div className="space-y-1">
+                            <Label className="text-xs">Image address</Label>
+                            <Input
+                              value={item.imageUrl ?? ''}
+                              onChange={(e) => updateLineupItem(item.id, { imageUrl: e.target.value })}
+                              placeholder="https://... (SVG or PNG with a transparent background)"
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+
+            <Button variant="outline" onClick={addLineupItem}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add a card
+            </Button>
+          </div>
+        )}
+
         <Separator />
 
         <div className="flex gap-2">
@@ -1602,6 +1806,7 @@ export function HomepageSettings() {
             <li>Use <strong>Buttons</strong> tab to manage hero buttons (top of page) and buttons between sections</li>
             <li>Use <strong>Banners</strong> tab to show a banner under the navigation bar on every page — only one can be active at a time</li>
             <li>Use <strong>Grid Tiles</strong> tab for tiles at the top of the homepage — upload your own image, link it to any page, and press <strong>Publish tiles now</strong> to make them live instantly</li>
+            <li>Use <strong>Lineup</strong> tab for the product grid above the thumbnails — set each card's link, text, order and whether it opens in the site or a new tab</li>
             <li>When a live auction is running, the auction banner automatically overrides the site banner</li>
             <li>Changes are saved to Nostr and visible to all visitors</li>
           </ul>

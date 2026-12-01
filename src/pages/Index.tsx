@@ -14,6 +14,7 @@ import { useArtworks } from '@/hooks/useArtworks';
 import { useFeaturedProjects } from '@/hooks/useProjects';
 import { useThemeColors } from '@/hooks/useThemeColors';
 import { useHomepageSettings } from '@/hooks/useHomepageSettings';
+import { ProductLineup } from '@/components/home/ProductLineup';
 import { useBitPopArtPosts, useFeaturedBitPopArtPosts } from '@/hooks/useBitPopArtPosts';
 import { useAppMedia } from '@/hooks/useAppContent';
 import { useAnimations } from '@/hooks/useAnimations';
@@ -2021,6 +2022,9 @@ const Index = () => {
             ← scroll for more options
           </p>
         </div>
+
+        {/* Product lineup — above the thumbnails (admin: Homepage Settings → Lineup) */}
+        {settingsReady && <ProductLineup settings={homepageSettings?.lineup} />}
 
         {/* Pinned grid tiles — always the first thing in the homepage grid */}
         {settingsReady && (gridTiles.length > 0 || viewMode === 'grid') && (
