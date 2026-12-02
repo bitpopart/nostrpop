@@ -1,26 +1,26 @@
 {
- "version": "0.9.4",
+ "version": "0.9.5",
  "date": "2026-12-02",
- "notes": "Feed: notes with a photo now show a small thumbnail under the text (fetched as a small JPEG through the wsrv.nl image proxy, needs the Wi-Fi connection).",
+ "notes": "Voice notes: the upload to Gemini now uses a standard HTTPS request (HTTP/1.1) with the whole request prepared in PSRAM first. A failure now shows the exact connection error.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.9.4/bootloader.bin",
+   "path": "0.9.5/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.9.4/partitions.bin",
+   "path": "0.9.5/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.9.4/app.bin",
+   "path": "0.9.5/app.bin",
    "offset": 65536,
-   "sha256": "52635099948ffbe50a03134bc5596e358b343552a981db4d93face6047a9a2bc"
+   "sha256": "7a58003f7d1900de58540983816e1339651bdfda5a822a45f83aa4137be1db3b"
   },
   {
-   "path": "0.9.4/screens.bin.gz",
+   "path": "0.9.5/screens.bin.gz",
    "offset": 3211264,
    "sha256": "337ad125d311d9010015594f1f18e67b5ab527a8106e760f750aa25cec2f6904",
    "gz": true,
