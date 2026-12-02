@@ -153,3 +153,63 @@ static NostrResult nostrTest() {
   if (R.relayOk) R.note = "";
   return R;
 }
+
+// ---------------------------------------------------------------- the Nostr screen on the device
+static NostrResult nostrLast;
+static int nostrState = 0;                   // 0 ready, 1 working, 2 result
+static String nostrNpub;
+
+static NostrResult nostrRun() {              // shared by the screen and the phone page
+  netPause = true; delay(900);               // give the memory of the background connections back
+  NostrResult r = nostrTest();
+  netPause = false;
+  return r;
+}
+static String nShort(const String &s) { return s.length() > 24 ? s.substring(0, 14) + "..." + s.substring(s.length() - 6) : s; }
+static void nLine(int i, const char *t, uint16_t col) {
+  Txt x = {FN_COND, t, col, 0, (int16_t)ax0(FN_COND, 24), (int16_t)(90 + 28 * i + 20)};
+  drawField(FLD_NOSTR_L0 + i, &x, 1);
+}
+static void nostrDraw() {
+  Txt t = {FN_GMSG, "Nostr on MiniBit", COL_WHITE, 1, 224, 74}; drawField(FLD_NOSTR_T, &t, 1);
+  char b[48];
+  const char *lbl = "sign and publish";
+  if (nostrState == 1) {
+    nLine(0, "Signing the note ...", COL_CYAN); nLine(1, "Publishing to a relay ...", COL_CYAN);
+    for (int i = 2; i < 6; i++) nLine(i, "", COL_WHITE);
+    lbl = "working ...";
+  } else if (nostrState == 2) {
+    const NostrResult &r = nostrLast;
+    nLine(0, r.selfOk ? "Signer check: passed" : "Signer check: failed", r.selfOk ? COL_GREEN : COL_RED);
+    nLine(1, r.signedOk ? "Signed on this device: yes" : "Signed on this device: no", r.signedOk ? COL_GREEN : COL_RED);
+    nLine(2, r.relayOk ? "Relay verified it: yes" : "Relay verified it: no", r.relayOk ? COL_GREEN : COL_RED);
+    snprintf(b, sizeof(b), "relay %s", r.relay.length() ? r.relay.c_str() : "-"); nLine(3, b, COL_GREY);
+    nLine(4, r.note.length() ? r.note.c_str() : (r.id.length() ? ("id " + r.id.substring(0, 20) + "...").c_str() : ""), COL_GREY);
+    nLine(5, nShort(nostrNpub).c_str(), COL_GREY);
+    lbl = "sign again";
+  } else {
+    nLine(0, "My own Nostr account:", COL_GREY);
+    nLine(1, nShort(nostrNpub).c_str(), COL_CYAN);
+    nLine(2, "The key was made on this device", COL_WHITE);
+    nLine(3, "and never leaves it.", COL_WHITE);
+    nLine(4, "Tap the button to sign a note and", COL_GREY);
+    nLine(5, "publish it to a relay.", COL_GREY);
+  }
+  Txt bt = {FN_GMSG, lbl, C_BG, 1, 224, 313}; drawField(FLD_NOSTR_NB, &bt, 1);
+  Txt ft = {FN_COND, "more on your phone: minibit.local", COL_GREY, 1, 224, 354}; drawField(FLD_NOSTR_NF, &ft, 1);
+}
+static void nostrEnter() {
+  nostrState = 0;
+  if (nostrNpub.length() == 0) {
+    uint8_t sk[32], pub[32], aux[32] = {0}, m[32] = {0}, sg[64]; nKey(sk);
+    if (nSign(sk, m, aux, pub, sg) == 0) nostrNpub = nBech32("npub", pub, 32);
+  }
+  nostrDraw();
+}
+static void nostrPress() {
+  if (nostrState == 1) return;
+  if (WiFi.status() != WL_CONNECTED) { nLine(4, "Connect to Wi-Fi first (menu, Wi-Fi)", COL_RED); return; }
+  nostrState = 1; nostrDraw();
+  nostrLast = nostrRun();
+  nostrState = 2; nostrDraw();
+}

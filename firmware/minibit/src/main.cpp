@@ -170,9 +170,7 @@ static bool npubToHex(const String &s, char *out) {   // bech32 npub1... -> 64 h
 }
 static bool zapRestart = false;
 static void handleNostrTest() {
-  netPause = true; delay(900);                    // give the memory of the background connections back
-  NostrResult r = nostrTest();
-  netPause = false;
+  NostrResult r = nostrRun();
   if (r.relayOk) r.note = "";
   String h = pgHead("nostr test");
   h += F("<div class=card><h2>Signed note</h2>");
@@ -368,6 +366,7 @@ static void show(int i) {
   liveOnShow(i);
   if (i == SCR_ZAP) drawZapNum();
   if (i == SCR_VOICE) voiceEnter(); else if (vBuf) { free(vBuf); vBuf = nullptr; vMode = 0; }
+  if (i == SCR_NOSTR) nostrEnter();
   if (i == SCR_FACE) faceDraw(); else if (i == SCR_GAME || i == SCR_GAME2) gameEnter();
   Serial.printf("screen %s\n", SCR_NAMES[i]);
   if (i == SCR_WIFIJOIN) startPortal();
@@ -417,6 +416,7 @@ static void tap(int dx, int dy) {
   if ((cur == SCR_GAME || cur == SCR_GAME2) && dy >= 44) { gameTap(dx, dy); return; }
   if (cur == SCR_MOODS && dy >= 44) { moodTap(dx, dy); return; }
   if (cur == SCR_MENU && dy >= MENU_HDR_H) { menuTap(dx, dy); return; }
+  if (cur == SCR_NOSTR && dy >= 270 && dy <= 340 && dx >= 100 && dx <= 348) { nostrPress(); return; }
   if (hitAt(dx, dy, 0)) return;
   // near miss: take the closest button within reach (a little more room along the top bar)
   int reach = dy < 48 ? 18 : 12, best = -1, bd = 1 << 30;
