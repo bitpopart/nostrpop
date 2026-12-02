@@ -1,26 +1,26 @@
 {
- "version": "0.10.5",
+ "version": "0.10.6",
  "date": "2026-12-02",
- "notes": "Note icon on the home screen next to Nostr (Bit moved to the menu). Includes the fix for the restart on the emoji layer.",
+ "notes": "Emojis show as animated pictures in the note while you type (not as :name: text); the posted note carries the GIF links.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.10.5/bootloader.bin",
+   "path": "0.10.6/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.10.5/partitions.bin",
+   "path": "0.10.6/partitions.bin",
    "offset": 32768,
    "sha256": "2fcb57550fe9300b5ef440626f10e441973872a9922f30321edac628897e4511"
   },
   {
-   "path": "0.10.5/app.bin",
+   "path": "0.10.6/app.bin",
    "offset": 65536,
-   "sha256": "5fa5ef6be9930e715786862738d38fcf4fc6827e54e11c4a833b4c5c7b897aa1"
+   "sha256": "061ad31f39b27f7f7b3242294ba81d7801827f6c9521f31e14b106ef70f84280"
   },
   {
-   "path": "0.10.5/screens.bin.gz",
+   "path": "0.10.6/screens.bin.gz",
    "offset": 3211264,
    "sha256": "c4ac66119967c00cbe954a2f42e9b9247949830301af9d0af31a3f1361388fe1",
    "gz": true,
