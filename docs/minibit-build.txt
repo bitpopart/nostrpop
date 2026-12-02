@@ -1,3 +1,4 @@
+In file included from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/Network/src/Network.h:12,
                  from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFiGeneric.h:44,
                  from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFiSTA.h:30,
                  from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFi.h:34,
@@ -5,7 +6,6 @@
 /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/Network/src/NetworkClient.h:61:8: note: declared here
    61 |   void flush();  // Print::flush tx
       |        ^~~~~
-Compiling .pio/build/minibit/lib147/DNSServer/DNSServer.cpp.o
 Compiling .pio/build/minibit/lib4b6/ESPmDNS/ESPmDNS.cpp.o
 Compiling .pio/build/minibit/libe70/Preferences/Preferences.cpp.o
 Compiling .pio/build/minibit/lib7aa/FS/FS.cpp.o
@@ -29,8 +29,6 @@ Successfully created ESP32S3 image.
 Generating partitions .pio/build/minibit/partitions.bin
 Compiling .pio/build/minibit/FrameworkArduino/ColorFormat.c.o
 Compiling .pio/build/minibit/FrameworkArduino/Esp.cpp.o
-Compiling .pio/build/minibit/FrameworkArduino/FirmwareMSC.cpp.o
-Compiling .pio/build/minibit/FrameworkArduino/FunctionalInterrupt.cpp.o
 In file included from .pio/libdeps/minibit/WebSockets/src/WebSocketsClient.h:28,
                  from src/nostr.h:8,
                  from src/main.cpp:72:
@@ -38,13 +36,15 @@ In file included from .pio/libdeps/minibit/WebSockets/src/WebSocketsClient.h:28,
    66 | #define WEBSOCKETS_MAX_DATA_SIZE (15 * 1024)
       |         ^~~~~~~~~~~~~~~~~~~~~~~~
 <command-line>: note: this is the location of the previous definition
+Compiling .pio/build/minibit/FrameworkArduino/FirmwareMSC.cpp.o
+Compiling .pio/build/minibit/FrameworkArduino/FunctionalInterrupt.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/HEXBuilder.cpp.o
-Compiling .pio/build/minibit/FrameworkArduino/HWCDC.cpp.o
 In file included from src/main.cpp:69:
 src/live.h: In function 'void liveLoop(int)':
 src/live.h:369:54: warning: using value of assignment with 'volatile'-qualified left operand is deprecated [-Wvolatile]
   369 |   bool b = dirtyBtc, w = dirtyWx; dirtyBtc = dirtyWx = false;
       |                                              ~~~~~~~~^~~~~~~
+Compiling .pio/build/minibit/FrameworkArduino/HWCDC.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/HardwareSerial.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/IPAddress.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/MD5Builder.cpp.o
@@ -117,4 +117,4 @@ esptool.py v5.0.0-dev1
 Creating ESP32S3 image...
 Merged 2 ELF sections.
 Successfully created ESP32S3 image.
-======================== [SUCCESS] Took 121.94 seconds ========================
+======================== [SUCCESS] Took 113.36 seconds ========================
