@@ -1,10 +1,10 @@
-                 from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFiGeneric.h:44,
-                 from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFiSTA.h:30,
-                 from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFi.h:34,
-                 from .pio/libdeps/minibit/WebSockets/src/WebSockets.h:236:
-/home/runner/.platformio/packages/framework-arduinoespressif32/libraries/Network/src/NetworkClient.h:61:8: note: declared here
    61 |   void flush();  // Print::flush tx
       |        ^~~~~
+Compiling .pio/build/minibit/lib1a3/JPEGDEC/JPEGDEC.cpp.o
+Compiling .pio/build/minibit/lib1a3/JPEGDEC/s3_simd_420.S.o
+Compiling .pio/build/minibit/lib1a3/JPEGDEC/s3_simd_444.S.o
+Compiling .pio/build/minibit/lib1a3/JPEGDEC/s3_simd_dequant.S.o
+Compiling .pio/build/minibit/lib59e/AsyncUDP/AsyncUDP.cpp.o
 Compiling .pio/build/minibit/lib147/DNSServer/DNSServer.cpp.o
 Compiling .pio/build/minibit/lib4b6/ESPmDNS/ESPmDNS.cpp.o
 Compiling .pio/build/minibit/libe70/Preferences/Preferences.cpp.o
@@ -39,13 +39,13 @@ In file included from .pio/libdeps/minibit/WebSockets/src/WebSocketsClient.h:28,
 <command-line>: note: this is the location of the previous definition
 Compiling .pio/build/minibit/FrameworkArduino/FunctionalInterrupt.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/HEXBuilder.cpp.o
+Compiling .pio/build/minibit/FrameworkArduino/HWCDC.cpp.o
+Compiling .pio/build/minibit/FrameworkArduino/HardwareSerial.cpp.o
 In file included from src/main.cpp:69:
 src/live.h: In function 'void liveLoop(int)':
 src/live.h:369:54: warning: using value of assignment with 'volatile'-qualified left operand is deprecated [-Wvolatile]
   369 |   bool b = dirtyBtc, w = dirtyWx; dirtyBtc = dirtyWx = false;
       |                                              ~~~~~~~~^~~~~~~
-Compiling .pio/build/minibit/FrameworkArduino/HWCDC.cpp.o
-Compiling .pio/build/minibit/FrameworkArduino/HardwareSerial.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/IPAddress.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/MD5Builder.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/MacAddress.cpp.o
@@ -109,7 +109,7 @@ Retrieving maximum program size .pio/build/minibit/firmware.elf
 Checking size .pio/build/minibit/firmware.elf
 Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
 RAM:   [==        ]  19.6% (used 64124 bytes from 327680 bytes)
-Flash: [==        ]  18.0% (used 1507270 bytes from 8388608 bytes)
+Flash: [==        ]  18.0% (used 1507398 bytes from 8388608 bytes)
 Building .pio/build/minibit/firmware.bin with action:
   "$PYTHONEXE" "$OBJCOPY" --chip esp32s3 elf2image --flash-mode ${__get_board_flash_mode(__env__)} --flash-freq ${__get_board_f_image(__env__)} --flash-size 16MB --elf-sha256-offset 0xb0 -o $TARGET $SOURCES
 Building .pio/build/minibit/firmware.bin
@@ -117,4 +117,4 @@ esptool.py v5.0.0-dev1
 Creating ESP32S3 image...
 Merged 2 ELF sections.
 Successfully created ESP32S3 image.
-========================= [SUCCESS] Took 94.84 seconds =========================
+======================== [SUCCESS] Took 108.84 seconds ========================

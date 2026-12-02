@@ -1,26 +1,26 @@
 {
- "version": "0.9.6",
+ "version": "0.9.7",
  "date": "2026-12-02",
- "notes": "Voice to text: Groq Whisper is used first when you add a free Groq key on minibit.local, with Gemini as backup (now a chain of four models). Notes only, speech to text to Nostr.",
+ "notes": "Voice notes: the Note screen and error messages now show the firmware version, which service is used, memory and the last restart reason, to find why a restart or Gemini 503 happens.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.9.6/bootloader.bin",
+   "path": "0.9.7/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.9.6/partitions.bin",
+   "path": "0.9.7/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.9.6/app.bin",
+   "path": "0.9.7/app.bin",
    "offset": 65536,
-   "sha256": "52f05d2449a8cb8a78e18b6c62ff1fa0fe400ae3fc7c8735b5b1ff05961c4802"
+   "sha256": "98e895fd5855cd8e9b3e1f16b87b08dfc7a397a9d2619876642f5c5a21353c42"
   },
   {
-   "path": "0.9.6/screens.bin.gz",
+   "path": "0.9.7/screens.bin.gz",
    "offset": 3211264,
    "sha256": "337ad125d311d9010015594f1f18e67b5ab527a8106e760f750aa25cec2f6904",
    "gz": true,
