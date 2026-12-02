@@ -1,26 +1,26 @@
 {
- "version": "0.9.1",
+ "version": "0.9.2",
  "date": "2026-12-02",
- "notes": "minibit.local is announced as a web server on the network, and the Nostr screen shows the address (minibit.local or the IP number) so you can also open it on a laptop.",
+ "notes": "Voice notes need less free memory, and the Note screen now shows how much PSRAM and internal memory is free so we can see why recording fails.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.9.1/bootloader.bin",
+   "path": "0.9.2/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.9.1/partitions.bin",
+   "path": "0.9.2/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.9.1/app.bin",
+   "path": "0.9.2/app.bin",
    "offset": 65536,
-   "sha256": "a3e45d06930fc4357ceda4f993ff6697ae0c8c5aee748895c5d010601d392415"
+   "sha256": "460608489fd9b9535db1c62904333525bc667e067463576d381b8660e22412f2"
   },
   {
-   "path": "0.9.1/screens.bin.gz",
+   "path": "0.9.2/screens.bin.gz",
    "offset": 3211264,
    "sha256": "337ad125d311d9010015594f1f18e67b5ab527a8106e760f750aa25cec2f6904",
    "gz": true,
