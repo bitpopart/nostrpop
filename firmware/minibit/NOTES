@@ -1,1 +1,1 @@
-Display start-up timing back to the original (the longer reset pulse from 0.5.7 is removed).
+Display self test at start-up (color bars, text, raw data bytes) to find the scrambled-screen cause.
