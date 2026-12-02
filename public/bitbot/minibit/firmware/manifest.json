@@ -1,31 +1,31 @@
 {
- "version": "0.9.8",
+ "version": "0.9.9",
  "date": "2026-12-02",
- "notes": "Zaps to the MiniBit Nostr account (npub143x6v2k...) now make the nostrich face flash three times on the screen and show the amount.",
+ "notes": "Lightning address: set it on minibit.local. The Pay screen shows its QR (made on the device) and it is added to the MiniBit Nostr profile as the zap address.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.9.8/bootloader.bin",
+   "path": "0.9.9/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.9.8/partitions.bin",
+   "path": "0.9.9/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.9.8/app.bin",
+   "path": "0.9.9/app.bin",
    "offset": 65536,
-   "sha256": "67e29c872743e962a425097f3ade73d5574f968defe0bf055db1aa2cdb76f480"
+   "sha256": "4cd49f73517bd399fc940cb61ba1e83bd6983be70512bee380ecead72ac7922d"
   },
   {
-   "path": "0.9.8/screens.bin.gz",
+   "path": "0.9.9/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "337ad125d311d9010015594f1f18e67b5ab527a8106e760f750aa25cec2f6904",
+   "sha256": "4626fe3ac6c9ab9c98088e7dfb8e64aaf7e67d071141dc9bf96f36039e6774c6",
    "gz": true,
    "rawSize": 12169036,
-   "rawSha256": "d045bb6a28a57c9370ee53cd7ca9b6651c9fcfde1f0b523f6bf18a0bc5320f03"
+   "rawSha256": "32ed5408f2e4e0b69ae269c8598e920edd6bc4c2dab9baf479e4bdb8900f93b4"
   }
  ]
 }

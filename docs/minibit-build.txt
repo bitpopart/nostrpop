@@ -1,9 +1,9 @@
+                 from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFiSTA.h:30,
+                 from /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/WiFi/src/WiFi.h:34,
+                 from .pio/libdeps/minibit/WebSockets/src/WebSockets.h:236:
 /home/runner/.platformio/packages/framework-arduinoespressif32/libraries/Network/src/NetworkClient.h:61:8: note: declared here
    61 |   void flush();  // Print::flush tx
       |        ^~~~~
-Compiling .pio/build/minibit/lib1a3/JPEGDEC/s3_simd_420.S.o
-Compiling .pio/build/minibit/lib1a3/JPEGDEC/s3_simd_444.S.o
-Compiling .pio/build/minibit/lib1a3/JPEGDEC/s3_simd_dequant.S.o
 Compiling .pio/build/minibit/lib59e/AsyncUDP/AsyncUDP.cpp.o
 Compiling .pio/build/minibit/lib147/DNSServer/DNSServer.cpp.o
 Compiling .pio/build/minibit/lib4b6/ESPmDNS/ESPmDNS.cpp.o
@@ -108,8 +108,8 @@ Warning: esp-idf-size exited with code 2
 Retrieving maximum program size .pio/build/minibit/firmware.elf
 Checking size .pio/build/minibit/firmware.elf
 Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
-RAM:   [==        ]  19.6% (used 64124 bytes from 327680 bytes)
-Flash: [==        ]  18.0% (used 1508186 bytes from 8388608 bytes)
+RAM:   [==        ]  19.8% (used 64828 bytes from 327680 bytes)
+Flash: [==        ]  18.1% (used 1516078 bytes from 8388608 bytes)
 Building .pio/build/minibit/firmware.bin with action:
   "$PYTHONEXE" "$OBJCOPY" --chip esp32s3 elf2image --flash-mode ${__get_board_flash_mode(__env__)} --flash-freq ${__get_board_f_image(__env__)} --flash-size 16MB --elf-sha256-offset 0xb0 -o $TARGET $SOURCES
 Building .pio/build/minibit/firmware.bin
@@ -117,4 +117,4 @@ esptool.py v5.0.0-dev1
 Creating ESP32S3 image...
 Merged 2 ELF sections.
 Successfully created ESP32S3 image.
-======================== [SUCCESS] Took 111.60 seconds ========================
+======================== [SUCCESS] Took 125.77 seconds ========================
