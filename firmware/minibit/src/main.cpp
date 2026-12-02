@@ -229,16 +229,18 @@ static void handleNpub() {
   if (ok) zapRestart = true;
 }
 static void handleKeyPage() {
-  prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; prefs.end();
+  prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; bool hasQ = prefs.getString("qkey", "").length() > 10; prefs.end();
   int rssi = WiFi.RSSI();
   String h = pgHead(String("firmware ") + FW_VERSION + " &middot; minibit.local");
   h += F("<div class=card><h2>Status</h2><div class=row><span>Wi-Fi</span><span>"); h += esc(WiFi.SSID().c_str());
   h += F("</span></div><div class=row><span>Signal</span><span>"); h += rssi > -60 ? "strong" : (rssi > -75 ? "good" : "weak");
   h += F("</span></div><div class=row><span>Address</span><span>"); h += WiFi.localIP().toString();
-  h += F("</span></div><div class=row><span>Voice (Gemini)</span><span>"); h += has ? F("<b class=ok>key saved</b>") : F("<b class=warn>key needed</b>");
-  h += F("</span></div></div><div class=card><h2>Voice notes</h2><form method=POST action=/setkey><label>Gemini API key (turns your speech into text)</label>"
-         "<input name=key type=password autocapitalize=none autocorrect=off autocomplete=off placeholder='paste your key'>"
-         "<button>Save key</button></form><p class=hint>Free key: <a href='https://aistudio.google.com/apikey'>aistudio.google.com/apikey</a>. "
+  h += F("</span></div><div class=row><span>Speech to text</span><span>"); h += (has || hasQ) ? (hasQ ? F("<b class=ok>Groq key saved</b>") : F("<b class=ok>Gemini key saved</b>")) : F("<b class=warn>key needed</b>");
+  h += F("</span></div></div><div class=card><h2>Voice notes</h2><form method=POST action=/setkey><label>Groq API key (Whisper, fastest, used first)</label>"
+         "<input name=gq type=password autocapitalize=none autocorrect=off autocomplete=off placeholder='gsk_...'>"
+         "<label>Gemini API key (backup)</label>"
+         "<input name=key type=password autocapitalize=none autocorrect=off autocomplete=off placeholder='AIza...'>"
+         "<button>Save</button></form><p class=hint>Free keys: <a href='https://console.groq.com/keys'>console.groq.com/keys</a> and <a href='https://aistudio.google.com/apikey'>aistudio.google.com/apikey</a>. One of them is enough, leave a field empty to keep what is saved. "
          "Then hold the button on the MiniBit Note screen and say your note. Notes are posted from the MiniBit account.</p></div>");
   prefs.begin("minibit", true); String np = prefs.getString("zpk", ""); prefs.end();
   h += F("<div class=card><h2>Nostr account</h2>");
@@ -280,13 +282,14 @@ static void handlePanel() {
   zapRestart = true;
 }
 static void handleSetKey() {
-  String k = web.arg("key"); k.trim();
-  bool ok = k.length() > 10 && k.length() < 120;
-  if (ok) { prefs.begin("minibit", false); prefs.putString("gkey", k); prefs.end(); }
+  String k = web.arg("key"), q = web.arg("gq"); k.trim(); q.trim();
+  bool okG = k.length() > 10 && k.length() < 120, okQ = q.length() > 10 && q.length() < 160;
+  bool ok = okG || okQ;
+  if (ok) { prefs.begin("minibit", false); if (okG) prefs.putString("gkey", k); if (okQ) prefs.putString("qkey", q); prefs.end(); }
   String h = pgHead("voice setup");
   h += F("<div class=card><div class=big>"); h += ok ? F("<span class=ok>&#10003;</span>") : F("<span class=warn>!</span>"); h += F("</div><div class=c><b>");
   h += ok ? F("Key saved") : F("That does not look like a key");
-  h += F("</b></div><p class='hint c'>"); h += ok ? F("Now hold the button on the MiniBit Note screen and say your note.") : F("Copy the whole key from Google AI Studio and try again.");
+  h += F("</b></div><p class='hint c'>"); h += ok ? F("Now hold the button on the MiniBit Note screen and say your note.") : F("Copy the whole key and try again.");
   h += F("</p><p style='margin:18px 0 0'><a class=btn href='/'>Back</a></p></div>"); h += pgTail();
   web.send(200, "text/html", h);
 }

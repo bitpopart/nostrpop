@@ -1,1 +1,1 @@
-Voice notes: the upload to Gemini now uses a standard HTTPS request (HTTP/1.1) with the whole request prepared in PSRAM first. A failure now shows the exact connection error.
+Voice to text: Groq Whisper is used first when you add a free Groq key on minibit.local, with Gemini as backup (now a chain of four models). Notes only, speech to text to Nostr.

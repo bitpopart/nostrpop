@@ -1,4 +1,4 @@
-// Hold to create a note: record from the onboard microphone (ES8311), let Google Gemini turn the speech into text, then post it to Nostr.
+// Hold to create a note: record from the onboard microphone (ES8311), let Groq Whisper or Google Gemini turn the speech into text, then post it to Nostr.
 // The Gemini API key (free from aistudio.google.com/apikey) is typed once on a phone page served by the device.
 #pragma once
 #include <HTTPClient.h>
@@ -124,8 +124,8 @@ static void voiceEnter() {
   vHolding = false; vMode = 0;
   if (WiFi.status() != WL_CONNECTED) vSet(4, "No Wi-Fi", "Connect MiniBit to Wi-Fi first: Menu, then Wi-Fi.");
   else {
-    prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; prefs.end();
-    if (!has) { char b[200]; snprintf(b, sizeof(b), "Add your free Gemini key (it turns your speech into text): on your phone open http://minibit.local or http://%s", WiFi.localIP().toString().c_str()); vSet(4, "One time setup", b); }
+    prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10 || prefs.getString("qkey", "").length() > 10; prefs.end();
+    if (!has) { char b[200]; snprintf(b, sizeof(b), "Add a free speech-to-text key (Groq or Google): on your phone open http://minibit.local or http://%s", WiFi.localIP().toString().c_str()); vSet(4, "One time setup", b); }
     else { char b[200]; snprintf(b, sizeof(b), "Hold the button and say your note, up to %d seconds. Let go and it becomes text you can post to Nostr. [memory: PSRAM %uK, internal %uK]", psramFound() ? V_MAXSEC : 4, (unsigned)(ESP.getFreePsram() / 1024), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024)); vSet(0, "Hold to create a note", b); }
   }
 }
@@ -177,18 +177,73 @@ static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String
   return true;
 }
 
+// ---- Groq Whisper: speech to text only
+static bool groqCall(const uint8_t *wav, size_t n, String &answer, String &err, int &code) {
+  prefs.begin("minibit", true); String key = prefs.getString("qkey", ""); prefs.end();
+  code = 0; uint32_t tStart = millis();
+  static const char B[] = "MiniBitBoundary7d3f9a";
+  String head = String("--") + B + "\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nwhisper-large-v3-turbo\r\n"
+                "--" + B + "\r\nContent-Disposition: form-data; name=\"response_format\"\r\n\r\njson\r\n"
+                "--" + B + "\r\nContent-Disposition: form-data; name=\"temperature\"\r\n\r\n0\r\n"
+                "--" + B + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"note.wav\"\r\nContent-Type: audio/wav\r\n\r\n";
+  String tail = String("\r\n--") + B + "--\r\n";
+  size_t total = head.length() + n + tail.length();
+  uint8_t *body = (uint8_t *)heap_caps_malloc(total, MALLOC_CAP_SPIRAM);
+  if (!body) body = (uint8_t *)malloc(total);
+  if (!body) { err = "Not enough memory to send the note."; return false; }
+  memcpy(body, head.c_str(), head.length()); memcpy(body + head.length(), wav, n); memcpy(body + head.length() + n, tail.c_str(), tail.length());
+  esp_task_wdt_reset(); vStep("groq 1: sending");
+  String resp; int hc = 0; char le[80] = "";
+  {
+    WiFiClientSecure c; c.setInsecure(); c.setTimeout(30);
+    HTTPClient http; http.setReuse(false); http.setTimeout(30000);
+    if (!http.begin(c, "https://api.groq.com/openai/v1/audio/transcriptions")) { free(body); err = "Could not start the connection."; return false; }
+    http.addHeader("Authorization", String("Bearer ") + key);
+    http.addHeader("Content-Type", String("multipart/form-data; boundary=") + B);
+    hc = http.POST(body, total);
+    if (hc > 0) resp = http.getString();
+    c.lastError(le, sizeof(le));
+    http.end();
+  }
+  free(body); esp_task_wdt_reset();
+  if (hc <= 0) { err = String("No answer from Groq after ") + (unsigned)((millis() - tStart) / 1000) + " s: " + HTTPClient::errorToString(hc) + (le[0] ? String(" / ") + le : String("")) + "."; return false; }
+  code = hc;
+  JsonDocument d; DeserializationError pe = deserializeJson(d, resp);
+  if (code != 200 || pe) {
+    const char *m = pe ? "" : (d["error"]["message"] | "");
+    err = String("Groq error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
+    return false;
+  }
+  answer = String((const char *)(d["text"] | "")); answer.trim();
+  if (!answer.length()) { err = "I did not hear any words."; return false; }
+  return true;
+}
+
+// Speech to text: Groq Whisper first (if a key is saved), then Gemini with a chain of models. The last error is reported.
 static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err) {
-  prefs.begin("minibit", true); String m1 = prefs.getString("gmodel", "gemini-2.5-flash"); prefs.end();
-  const String models[2] = {m1, String("gemini-flash-latest")};
-  int code = 0;
-  for (int mi = 0; mi < 2; mi++) {
-    if (mi == 1 && models[1] == models[0]) break;
+  prefs.begin("minibit", true); String m1 = prefs.getString("gmodel", "gemini-2.5-flash"); bool hasG = prefs.getString("gkey", "").length() > 10, hasQ = prefs.getString("qkey", "").length() > 10; prefs.end();
+  int code = 0; String e2;
+  if (hasQ) {
     for (int t = 0; t < 2; t++) {
-      if (geminiCall(models[mi], wav, n, answer, err, code)) return true;
-      if (code == 0 || code == 429 || code == 500 || code == 503) { delay(2500); continue; }   // busy or dropped: try the same model once more
+      if (groqCall(wav, n, answer, err, code)) return true;
+      if (code == 200) return false;                                   // it answered but heard no words: another service will not help
+      if (code == 0 || code == 429 || code >= 500) { delay(1500); continue; }
+      break;                                                           // key problem: go on to Gemini
+    }
+    if (!hasG) return false;
+  }
+  if (!hasG) { err = "No key saved. Add one on your phone at minibit.local."; return false; }
+  const String models[4] = {m1, String("gemini-2.5-flash-lite"), String("gemini-2.0-flash"), String("gemini-flash-latest")};
+  for (int mi = 0; mi < 4; mi++) {
+    bool dup = false; for (int j = 0; j < mi; j++) if (models[j] == models[mi]) dup = true;
+    if (dup) continue;
+    for (int t = 0; t < (mi == 0 ? 2 : 1); t++) {
+      if (geminiCall(models[mi], wav, n, answer, e2, code)) return true;
+      err = e2;
+      if (code == 0 || code == 429 || code == 500 || code == 503) { if (t == 0 && mi == 0) delay(2000); continue; }
       break;
     }
-    if (code == 400 || code == 401 || code == 403) return false;                               // key or audio problem: another model will not help
+    if (code == 401 || code == 403) return false;                      // key problem: other models will not help
   }
   return false;
 }
