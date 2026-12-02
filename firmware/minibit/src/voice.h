@@ -124,9 +124,9 @@ static void voiceEnter() {
   vHolding = false; vMode = 0;
   if (WiFi.status() != WL_CONNECTED) vSet(4, "No Wi-Fi", "Connect MiniBit to Wi-Fi first: Menu, then Wi-Fi.");
   else {
-    prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10 || prefs.getString("qkey", "").length() > 10; prefs.end();
+    prefs.begin("minibit", true); bool hasQk = prefs.getString("qkey", "").length() > 10; bool has = prefs.getString("gkey", "").length() > 10 || hasQk; prefs.end();
     if (!has) { char b[200]; snprintf(b, sizeof(b), "Add a free speech-to-text key (Groq or Google): on your phone open http://minibit.local or http://%s", WiFi.localIP().toString().c_str()); vSet(4, "One time setup", b); }
-    else { char b[200]; snprintf(b, sizeof(b), "Hold the button and say your note, up to %d seconds. Let go and it becomes text you can post to Nostr. [memory: PSRAM %uK, internal %uK]", psramFound() ? V_MAXSEC : 4, (unsigned)(ESP.getFreePsram() / 1024), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024)); vSet(0, "Hold to create a note", b); }
+    else { char b[260]; snprintf(b, sizeof(b), "Hold the button and say your note, up to %d seconds. Let go and it becomes text you can post to Nostr. [v%s, %s, PSRAM %uK, internal %uK, restart %d]", psramFound() ? V_MAXSEC : 4, FW_VERSION, hasQk ? "Groq" : "no Groq key", (unsigned)(ESP.getFreePsram() / 1024), (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024), (int)esp_reset_reason()); vSet(0, "Hold to create a note", b); }
   }
 }
 
@@ -168,7 +168,7 @@ static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String
   JsonDocument d; DeserializationError pe = deserializeJson(d, resp);
   if (code != 200 || pe) {
     const char *m = pe ? "" : (d["error"]["message"] | "");
-    err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
+    err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 130) + " [" + FW_VERSION + ", " + model + "]";
     return false;
   }
   answer = "";
@@ -211,7 +211,7 @@ static bool groqCall(const uint8_t *wav, size_t n, String &answer, String &err, 
   JsonDocument d; DeserializationError pe = deserializeJson(d, resp);
   if (code != 200 || pe) {
     const char *m = pe ? "" : (d["error"]["message"] | "");
-    err = String("Groq error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
+    err = String("Groq error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 130) + " [" + FW_VERSION + "]";
     return false;
   }
   answer = String((const char *)(d["text"] | "")); answer.trim();
