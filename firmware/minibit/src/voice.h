@@ -130,12 +130,13 @@ static void voiceEnter() {
 }
 
 // ---- Gemini
-static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err) {
-  prefs.begin("minibit", true); String key = prefs.getString("gkey", ""); String model = prefs.getString("gmodel", "gemini-flash-latest"); prefs.end();
+static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String &answer, String &err, int &code) {
+  prefs.begin("minibit", true); String key = prefs.getString("gkey", ""); prefs.end();
+  code = 0;
   vStep("send 1: connecting to Google");
   WiFiClientSecure c; c.setInsecure(); c.setTimeout(15);
   esp_task_wdt_reset();
-  if (!c.connect("generativelanguage.googleapis.com", 443)) { err = "Could not reach Google."; return false; }
+  if (!c.connect("generativelanguage.googleapis.com", 443)) { err = "Could not reach Google. Check the Wi-Fi."; return false; }
   esp_task_wdt_reset(); vStep("send 2: connected");
   static const char PRE[] = "{\"system_instruction\":{\"parts\":[{\"text\":\"You turn speech into text for a short social media note. Write exactly the words that are spoken, in the language spoken, with normal punctuation and capital letters. No quotes, no labels, no comments. If there is no speech, answer with nothing.\"}]},"
                             "\"contents\":[{\"parts\":[{\"text\":\"Write down what is said in this audio.\"},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"";
@@ -153,7 +154,7 @@ static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err)
   c.print(SUF);
   esp_task_wdt_reset(); vStep("send 3: sent, waiting for answer");
   String status = c.readStringUntil('\n');
-  int code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
+  code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
   while (c.connected() || c.available()) { String l = c.readStringUntil('\n'); if (l.length() <= 1) break; }
   esp_task_wdt_reset();
   String body = c.readString(); c.stop();
@@ -162,13 +163,30 @@ static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err)
   JsonDocument d; DeserializationError pe = deserializeJson(d, body);
   if (code != 200 || pe) {
     const char *m = pe ? "" : (d["error"]["message"] | "");
-    err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 120);
+    if (code == 0) err = "No answer from Google, the connection dropped. Try again.";
+    else err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
     return false;
   }
   answer = "";
   for (JsonObject part : d["candidates"][0]["content"]["parts"].as<JsonArray>()) { const char *t = part["text"] | ""; answer += t; }
   if (!answer.length()) { err = "No answer came back."; return false; }
   return true;
+}
+
+static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err) {
+  prefs.begin("minibit", true); String m1 = prefs.getString("gmodel", "gemini-flash-latest"); prefs.end();
+  const String models[2] = {m1, String("gemini-2.5-flash")};
+  int code = 0;
+  for (int mi = 0; mi < 2; mi++) {
+    if (mi == 1 && models[1] == models[0]) break;
+    for (int t = 0; t < 2; t++) {
+      if (geminiCall(models[mi], wav, n, answer, err, code)) return true;
+      if (code == 0 || code == 429 || code == 500 || code == 503) { delay(2500); continue; }   // busy or dropped: try the same model once more
+      break;
+    }
+    if (code == 400 || code == 401 || code == 403) return false;                               // key or audio problem: another model will not help
+  }
+  return false;
 }
 
 // ---- recording

@@ -1,1 +1,1 @@
-Recording uses the 8 MB PSRAM on the board, so voice notes can be up to 20 seconds and the 'not enough free memory' message should be gone. No SD card is needed.
+Voice notes retry when Google is busy, try a second model, and show the full reason when something fails. New Post a note box on minibit.local: type or dictate with your phone keyboard and post from MiniBit, no Gemini needed.
