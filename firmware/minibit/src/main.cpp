@@ -170,13 +170,15 @@ static bool npubToHex(const String &s, char *out) {   // bech32 npub1... -> 64 h
 }
 static bool zapRestart = false;
 static void handleNostrTest() {
-  NostrResult r = nostrRun();
-  if (r.relayOk) r.note = "";
+  bool po = web.arg("p") == "1";
+  NostrResult r = nostrRun(!po);
   String h = pgHead("nostr test");
-  h += F("<div class=card><h2>Signed note</h2>");
+  h += F("<div class=card><h2>"); h += po ? F("Profile") : F("Signed note"); h += F("</h2>");
+  h += F("<div class=row><span>Name</span><span>"); h += esc(r.name.c_str()); h += F("</span></div>");
+  h += F("<div class=row><span>Profile published</span><span class="); h += r.profileOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>");
   h += F("<div class=row><span>Signer check</span><span class="); h += r.selfOk ? F("ok>passed") : F("warn>failed"); h += F("</span></div>");
   h += F("<div class=row><span>Signed on device</span><span class="); h += r.signedOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>");
-  h += F("<div class=row><span>Relay verified</span><span class="); h += r.relayOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>");
+  if (!po) { h += F("<div class=row><span>Relay verified</span><span class="); h += r.relayOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>"); }
   if (r.relay.length()) { h += F("<div class=row><span>Relay</span><span>"); h += r.relay; h += F("</span></div>"); }
   if (r.npub.length()) { h += F("<p class=hint style='word-break:break-all'><b>Device account</b><br>"); h += r.npub; h += F("</p>"); }
   if (r.id.length()) { h += F("<p class=hint style='word-break:break-all'><b>Event id</b><br>"); h += r.id; h += F("</p>"); }
@@ -187,6 +189,13 @@ static void handleNostrTest() {
   h += F("<p style='margin:10px 0 0'><a class=btn href='/' style='background:#28344a;color:#dce9ff'>Back</a></p></div>");
   h += pgTail();
   web.send(200, "text/html", h);
+}
+static void handleName() {
+  String n = web.arg("n"); n.trim();
+  String c; for (size_t i = 0; i < n.length() && c.length() < 24; i++) { char ch = n[i]; if (ch != '"' && ch != '\\' && (uint8_t)ch >= 32) c += ch; }
+  if (c.length() == 0) c = "MiniBit";
+  prefs.begin("minibit", false); prefs.putString("name", c); prefs.end();
+  web.sendHeader("Location", "/nostrtest?p=1"); web.send(303, "text/plain", "");
 }
 static void handleNpub() {
   String r = web.arg("r"); r.trim(); r.toLowerCase();
@@ -224,6 +233,8 @@ static void handleKeyPage() {
          "<p class=hint id=nmsg></p><form method=GET action=/npub style='margin-top:16px'><label>Or paste your npub</label><input name=r placeholder='npub1...' autocapitalize=none autocorrect=off><button style='background:#28344a;color:#dce9ff'>Use this account</button></form></div><script type=module>");
   h += FPSTR(NOSTR_JS);
   h += F("</script>");
+  h += F("<div class=card><h2>Name your MiniBit</h2><form method=GET action=/name><label>Name</label><input name=n maxlength=24 autocapitalize=words value='"); h += esc(nName().c_str());
+  h += F("'><button>Save and publish profile</button></form><p class=hint>The name and the MiniBit picture become the profile of the MiniBit's own Nostr account. Your own Nostr profile stays as it is.</p></div>");
   h += F("<div class=card><h2>Nostr on MiniBit</h2><p class=hint style='margin:0 0 14px'>MiniBit holds its own Nostr key. This test signs a note on the device, publishes it to a relay over a WebSocket and checks that the relay accepts the signature.</p>"
          "<a class=btn href='/nostrtest'>Sign and publish a test note</a></div>");
   h += F("<div class=card><h2>Screen size</h2><div class=row><span>Now</span><span>"); h += String(PNL_W) + "x" + PNL_H;
@@ -283,7 +294,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.on("/name", HTTP_GET, handleName); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
