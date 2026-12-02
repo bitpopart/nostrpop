@@ -1,1 +1,1 @@
-New Feed screen in the menu: shows the latest notes of your connected Nostr account, one at a time. Tap right for older, left for newer, the top to refresh.
+The Feed now shows notes from the people you follow, with their names, newest first. If your follow list is too large or cannot be loaded, it shows your own notes instead.
