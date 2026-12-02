@@ -219,10 +219,10 @@ static void handleKeyPage() {
   h += F("</span></div><div class=row><span>Signal</span><span>"); h += rssi > -60 ? "strong" : (rssi > -75 ? "good" : "weak");
   h += F("</span></div><div class=row><span>Address</span><span>"); h += WiFi.localIP().toString();
   h += F("</span></div><div class=row><span>Voice (Gemini)</span><span>"); h += has ? F("<b class=ok>key saved</b>") : F("<b class=warn>key needed</b>");
-  h += F("</span></div></div><div class=card><h2>Voice setup</h2><form method=POST action=/setkey><label>Gemini API key</label>"
+  h += F("</span></div></div><div class=card><h2>Voice notes</h2><form method=POST action=/setkey><label>Gemini API key (turns your speech into text)</label>"
          "<input name=key type=password autocapitalize=none autocorrect=off autocomplete=off placeholder='paste your key'>"
          "<button>Save key</button></form><p class=hint>Free key: <a href='https://aistudio.google.com/apikey'>aistudio.google.com/apikey</a>. "
-         "Then hold the button on the MiniBit voice screen and ask.</p></div>");
+         "Then hold the button on the MiniBit Note screen and say your note. Notes are posted from the MiniBit account.</p></div>");
   prefs.begin("minibit", true); String np = prefs.getString("zpk", ""); prefs.end();
   h += F("<div class=card><h2>Nostr account</h2>");
   if (np.length() == 64) { h += F("<div class=row><span>Zaps for</span><span class=ok>"); h += np.substring(0, 8); h += F("...</span></div>"); }
@@ -267,7 +267,7 @@ static void handleSetKey() {
   String h = pgHead("voice setup");
   h += F("<div class=card><div class=big>"); h += ok ? F("<span class=ok>&#10003;</span>") : F("<span class=warn>!</span>"); h += F("</div><div class=c><b>");
   h += ok ? F("Key saved") : F("That does not look like a key");
-  h += F("</b></div><p class='hint c'>"); h += ok ? F("Now hold the button on your MiniBit and ask a question.") : F("Copy the whole key from Google AI Studio and try again.");
+  h += F("</b></div><p class='hint c'>"); h += ok ? F("Now hold the button on the MiniBit Note screen and say your note.") : F("Copy the whole key from Google AI Studio and try again.");
   h += F("</p><p style='margin:18px 0 0'><a class=btn href='/'>Back</a></p></div>"); h += pgTail();
   web.send(200, "text/html", h);
 }
@@ -380,6 +380,7 @@ static void show(int i) {
   if (i == SCR_VOICE) voiceEnter(); else if (vBuf) { free(vBuf); vBuf = nullptr; vMode = 0; }
   if (i == SCR_NOSTR) nostrEnter();
   if (i == SCR_NFEED) feedEnter();
+  if (i == SCR_NOTE) noteEnter();
   if (i == SCR_FACE) faceDraw(); else if (i == SCR_GAME || i == SCR_GAME2) gameEnter();
   Serial.printf("screen %s\n", SCR_NAMES[i]);
   if (i == SCR_WIFIJOIN) startPortal();
@@ -429,6 +430,7 @@ static void tap(int dx, int dy) {
   if ((cur == SCR_GAME || cur == SCR_GAME2) && dy >= 44) { gameTap(dx, dy); return; }
   if (cur == SCR_MOODS && dy >= 44) { moodTap(dx, dy); return; }
   if (cur == SCR_MENU && dy >= MENU_HDR_H) { menuTap(dx, dy); return; }
+  if (cur == SCR_NOTE && dy >= 284) { notePress(dx >= 224); return; }
   if (cur == SCR_NFEED && dy >= 44) { feedTap(dx, dy); return; }
   if (cur == SCR_NOSTR && dy >= 270 && dy <= 340 && dx >= 100 && dx <= 348) { nostrPress(); return; }
   if (hitAt(dx, dy, 0)) return;

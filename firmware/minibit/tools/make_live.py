@@ -80,6 +80,7 @@ FIELDS = [
   + [('NUM', 'zap', 140, 100, 300, 110, BG), ('TITLE', 'zapa', 24, 44, 400, 40, BG), ('AMT', 'zapa', 24, 262, 400, 64, BG), ('MSG', 'zapa', 24, 330, 400, 32, BG), ('LABEL', 'face', 140, 310, 168, 22, BG), ('MSG', 'game', 24, 52, 400, 40, BG), ('SC', 'game', 24, 278, 150, 58, BG), ('BE', 'game', 274, 278, 150, 58, BG)] \
   + [('T', 'nostr', 24, 46, 400, 36, BG), ('NF', 'nostr', 24, 336, 400, 24, BG), ('NB', 'nostr', 136, 292, 176, 28, BTNC)] + [('L%d' % i, 'nostr', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
   + [('T', 'nfeed', 24, 46, 400, 36, BG), ('NF', 'nfeed', 24, 332, 400, 36, BG)] + [('L%d' % i, 'nfeed', 24, 88 + 28 * i, 400, 28, BG) for i in range(8)] \
+  + [('T', 'note', 24, 46, 400, 36, BG)] + [('L%d' % i, 'note', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
   + [('T', 'voice', 24, 46, 400, 36, BG)] + [('L%d' % i, 'voice', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)]
 for f in FIELDS:
     assert all(v % 2 == 0 for v in f[2:6]), f
@@ -105,6 +106,15 @@ im = src('nostr'); d = ImageDraw.Draw(im)
 d.rectangle((0, 44, 447, 281), fill=BG); d.rectangle((0, 330, 447, 367), fill=BG); d.rectangle((136, 292, 311, 319), fill=BTNC)
 im.save(os.path.join(SH, 'nostr.png'))
 im = src('nostr'); ImageDraw.Draw(im).rectangle((0, 44, 447, 367), fill=BG); im.save(os.path.join(SH, 'nfeed.png'))
+# the note screen: two buttons baked in (Again / Post to Nostr)
+im = src('nostr'); ImageDraw.Draw(im).rectangle((0, 44, 447, 367), fill=BG)
+S4 = 4; pl = Image.new('RGB', (448 * S4, 80 * S4), BG); pd = ImageDraw.Draw(pl)
+pf = ImageFont.truetype(INTER, 22 * S4)
+try: pf.set_variation_by_axes([600])
+except Exception: pass
+pd.rounded_rectangle((24 * S4, 8 * S4, 216 * S4, 56 * S4), radius=24 * S4, fill=(40, 52, 74)); pd.text((120 * S4, 33 * S4), 'Again', font=pf, fill=(235, 240, 250), anchor='mm')
+pd.rounded_rectangle((232 * S4, 8 * S4, 424 * S4, 56 * S4), radius=24 * S4, fill=BTNC); pd.text((328 * S4, 33 * S4), 'Post to Nostr', font=pf, fill=BG, anchor='mm')
+im.paste(pl.resize((448, 80), Image.LANCZOS), (0, 288)); im.save(os.path.join(SH, 'note.png'))
 # ---------------------------------------------------------------- font atlases
 atlas = bytearray()           # alpha bitmaps, 1 byte per pixel
 glyph_rows = []               # per font list of (code, off, adv16, w, h, xo, yo)
@@ -187,7 +197,7 @@ hits = json.load(open(os.path.join(HERE, 'hits.json')))
 mh = {h['id']: h for h in [s for s in hits['screens'] if s['name'] == 'menu'][0]['hits']}
 mh['mcnostr'] = {'t': 'nostr'}; mh['mcfeed'] = {'t': 'nfeed'}
 order = [('Bit', 'mc0'), ('Face', 'mc1'), ('Moods', 'mc2'), ('Clock', 'mc3'), ('Timer', 'mc4'), ('Bitcoin', 'mc5'), ('Zap', 'mc6'),
-         ('Pay', 'mc7'), ('Power', 'mc8'), ('Steps', 'mc9'), ('Play', 'mc10'), ('Weather', 'mc11'), ('Ask AI', 'mc12'), ('Nostr', 'mcnostr'), ('Feed', 'mcfeed'),
+         ('Pay', 'mc7'), ('Power', 'mc8'), ('Weather', 'mc11'), ('Note', 'mc12'), ('Nostr', 'mcnostr'), ('Feed', 'mcfeed'),
          ('Wi-Fi', 'mcwifi'), ('Setup', 'mc13'), ('Edit home', 'mc14'), ('Themes', 'mc15'), ('Home', 'mc16')]
 TW, TH, GAP, PADX, PADY = 206, 64, 12, 12, 8
 ROWS = (len(order) + 1) // 2

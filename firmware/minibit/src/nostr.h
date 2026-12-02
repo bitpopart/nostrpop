@@ -189,6 +189,43 @@ static NostrResult nostrTest(bool withNote = true) {
   return R;
 }
 
+// signs and publishes one kind 1 note from the device's own account
+static NostrResult nostrPostNote(const String &text) {
+  NostrResult R; R.withNote = true;
+  uint8_t sk[32], pub[32], aux[32], dummy[32] = {0}, p0[64];
+  nKey(sk);
+  time_t now = time(nullptr);
+  if (now < 1700000000) { R.note = "The clock is not set yet. Try again in a minute."; return R; }
+  esp_fill_random(aux, 32);
+  R.err = nSign(sk, dummy, aux, pub, p0);
+  if (R.err != 0) { R.note = "Signing failed."; return R; }
+  R.npub = nBech32("npub", pub, 32); R.name = nName();
+  String ev, id;
+  R.err = nEvent(sk, pub, (uint32_t)now, 1, "[[\"client\",\"MiniBit\"]]", nJsonEsc(text), id, ev);
+  if (R.err != 0) { R.note = "Signing failed."; return R; }
+  R.signedOk = true; R.id = id;
+  static const char *RELAYS[2] = {"relay.damus.io", "nos.lol"};
+  for (int ri = 0; ri < 2 && !R.relayOk; ri++) {
+    WebSocketsClient ws; bool sent = false, got = false; String ans;
+    ws.beginSSL(RELAYS[ri], 443, "/");
+    ws.onEvent([&](WStype_t type, uint8_t *p, size_t len) {
+      if (type == WStype_TEXT && len > 6 && !strncmp((const char *)p, "[\"OK\"", 5)) { ans = String((const char *)p).substring(0, len); got = true; }
+    });
+    uint32_t t0 = millis();
+    while (millis() - t0 < 12000 && !got) {
+      ws.loop();
+      if (!sent && ws.isConnected()) { ws.sendTXT(ev); sent = true; }
+      esp_task_wdt_reset(); delay(5);
+    }
+    ws.disconnect(); ws.loop();
+    R.relay = RELAYS[ri]; R.answer = ans;
+    if (got) R.relayOk = ans.indexOf(id) >= 0 && ans.indexOf(",true") > 0;
+    if (!sent) R.note = String("Could not reach ") + RELAYS[ri] + ".";
+  }
+  if (R.relayOk) R.note = "";
+  return R;
+}
+
 // ---------------------------------------------------------------- the Nostr screen on the device
 static NostrResult nostrLast;
 static int nostrState = 0;                   // 0 ready, 1 working, 2 result
