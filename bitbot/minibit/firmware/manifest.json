@@ -1,31 +1,31 @@
 {
- "version": "0.8.4",
+ "version": "0.9.0",
  "date": "2026-12-02",
- "notes": "Home page rearranged: Nostr, Feed and Note come first. Zap keeps its place under them so its badge still works.",
+ "notes": "New mood: the Nostr ostrich face (from your SVG), with blinking. MiniBit now starts up with this face and blinks twice. The moods screen shows 9 moods in two rows of five.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.8.4/bootloader.bin",
+   "path": "0.9.0/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.8.4/partitions.bin",
+   "path": "0.9.0/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.8.4/app.bin",
+   "path": "0.9.0/app.bin",
    "offset": 65536,
-   "sha256": "0a1a5944db72117f7a49b3db8a0e40577aba42a5b47cd8cd7da13f4d27ff96cc"
+   "sha256": "bddbd6f1774b92b98aea7b7deb2e1fb9db06646c14789c1d4f0196c17ef9854c"
   },
   {
-   "path": "0.8.4/screens.bin.gz",
+   "path": "0.9.0/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "ed9948c144a74de4d341e4fcb3cfc52bbcd30f07180d7913854f812ad92d5e73",
+   "sha256": "337ad125d311d9010015594f1f18e67b5ab527a8106e760f750aa25cec2f6904",
    "gz": true,
    "rawSize": 12169036,
-   "rawSha256": "5fb7a16f187ac8fec5281182efd65d15846ca27f403ee2c322da33a2201f8fa5"
+   "rawSha256": "d045bb6a28a57c9370ee53cd7ca9b6651c9fcfde1f0b523f6bf18a0bc5320f03"
   }
  ]
 }
