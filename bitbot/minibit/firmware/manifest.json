@@ -1,26 +1,26 @@
 {
- "version": "0.10.3",
+ "version": "0.10.4",
  "date": "2026-12-02",
- "notes": "Emojis now animate on the device (keyboard emoji layer and the review screen) and are posted as the animated GIF, which Nostr apps show inline.",
+ "notes": "Fix: the emoji keys no longer restart the device (the animation frames were not mapped).",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.10.3/bootloader.bin",
+   "path": "0.10.4/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.10.3/partitions.bin",
+   "path": "0.10.4/partitions.bin",
    "offset": 32768,
    "sha256": "2fcb57550fe9300b5ef440626f10e441973872a9922f30321edac628897e4511"
   },
   {
-   "path": "0.10.3/app.bin",
+   "path": "0.10.4/app.bin",
    "offset": 65536,
-   "sha256": "93d223f95aec83a30b1c7b1a7245452cbfdc52e3014c81b45dfa9db819fce8ad"
+   "sha256": "9bc1f307fd7e1e3d98915441398a45385b1b85d32c0bc698960a5c4d5251a81a"
   },
   {
-   "path": "0.10.3/screens.bin.gz",
+   "path": "0.10.4/screens.bin.gz",
    "offset": 3211264,
    "sha256": "d0ff08f46f5ae738426b863353070c9798dc9f3472721077641a322f2118f836",
    "gz": true,
