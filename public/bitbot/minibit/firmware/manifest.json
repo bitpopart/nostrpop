@@ -1,26 +1,26 @@
 {
- "version": "0.6.2",
+ "version": "0.6.3",
  "date": "2026-12-02",
- "notes": "Display start-up timing back to the original (the longer reset pulse from 0.5.7 is removed).",
+ "notes": "Display self test at start-up (color bars, text, raw data bytes) to find the scrambled-screen cause.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.6.2/bootloader.bin",
+   "path": "0.6.3/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.6.2/partitions.bin",
+   "path": "0.6.3/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.6.2/app.bin",
+   "path": "0.6.3/app.bin",
    "offset": 65536,
-   "sha256": "4ca779bae068cc6a0d7ac4ddbcb1eb82ccd2ab9b389aac613663dfe4b8dc20f6"
+   "sha256": "9cb44abe834df6ba7f5f34adc435bb471e3213451e04e06fa8a46241e9f8e98c"
   },
   {
-   "path": "0.6.2/screens.bin.gz",
+   "path": "0.6.3/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
