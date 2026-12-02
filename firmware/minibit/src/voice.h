@@ -1,4 +1,4 @@
-// Hold to ask: record from the onboard microphone (ES8311), send the audio to Google Gemini, show the answer.
+// Hold to create a note: record from the onboard microphone (ES8311), let Google Gemini turn the speech into text, then post it to Nostr.
 // The Gemini API key (free from aistudio.google.com/apikey) is typed once on a phone page served by the device.
 #pragma once
 #include <ESP_I2S.h>
@@ -7,7 +7,7 @@
 
 #define V_PA 46
 #define V_RATE 8000                       // what is sent (the codec runs at 16 kHz and is halved)
-#define V_MAXSEC 4
+#define V_MAXSEC 8
 #define V_MAXBYTES (V_RATE * 2 * V_MAXSEC)
 
 static I2SClass vi2s;
@@ -19,10 +19,11 @@ static size_t vLen = 0;
 static volatile bool vFull = false;
 static bool vHolding = false, vArm = false;
 static int vPeakNow = 0; static uint32_t vBarT = 0; static int vHist[9];
-static char vTitle[24] = "Hold to ask", vText[420] = "";
+static String vNote;
+static char vTitle[24] = "Hold to create a note", vText[420] = "";
 
 static void vSet(uint8_t mode, const char *title, const char *text);
-static bool vDebug = true;                 // shows each start-up step for a moment (to find where a problem happens)
+static bool vDebug = false;                 // shows each start-up step for a moment (to find where a problem happens)
 static int vStepN = 0;
 static void vStep(const char *t) { dbg(100 + (++vStepN)); if (vDebug) { char b[70]; snprintf(b, sizeof(b), "%s  (free %uK, block %uK)", t, (unsigned)(ESP.getFreeHeap() / 1024), (unsigned)(ESP.getMaxAllocHeap() / 1024)); vSet(4, "Starting ...", b); delay(1100); } }
 static bool voiceAudioInit() {
@@ -123,8 +124,8 @@ static void voiceEnter() {
   if (WiFi.status() != WL_CONNECTED) vSet(4, "No Wi-Fi", "Connect MiniBit to Wi-Fi first: Menu, then Wi-Fi.");
   else {
     prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; prefs.end();
-    if (!has) { char b[200]; snprintf(b, sizeof(b), "Add your free Gemini key: on your phone (same Wi-Fi) open http://minibit.local or http://%s", WiFi.localIP().toString().c_str()); vSet(4, "One time setup", b); }
-    else { char b[120]; snprintf(b, sizeof(b), "Hold the button, ask your question, let go and I will answer. (free memory %uK)", (unsigned)(ESP.getMaxAllocHeap() / 1024)); vSet(0, "Hold to ask", b); }
+    if (!has) { char b[200]; snprintf(b, sizeof(b), "Add your free Gemini key (it turns your speech into text): on your phone open http://minibit.local or http://%s", WiFi.localIP().toString().c_str()); vSet(4, "One time setup", b); }
+    else { char b[120]; snprintf(b, sizeof(b), "Hold the button and say your note, up to %d seconds. Let go and it becomes text you can post to Nostr.", V_MAXSEC); vSet(0, "Hold to create a note", b); }
   }
 }
 
@@ -136,8 +137,8 @@ static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err)
   esp_task_wdt_reset();
   if (!c.connect("generativelanguage.googleapis.com", 443)) { err = "Could not reach Google."; return false; }
   esp_task_wdt_reset(); vStep("send 2: connected");
-  static const char PRE[] = "{\"system_instruction\":{\"parts\":[{\"text\":\"You are Bit, a tiny pocket bot with a small screen. Answer the question you hear in one to three short plain sentences. No markdown, no emoji. Reply in the language spoken.\"}]},"
-                            "\"contents\":[{\"parts\":[{\"text\":\"Answer the question in this audio.\"},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"";
+  static const char PRE[] = "{\"system_instruction\":{\"parts\":[{\"text\":\"You turn speech into text for a short social media note. Write exactly the words that are spoken, in the language spoken, with normal punctuation and capital letters. No quotes, no labels, no comments. If there is no speech, answer with nothing.\"}]},"
+                            "\"contents\":[{\"parts\":[{\"text\":\"Write down what is said in this audio.\"},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"";
   static const char SUF[] = "\"}}]}],\"generationConfig\":{\"maxOutputTokens\":1024}}";
   size_t b64 = 4 * ((n + 2) / 3), total = strlen(PRE) + b64 + strlen(SUF);
   c.printf("POST /v1beta/models/%s:generateContent HTTP/1.0\r\nHost: generativelanguage.googleapis.com\r\nx-goog-api-key: %s\r\nContent-Type: application/json\r\nContent-Length: %u\r\nConnection: close\r\n\r\n",
@@ -223,13 +224,46 @@ static void voiceStop() {
   uint32_t fl = 16; uint16_t fmt = 1, ch = 1, ba = 2, bits = 16;
   memcpy(h + 16, &fl, 4); memcpy(h + 20, &fmt, 2); memcpy(h + 22, &ch, 2); memcpy(h + 24, &rate, 4); memcpy(h + 28, &br, 4);
   memcpy(h + 32, &ba, 2); memcpy(h + 34, &bits, 2); memcpy(h + 36, "data", 4); memcpy(h + 40, &dl, 4);
-  { char b[60]; snprintf(b, sizeof(b), "Recorded %u KB, level %d. Sending next.", (unsigned)(vLen / 1024), peak); vSet(4, "Recorded OK", b); delay(3000); }
-  vSet(2, "Thinking", "");
+  { char b[60]; snprintf(b, sizeof(b), "Recorded %u KB, level %d. Sending next.", (unsigned)(vLen / 1024), peak); }
+  vSet(2, "Writing it down", "");
   String ans, err;
   WiFi.setTxPower(WIFI_POWER_11dBm);
   dbg(31); netPause = true;
   bool ok = geminiAsk(vBuf, 44 + vLen, ans, err);
   WiFi.setTxPower(WIFI_POWER_19_5dBm); netPause = false; dbg(32);
   free(vBuf); vBuf = nullptr;
-  if (ok) vSet(3, "Bit says", ans.c_str()); else vSet(4, "Oops", err.c_str());
+  ans.trim();
+  if (ok && ans.length()) { vNote = ans; go(SCR_NOTE); } else vSet(4, "Oops", ok ? "I could not hear any words. Try again." : err.c_str());
+}
+
+
+// ---- the note screen: check the text, then post it from MiniBit's own Nostr account
+static int noteState = 0;                  // 0 review, 1 posting, 2 posted, 3 failed
+static String noteMsg;
+static void noteLinesDraw(const char *text, uint16_t col) {
+  char a[420]; asciiize(text, a, sizeof(a));
+  char lines[6][72]; int n = wrapLines(a, lines);
+  for (int i = 0; i < 6; i++) {
+    Txt t = {FN_COND, i < n ? lines[i] : "", col, 0, (int16_t)ax0(FN_COND, 24), (int16_t)(90 + 28 * i + 20)};
+    drawField(FLD_NOTE_L0 + i, &t, 1);
+  }
+}
+static void noteDraw() {
+  const char *ti = noteState == 1 ? "Posting ..." : (noteState == 2 ? "Posted to Nostr" : (noteState == 3 ? "Not posted" : "Your note"));
+  uint16_t tc = noteState == 2 ? COL_GREEN : (noteState == 3 ? COL_RED : (noteState == 1 ? COL_CYAN : COL_WHITE));
+  Txt t = {FN_GMSG, ti, tc, 1, 224, 74}; drawField(FLD_NOTE_T, &t, 1);
+  if (noteState == 0) noteLinesDraw(vNote.c_str(), COL_WHITE);
+  else if (noteState == 1) noteLinesDraw("Signing the note on this device and sending it to a relay.", COL_GREY);
+  else noteLinesDraw(noteMsg.c_str(), noteState == 2 ? COL_WHITE : COL_RED);
+}
+static void noteEnter() { noteState = 0; noteDraw(); }
+static void notePress(bool post) {
+  if (noteState == 1) return;
+  if (!post || noteState == 2) { go(SCR_VOICE); return; }
+  if (WiFi.status() != WL_CONNECTED) { noteState = 3; noteMsg = "Connect to Wi-Fi first (menu, Wi-Fi)."; noteDraw(); return; }
+  noteState = 1; noteDraw();
+  NostrResult r = [&]{ netPause = true; delay(900); NostrResult x = nostrPostNote(vNote); netPause = false; return x; }();
+  if (r.relayOk) { noteState = 2; noteMsg = "Posted as " + r.name + " on " + r.relay + ". Tap a button for a new note."; }
+  else { noteState = 3; noteMsg = r.note.length() ? r.note : String("The relay did not accept it. Tap Post to try again."); }
+  noteDraw();
 }
