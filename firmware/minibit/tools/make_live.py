@@ -79,6 +79,7 @@ FIELDS = [
   + [('TIME', 'clock', 24, 100, 400, 110, BG), ('DATE', 'clock', 60, 218, 328, 34, BG)] \
   + [('NUM', 'zap', 140, 100, 300, 110, BG), ('TITLE', 'zapa', 24, 44, 400, 40, BG), ('AMT', 'zapa', 24, 262, 400, 64, BG), ('MSG', 'zapa', 24, 330, 400, 32, BG), ('LABEL', 'face', 140, 310, 168, 22, BG), ('MSG', 'game', 24, 52, 400, 40, BG), ('SC', 'game', 24, 278, 150, 58, BG), ('BE', 'game', 274, 278, 150, 58, BG)] \
   + [('T', 'nostr', 24, 46, 400, 36, BG), ('NF', 'nostr', 24, 336, 400, 24, BG), ('NB', 'nostr', 136, 292, 176, 28, BTNC)] + [('L%d' % i, 'nostr', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
+  + [('T', 'nfeed', 24, 46, 400, 36, BG), ('NF', 'nfeed', 24, 332, 400, 36, BG)] + [('L%d' % i, 'nfeed', 24, 88 + 28 * i, 400, 28, BG) for i in range(8)] \
   + [('T', 'voice', 24, 46, 400, 36, BG)] + [('L%d' % i, 'voice', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)]
 for f in FIELDS:
     assert all(v % 2 == 0 for v in f[2:6]), f
@@ -103,6 +104,7 @@ for scr, box in (('voice', (0, 44, 448, 368)), ('zap', (140, 100, 440, 210)), ('
 im = src('nostr'); d = ImageDraw.Draw(im)
 d.rectangle((0, 44, 447, 281), fill=BG); d.rectangle((0, 330, 447, 367), fill=BG); d.rectangle((136, 292, 311, 319), fill=BTNC)
 im.save(os.path.join(SH, 'nostr.png'))
+im = src('nostr'); ImageDraw.Draw(im).rectangle((0, 44, 447, 367), fill=BG); im.save(os.path.join(SH, 'nfeed.png'))
 # ---------------------------------------------------------------- font atlases
 atlas = bytearray()           # alpha bitmaps, 1 byte per pixel
 glyph_rows = []               # per font list of (code, off, adv16, w, h, xo, yo)
@@ -183,9 +185,9 @@ HDR = 48
 menu_src = src('menu')
 hits = json.load(open(os.path.join(HERE, 'hits.json')))
 mh = {h['id']: h for h in [s for s in hits['screens'] if s['name'] == 'menu'][0]['hits']}
-mh['mcnostr'] = {'t': 'nostr'}
+mh['mcnostr'] = {'t': 'nostr'}; mh['mcfeed'] = {'t': 'nfeed'}
 order = [('Bit', 'mc0'), ('Face', 'mc1'), ('Moods', 'mc2'), ('Clock', 'mc3'), ('Timer', 'mc4'), ('Bitcoin', 'mc5'), ('Zap', 'mc6'),
-         ('Pay', 'mc7'), ('Power', 'mc8'), ('Steps', 'mc9'), ('Play', 'mc10'), ('Weather', 'mc11'), ('Ask AI', 'mc12'), ('Nostr', 'mcnostr'),
+         ('Pay', 'mc7'), ('Power', 'mc8'), ('Steps', 'mc9'), ('Play', 'mc10'), ('Weather', 'mc11'), ('Ask AI', 'mc12'), ('Nostr', 'mcnostr'), ('Feed', 'mcfeed'),
          ('Wi-Fi', 'mcwifi'), ('Setup', 'mc13'), ('Edit home', 'mc14'), ('Themes', 'mc15'), ('Home', 'mc16')]
 TW, TH, GAP, PADX, PADY = 206, 64, 12, 12, 8
 ROWS = (len(order) + 1) // 2
@@ -202,6 +204,10 @@ for i, (label, hid) in enumerate(order):
         icon = Image.new('RGB', (48, 48), CARD); idr = ImageDraw.Draw(icon)
         idr.rounded_rectangle((0, 0, 47, 47), radius=12, fill=(8, 10, 14), outline=(120, 96, 180), width=1)
         nf = ImageFont.truetype(INTER, 30); nf.set_variation_by_axes([700]); idr.text((24, 25), 'N', font=nf, fill=(190, 140, 255), anchor='mm'); mh[hid] = {'t': 'nostr'}
+    elif hid == 'mcfeed':
+        icon = Image.new('RGB', (48, 48), CARD); idr = ImageDraw.Draw(icon)
+        idr.rounded_rectangle((0, 0, 47, 47), radius=12, fill=(8, 10, 14), outline=(40, 120, 140), width=1)
+        for k, wd in enumerate((26, 20, 24)): idr.rounded_rectangle((11, 12 + k * 10, 11 + wd, 16 + k * 10), radius=2, fill=(72, 231, 255))
     else:
         h = mh[hid]; icon = menu_src.crop((int(h['x']) + 3, int(h['y']) + 3, int(h['x']) + 39, int(h['y']) + 39)).resize((48, 48), Image.LANCZOS)
     lst.paste(icon, (x + 12, y + 8))

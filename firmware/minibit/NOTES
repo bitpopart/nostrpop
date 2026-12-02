@@ -1,1 +1,1 @@
-Name your MiniBit on http://minibit.local. The name and the MiniBit picture become the profile of the MiniBit's own Nostr account, published to relays when you save and each time you press the button on the Nostr screen.
+New Feed screen in the menu: shows the latest notes of your connected Nostr account, one at a time. Tap right for older, left for newer, the top to refresh.

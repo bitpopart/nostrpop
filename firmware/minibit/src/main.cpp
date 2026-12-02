@@ -370,6 +370,7 @@ static void menuTap(int dx, int dy) {
 }
 
 #include "zap.h"
+#include "feed.h"
 #include "voice.h"
 static void show(int i) {
   cur = i;
@@ -378,6 +379,7 @@ static void show(int i) {
   if (i == SCR_ZAP) drawZapNum();
   if (i == SCR_VOICE) voiceEnter(); else if (vBuf) { free(vBuf); vBuf = nullptr; vMode = 0; }
   if (i == SCR_NOSTR) nostrEnter();
+  if (i == SCR_NFEED) feedEnter();
   if (i == SCR_FACE) faceDraw(); else if (i == SCR_GAME || i == SCR_GAME2) gameEnter();
   Serial.printf("screen %s\n", SCR_NAMES[i]);
   if (i == SCR_WIFIJOIN) startPortal();
@@ -427,6 +429,7 @@ static void tap(int dx, int dy) {
   if ((cur == SCR_GAME || cur == SCR_GAME2) && dy >= 44) { gameTap(dx, dy); return; }
   if (cur == SCR_MOODS && dy >= 44) { moodTap(dx, dy); return; }
   if (cur == SCR_MENU && dy >= MENU_HDR_H) { menuTap(dx, dy); return; }
+  if (cur == SCR_NFEED && dy >= 44) { feedTap(dx, dy); return; }
   if (cur == SCR_NOSTR && dy >= 270 && dy <= 340 && dx >= 100 && dx <= 348) { nostrPress(); return; }
   if (hitAt(dx, dy, 0)) return;
   // near miss: take the closest button within reach (a little more room along the top bar)
