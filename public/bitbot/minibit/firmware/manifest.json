@@ -1,31 +1,31 @@
 {
- "version": "0.10.1",
+ "version": "0.10.2",
  "date": "2026-12-02",
- "notes": "Note keyboard: bigger letters on the keys, and a magnified copy of the key pops up above your finger while you touch it. The letter is typed when you lift, so you can slide to the right key first.",
+ "notes": "Note emojis are now the animated BitPopArt characters (nostrich, cool, scream, happy, sleepy, lol, shine, grr, sad, wow). They are posted as Nostr custom emojis (small looping GIFs).",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.10.1/bootloader.bin",
+   "path": "0.10.2/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.10.1/partitions.bin",
+   "path": "0.10.2/partitions.bin",
    "offset": 32768,
    "sha256": "2fcb57550fe9300b5ef440626f10e441973872a9922f30321edac628897e4511"
   },
   {
-   "path": "0.10.1/app.bin",
+   "path": "0.10.2/app.bin",
    "offset": 65536,
-   "sha256": "8a6a924febe455a7c4eba90cc1edc1b73f884ea0134dbe84a23548d4d530f240"
+   "sha256": "8d2b7ac4b28afd86218000b6ce1682441e9f3fbe0aac4a6f76bfe8863e447cca"
   },
   {
-   "path": "0.10.1/screens.bin.gz",
+   "path": "0.10.2/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "a4c0163142f34958775c5d10ede39fe71521103e3286896b798563be19f75079",
+   "sha256": "6c6cfb569cfc68b2700011d6f205d2fcd3fffdddb59e1c2e4da4d6bb3aa693e8",
    "gz": true,
    "rawSize": 13556044,
-   "rawSha256": "b74ffb1237be04f8d5b12bd4174ad9fd49532066a8c5871e6ffb72cc3b31f59b"
+   "rawSha256": "5949bb5a281038f12ea230a4453f7dde35c5c70e70958096a46baa214454c98c"
   }
  ]
 }
