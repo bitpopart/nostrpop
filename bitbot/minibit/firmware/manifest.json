@@ -1,26 +1,26 @@
 {
- "version": "0.7.1",
+ "version": "0.7.2",
  "date": "2026-12-02",
- "notes": "Nostr is in the menu and has its own screen on the device: it shows MiniBit's own account and a button that signs a note and publishes it to a relay, then shows whether the relay verified it. The same test is on http://minibit.local.",
+ "notes": "Name your MiniBit on http://minibit.local. The name and the MiniBit picture become the profile of the MiniBit's own Nostr account, published to relays when you save and each time you press the button on the Nostr screen.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.7.1/bootloader.bin",
+   "path": "0.7.2/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.7.1/partitions.bin",
+   "path": "0.7.2/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.7.1/app.bin",
+   "path": "0.7.2/app.bin",
    "offset": 65536,
-   "sha256": "5d567dd17f834b2027ad7502e827596462958df486175117f4911967e12b7225"
+   "sha256": "6374a24b894b5277f8f4ab1c9da8c14b19f29b16d7caa9c82aa11ad2cc152b02"
   },
   {
-   "path": "0.7.1/screens.bin.gz",
+   "path": "0.7.2/screens.bin.gz",
    "offset": 3211264,
    "sha256": "74672922c15f48340c9cd5ae8630372901471bc40d14f4b7644eb4361b62baf1",
    "gz": true,
