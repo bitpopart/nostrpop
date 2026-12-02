@@ -4,8 +4,8 @@
 #include <WebSocketsClient.h>
 
 static char ZAP_PK[65] = "43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c";   // npub1gwa27rpg... of bitpopart
-static const char *ZR_HOST[2] = {"relay.damus.io", "nos.lol"};
-static WebSocketsClient zws[2];
+static const char *ZR_HOST[3] = {"relay.damus.io", "nos.lol", "relay.primal.net"};
+static WebSocketsClient zws[3];
 static const char MB_PK[65] = "ac4da62ade86512631d08554419c2b2b378092939e36fc23002349232a939ed0";   // npub143x6v2k7... of MiniBit itself
 static volatile bool zapNew = false, zapMb = false;
 static volatile int zapMbAmt = 0;
@@ -47,6 +47,10 @@ static void zapHandle(uint8_t *payload, size_t len) {
     else if (!strcmp(k, "bolt11")) inv = t[1] | "";
     else if (!strcmp(k, "description")) desc = t[1] | "";
   }
+  if (desc && !toMb) {                                                  // the zap request inside the receipt names the target too (profile zaps)
+    JsonDocument z;
+    if (!deserializeJson(z, desc)) for (JsonArray t : z["tags"].as<JsonArray>()) if (!strcmp(t[0] | "", "p") && !strcmp(t[1] | "", MB_PK)) { toMb = true; toBp = false; }
+  }
   long sats = bolt11Sats(inv);
   if (toMb && !toBp) { zapMbAmt = sats > 0 ? (int)sats : 0; zapMb = true; Serial.printf("zap for MiniBit: %ld sats\n", sats); return; }
   if (sats <= 0) return;
@@ -67,14 +71,14 @@ static void zapTask(void *) {
   bool started = false, paused = false;
   for (;;) {
     if (started && netPause) {                        // recording: give the memory back
-      if (!paused) { zws[0].disconnect(); zws[1].disconnect(); paused = true; }
+      if (!paused) { zws[0].disconnect(); zws[1].disconnect(); zws[2].disconnect(); paused = true; }
       vTaskDelay(pdMS_TO_TICKS(50)); continue;
     }
     paused = false;
     if (WiFi.status() == WL_CONNECTED && !netPause) {
       if (!started) {
         started = true;
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < 3; i++) {
           zws[i].beginSSL(ZR_HOST[i], 443, "/");
           zws[i].onEvent([i](WStype_t type, uint8_t *p, size_t n) {
             if (type == WStype_CONNECTED) {
@@ -87,7 +91,7 @@ static void zapTask(void *) {
           vTaskDelay(pdMS_TO_TICKS(4000));                   // one TLS handshake at a time
         }
       }
-      zws[0].loop(); zws[1].loop();
+      zws[0].loop(); zws[1].loop(); zws[2].loop();
     }
     vTaskDelay(pdMS_TO_TICKS(5));
   }

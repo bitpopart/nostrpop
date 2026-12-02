@@ -1,1 +1,1 @@
-Lightning address: set it on minibit.local. The Pay screen shows its QR (made on the device) and it is added to the MiniBit Nostr profile as the zap address.
+Zaps: MiniBit also listens on relay.primal.net and recognises zaps to the MiniBit profile from the zap request inside the receipt.
