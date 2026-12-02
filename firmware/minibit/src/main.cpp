@@ -521,17 +521,17 @@ void setup() {
     dbgMagic = 0;
   }
   show(SCR_BOOT);
-  {                                          // the eyes blink twice while starting up
-    auto eyes = [](float f) {
-      float h = 150 * f, y = 64 + 75 - h / 2;
-      Shp e[2] = {{0, 118, y, 76, h, C_CY, 4}, {0, 254, y, 76, h, C_CY, 4}};
-      drawShapes(110, 56, 228, 166, C_BG, e, 2);
+  {                                          // the Nostr ostrich face blinks twice while starting up
+    auto face = [](float f) {
+      Shp e[3]; nostrichShapes(e, 224, 137, 4.0f, f);
+      drawShapes(112, 48, 224, 180, C_BG, e, 3);
     };
+    face(1.0f);
     static const float seq[] = {0.55f, 0.18f, 0.08f, 0.25f, 0.65f, 1.0f};
     uint32_t t0 = millis();
     for (int blinks = 0; blinks < 2; blinks++) {
       while (millis() - t0 < (uint32_t)(900 + blinks * 1300)) delay(20);
-      for (float f : seq) { eyes(f); delay(45); }
+      for (float f : seq) { face(f); delay(45); }
     }
     while (millis() - t0 < 3300) delay(20);
   }
