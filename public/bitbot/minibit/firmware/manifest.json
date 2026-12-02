@@ -1,26 +1,26 @@
 {
- "version": "0.6.5",
+ "version": "0.6.6",
  "date": "2026-12-02",
- "notes": "A checksum test of the stored home screen at start-up.",
+ "notes": "Fixes the scrambled screen: the picture now fills a 368 x 448 glass exactly. A larger 410 x 502 glass can be chosen on the phone page (Screen size). Start-up test screen removed.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.6.5/bootloader.bin",
+   "path": "0.6.6/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.6.5/partitions.bin",
+   "path": "0.6.6/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.6.5/app.bin",
+   "path": "0.6.6/app.bin",
    "offset": 65536,
-   "sha256": "30f32594b0c36667b40becc78992afa573ae20b8504e76675d92dca4608e4089"
+   "sha256": "161e55ba92a57b477c793d12fccae2d111e28b2eb3d9daaf39cdb4686e8a964f"
   },
   {
-   "path": "0.6.5/screens.bin.gz",
+   "path": "0.6.6/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,

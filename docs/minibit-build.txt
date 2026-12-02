@@ -39,12 +39,12 @@ Compiling .pio/build/minibit/FrameworkArduino/Esp.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/FirmwareMSC.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/FunctionalInterrupt.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/HEXBuilder.cpp.o
-Compiling .pio/build/minibit/FrameworkArduino/HWCDC.cpp.o
 In file included from src/main.cpp:59:
 src/live.h: In function 'void liveLoop(int)':
 src/live.h:369:54: warning: using value of assignment with 'volatile'-qualified left operand is deprecated [-Wvolatile]
   369 |   bool b = dirtyBtc, w = dirtyWx; dirtyBtc = dirtyWx = false;
       |                                              ~~~~~~~~^~~~~~~
+Compiling .pio/build/minibit/FrameworkArduino/HWCDC.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/HardwareSerial.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/IPAddress.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/MD5Builder.cpp.o
@@ -117,4 +117,4 @@ esptool.py v5.0.0-dev1
 Creating ESP32S3 image...
 Merged 2 ELF sections.
 Successfully created ESP32S3 image.
-======================== [SUCCESS] Took 114.05 seconds ========================
+======================== [SUCCESS] Took 117.56 seconds ========================
