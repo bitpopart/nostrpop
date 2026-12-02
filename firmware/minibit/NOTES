@@ -1,1 +1,1 @@
-MiniBit has its own Nostr key. On http://minibit.local the new Nostr card signs a note on the device (BIP-340), publishes it to a relay over a WebSocket and shows whether the relay accepts the signature.
+Nostr is in the menu and has its own screen on the device: it shows MiniBit's own account and a button that signs a note and publishes it to a relay, then shows whether the relay verified it. The same test is on http://minibit.local.
