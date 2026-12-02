@@ -6,7 +6,9 @@
 static char ZAP_PK[65] = "43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c";   // npub1gwa27rpg... of bitpopart
 static const char *ZR_HOST[2] = {"relay.damus.io", "nos.lol"};
 static WebSocketsClient zws[2];
-static volatile bool zapNew = false;
+static const char MB_PK[65] = "ac4da62ade86512631d08554419c2b2b378092939e36fc23002349232a939ed0";   // npub143x6v2k7... of MiniBit itself
+static volatile bool zapNew = false, zapMb = false;
+static volatile int zapMbAmt = 0;
 static volatile int zapAmt = 0;
 static char zapCmt[44] = "";
 static char zapSeen[8][17]; static int zapSeenN = 0;
@@ -38,13 +40,15 @@ static void zapHandle(uint8_t *payload, size_t len) {
   if (strlen(id) < 16) return;
   for (int i = 0; i < zapSeenN && i < 8; i++) if (strncmp(zapSeen[i], id, 16) == 0) return;       // same receipt from the other relay
   strncpy(zapSeen[zapSeenN % 8], id, 16); zapSeen[zapSeenN % 8][16] = 0; zapSeenN++;
-  const char *inv = nullptr, *desc = nullptr;
+  const char *inv = nullptr, *desc = nullptr; bool toMb = false, toBp = false;
   for (JsonArray t : ev["tags"].as<JsonArray>()) {
     const char *k = t[0] | "";
-    if (!strcmp(k, "bolt11")) inv = t[1] | "";
+    if (!strcmp(k, "p")) { const char *v = t[1] | ""; if (!strcmp(v, MB_PK)) toMb = true; else if (!strcmp(v, ZAP_PK)) toBp = true; }
+    else if (!strcmp(k, "bolt11")) inv = t[1] | "";
     else if (!strcmp(k, "description")) desc = t[1] | "";
   }
   long sats = bolt11Sats(inv);
+  if (toMb && !toBp) { zapMbAmt = sats > 0 ? (int)sats : 0; zapMb = true; Serial.printf("zap for MiniBit: %ld sats\n", sats); return; }
   if (sats <= 0) return;
   char cm[44] = "";
   if (desc) {
@@ -74,7 +78,7 @@ static void zapTask(void *) {
           zws[i].beginSSL(ZR_HOST[i], 443, "/");
           zws[i].onEvent([i](WStype_t type, uint8_t *p, size_t n) {
             if (type == WStype_CONNECTED) {
-              char req[200]; snprintf(req, sizeof(req), "[\"REQ\",\"mz\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"limit\":0}]", ZAP_PK);
+              char req[300]; snprintf(req, sizeof(req), "[\"REQ\",\"mz\",{\"kinds\":[9735],\"#p\":[\"%s\",\"%s\"],\"limit\":0}]", ZAP_PK, MB_PK);
               zws[i].sendTXT(req); Serial.printf("zap relay %s connected\n", ZR_HOST[i]);
             } else if (type == WStype_TEXT) zapHandle(p, n);
           });
@@ -132,7 +136,22 @@ static void playZap(int amt, const char *cmt) {
     drawShapes(0, 88, 448, 170, C_BG, s, k > 12 ? 12 : k);
   }
 }
+// Someone zapped MiniBit's own Nostr account: the ostrich flashes a few times, then shows the amount
+static void playMiniZap(int amt) {
+  Shp e[3];
+  auto frame = [&](bool inv) {
+    nostrichShapes(e, 224, 170, 5.0f, 1.0f);
+    if (inv) for (int i = 0; i < 3; i++) e[i].col = C_BG;
+    uint16_t bg = inv ? C_NOS : C_BG;
+    drawShapes(0, 0, 448, 184, bg, e, 3); drawShapes(0, 184, 448, 184, bg, e, 3);
+  };
+  for (int i = 0; i < 3; i++) { frame(true); delay(220); frame(false); delay(220); }
+  Txt t0 = {FN_GMSG, "Zapped!", COL_WHITE, 1, 224, 76}; drawField(FLD_ZAPA_TITLE, &t0, 1);
+  if (amt > 0) { char n[24], a[32]; fmtInt(n, amt); snprintf(a, sizeof(a), "+%s sats", n); Txt t1 = {FN_ZAMT, a, c565(249, 233, 78), 1, 224, 312}; drawField(FLD_ZAPA_AMT, &t1, 1); }
+  delay(2800);
+}
 static void zapLoop() {
+  if (zapMb && !apOn) { zapMb = false; playMiniZap(zapMbAmt); show(cur); return; }
   if (!zapNew || apOn) return;
   zapNew = false;
   int a = zapAmt; char c[44]; strlcpy(c, zapCmt, sizeof(c));
