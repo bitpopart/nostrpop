@@ -1,26 +1,26 @@
 {
- "version": "0.7.3",
+ "version": "0.7.4",
  "date": "2026-12-02",
- "notes": "New Feed screen in the menu: shows the latest notes of your connected Nostr account, one at a time. Tap right for older, left for newer, the top to refresh.",
+ "notes": "The Feed now shows notes from the people you follow, with their names, newest first. If your follow list is too large or cannot be loaded, it shows your own notes instead.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.7.3/bootloader.bin",
+   "path": "0.7.4/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.7.3/partitions.bin",
+   "path": "0.7.4/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.7.3/app.bin",
+   "path": "0.7.4/app.bin",
    "offset": 65536,
-   "sha256": "d5a20d2fc625746eff0415a640b959c609e88d81ae1bba77c950da78049b621e"
+   "sha256": "2b17d80d12c13bb95f4b3b824165e4d170b4946e0f998ec95274a5a191a5194a"
   },
   {
-   "path": "0.7.3/screens.bin.gz",
+   "path": "0.7.4/screens.bin.gz",
    "offset": 3211264,
    "sha256": "670d3392cf6acb261c36aee6be5afab95b26a8eeab282c7ed8e8890252fdf17b",
    "gz": true,
