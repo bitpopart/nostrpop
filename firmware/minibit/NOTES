@@ -1,1 +1,1 @@
-Voice notes: very short words like hi and hello now work, the Wi-Fi power is no longer lowered while sending, Google gets more time to answer and uses the faster 2.5 flash model without extra thinking. Errors show how much was sent.
+Feed: notes with a photo now show a small thumbnail under the text (fetched as a small JPEG through the wsrv.nl image proxy, needs the Wi-Fi connection).
