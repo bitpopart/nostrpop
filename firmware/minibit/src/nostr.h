@@ -21,6 +21,14 @@ static void nTagged(const char *tag, const uint8_t *a, size_t an, const uint8_t 
 }
 static String nHex(const uint8_t *b, size_t n) { String s; s.reserve(n * 2); char t[3]; for (size_t i = 0; i < n; i++) { sprintf(t, "%02x", b[i]); s += t; } return s; }
 
+// x coordinate and parity of y of a curve point (through the public export, the members themselves are private).
+static int nPoint(const mbedtls_ecp_group *g, const mbedtls_ecp_point *p, uint8_t x[32], bool &odd) {
+  uint8_t b[65]; size_t ol = 0;
+  int r = mbedtls_ecp_point_write_binary(g, p, MBEDTLS_ECP_PF_UNCOMPRESSED, &ol, b, sizeof(b));
+  if (r == 0) { memcpy(x, b + 1, 32); odd = b[64] & 1; }
+  return r;
+}
+
 // BIP-340 signature. Returns 0 on success, otherwise an mbedTLS error code (or -1 for a bad key).
 static int nSign(const uint8_t sk[32], const uint8_t msg[32], const uint8_t aux[32], uint8_t pub[32], uint8_t sig[64]) {
   mbedtls_ecp_group grp; mbedtls_ecp_point P, R; mbedtls_mpi d0, d, k, e, s;
@@ -31,8 +39,9 @@ static int nSign(const uint8_t sk[32], const uint8_t msg[32], const uint8_t aux[
   if (r == 0) r = mbedtls_mpi_read_binary(&d0, sk, 32);
   if (r == 0 && (mbedtls_mpi_cmp_int(&d0, 0) == 0 || mbedtls_mpi_cmp_mpi(&d0, &grp.N) >= 0)) r = -1;
   if (r == 0) r = mbedtls_ecp_mul(&grp, &P, &d0, &grp.G, nRng, nullptr);
-  if (r == 0) { r = mbedtls_mpi_copy(&d, &d0); if (r == 0 && mbedtls_mpi_get_bit(&P.Y, 0)) r = mbedtls_mpi_sub_mpi(&d, &grp.N, &d0); }
-  if (r == 0) r = mbedtls_mpi_write_binary(&P.X, pub, 32);
+  bool odd = false;
+  if (r == 0) r = nPoint(&grp, &P, pub, odd);
+  if (r == 0) { r = mbedtls_mpi_copy(&d, &d0); if (r == 0 && odd) r = mbedtls_mpi_sub_mpi(&d, &grp.N, &d0); }
   if (r == 0) r = mbedtls_mpi_write_binary(&d, buf, 32);
   if (r == 0) {
     nTagged("BIP0340/aux", aux, 32, nullptr, 0, nullptr, 0, ta);
@@ -43,8 +52,8 @@ static int nSign(const uint8_t sk[32], const uint8_t msg[32], const uint8_t aux[
   if (r == 0) r = mbedtls_mpi_mod_mpi(&k, &k, &grp.N);
   if (r == 0 && mbedtls_mpi_cmp_int(&k, 0) == 0) r = -1;
   if (r == 0) r = mbedtls_ecp_mul(&grp, &R, &k, &grp.G, nRng, nullptr);
-  if (r == 0 && mbedtls_mpi_get_bit(&R.Y, 0)) r = mbedtls_mpi_sub_mpi(&k, &grp.N, &k);
-  if (r == 0) r = mbedtls_mpi_write_binary(&R.X, rx, 32);
+  if (r == 0) r = nPoint(&grp, &R, rx, odd);
+  if (r == 0 && odd) r = mbedtls_mpi_sub_mpi(&k, &grp.N, &k);
   if (r == 0) {
     memcpy(sig, rx, 32);
     nTagged("BIP0340/challenge", rx, 32, pub, 32, msg, 32, buf);
