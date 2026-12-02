@@ -1,1 +1,1 @@
-Emojis now animate on the device (keyboard emoji layer and the review screen) and are posted as the animated GIF, which Nostr apps show inline.
+Fix: the emoji keys no longer restart the device (the animation frames were not mapped).

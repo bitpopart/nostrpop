@@ -519,7 +519,7 @@ void setup() {
   stripe = (uint16_t *)heap_caps_malloc(PW * STRIPE * 2, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
   const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, (esp_partition_subtype_t)0x40, "screens");
   const void *ptr = nullptr; esp_partition_mmap_handle_t hnd;
-  size_t need = (size_t)SCR_COUNT * PW * PH * 2 + EXTRAS_SIZE;
+  size_t need = (size_t)SCR_COUNT * PW * PH * 2 + EXTRAS_SIZE + (size_t)EMO_FRAMES * EMO_W * EMO_W * 2 * (sizeof(EMOJIS) / sizeof(EMOJIS[0]));
   if (!p || need > p->size || esp_partition_mmap(p, 0, need, ESP_PARTITION_MMAP_DATA, &ptr, &hnd) != ESP_OK) {
     message("Screens missing.", "Flash with New install.");
     while (true) delay(1000);
