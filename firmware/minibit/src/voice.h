@@ -7,7 +7,7 @@
 
 #define V_PA 46
 #define V_RATE 8000                       // what is sent (the codec runs at 16 kHz and is halved)
-#define V_MAXSEC 8
+#define V_MAXSEC 20                      // with the 8 MB PSRAM; without it the free memory decides (about 4 s)
 #define V_MAXBYTES (V_RATE * 2 * V_MAXSEC)
 
 static I2SClass vi2s;
@@ -125,7 +125,7 @@ static void voiceEnter() {
   else {
     prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; prefs.end();
     if (!has) { char b[200]; snprintf(b, sizeof(b), "Add your free Gemini key (it turns your speech into text): on your phone open http://minibit.local or http://%s", WiFi.localIP().toString().c_str()); vSet(4, "One time setup", b); }
-    else { char b[120]; snprintf(b, sizeof(b), "Hold the button and say your note, up to %d seconds. Let go and it becomes text you can post to Nostr.", V_MAXSEC); vSet(0, "Hold to create a note", b); }
+    else { char b[120]; snprintf(b, sizeof(b), "Hold the button and say your note, up to %d seconds. Let go and it becomes text you can post to Nostr.", psramFound() ? V_MAXSEC : 4); vSet(0, "Hold to create a note", b); }
   }
 }
 
@@ -177,10 +177,17 @@ static void voiceStart() {
   if (!voiceAudioInit()) { netPause = false; vSet(4, "Microphone", "The microphone did not start."); return; }
   vStep("step 6: memory");
   size_t room = ESP.getMaxAllocHeap();
-  vCap = room > 60000 + 16000 ? room - 60000 : 0;           // keep 60K for the Gemini connection
-  if (vCap > V_MAXBYTES) vCap = V_MAXBYTES;
-  vCap &= ~(size_t)1;
-  if (vCap >= 16000 && !vBuf) vBuf = (uint8_t *)malloc(44 + vCap);
+  if (psramFound()) {                                         // the recording lives in PSRAM, the internal memory stays free for the Gemini connection
+    vCap = V_MAXBYTES;
+    if (!vBuf) vBuf = (uint8_t *)heap_caps_malloc(44 + vCap, MALLOC_CAP_SPIRAM);
+    size_t inner = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL);
+    if (vBuf && inner < 45000) { free(vBuf); vBuf = nullptr; room = inner; }
+  } else {
+    vCap = room > 60000 + 16000 ? room - 60000 : 0;           // keep 60K for the Gemini connection
+    if (vCap > 64000) vCap = 64000;
+    vCap &= ~(size_t)1;
+    if (vCap >= 16000 && !vBuf) vBuf = (uint8_t *)malloc(44 + vCap);
+  }
   dbg(11);
   if (!vBuf) { netPause = false; char b[60]; snprintf(b, sizeof(b), "Not enough free memory (%uK).", (unsigned)(room / 1024)); vSet(4, "Memory", b); return; }
   vLen = 0; vFull = false; vPeakNow = 0; memset(vHist, 0, sizeof(vHist)); vBarT = millis();

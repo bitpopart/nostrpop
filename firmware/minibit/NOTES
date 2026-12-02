@@ -1,1 +1,1 @@
-MiniBit now focuses on Nostr and Bitcoin. The microphone screen is now Hold to create a note: speak, check the text, and post it from the MiniBit account. Ask AI, Steps and Play are gone from the menu, and the home page has new Nostr and Feed tiles.
+Recording uses the 8 MB PSRAM on the board, so voice notes can be up to 20 seconds and the 'not enough free memory' message should be gone. No SD card is needed.
