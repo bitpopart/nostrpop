@@ -1,1 +1,1 @@
-Feed: notes with a photo now show a small thumbnail under the text (fetched as a small JPEG through the wsrv.nl image proxy, needs the Wi-Fi connection).
+Voice notes: the upload to Gemini now uses a standard HTTPS request (HTTP/1.1) with the whole request prepared in PSRAM first. A failure now shows the exact connection error.
