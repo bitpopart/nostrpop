@@ -417,6 +417,19 @@ void setup() {
   }
   screens = (const uint8_t *)ptr;
   extrasBase = screens + (size_t)SCR_COUNT * PW * PH * 2;
+  {                                          // self test: plain bars and text drawn by the display driver alone, then raw bytes of the stored screens
+    gfx->fillScreen(0x0000);
+    const uint16_t cols[6] = {0xF800, 0x07E0, 0x001F, 0xFFFF, 0xFFE0, 0x07FF};
+    for (int i = 0; i < 6; i++) gfx->fillRect(10 + i * 58, 30, 52, 120, cols[i]);
+    gfx->setTextColor(0xFFFF); gfx->setTextSize(2);
+    char a[48]; snprintf(a, sizeof(a), "fw %s  board %s", FW_VERSION, v2 ? "V2" : "orig"); gfx->setCursor(10, 170); gfx->print(a);
+    snprintf(a, sizeof(a), "touch 0x%02X  reset %d", tpAddr, (int)esp_reset_reason()); gfx->setCursor(10, 200); gfx->print(a);
+    snprintf(a, sizeof(a), "scr %02X %02X %02X %02X %02X %02X", screens[0x40000], screens[0x40001], screens[0x40002], screens[0x40003], screens[0x40004], screens[0x40005]);
+    gfx->setCursor(10, 230); gfx->print(a);
+    snprintf(a, sizeof(a), "ext %02X %02X %02X %02X  dma %s", extrasBase[0], extrasBase[1], extrasBase[2], extrasBase[3], stripe ? "ok" : "NO");
+    gfx->setCursor(10, 260); gfx->print(a);
+    delay(5000);
+  }
   liveBegin();
   { prefs.begin("minibit", true); String z = prefs.getString("zpk", ""); prefs.end(); if (z.length() == 64) strcpy(ZAP_PK, z.c_str()); }
   zapBegin();
