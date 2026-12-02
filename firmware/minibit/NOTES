@@ -1,1 +1,1 @@
-Screen turned 180 degrees (USB-C and buttons below the screen). Orientation can be switched on the phone page.
+MiniBit has its own Nostr key. On http://minibit.local the new Nostr card signs a note on the device (BIP-340), publishes it to a relay over a WebSocket and shows whether the relay accepts the signature.

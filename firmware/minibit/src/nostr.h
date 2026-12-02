@@ -1,0 +1,146 @@
+// MiniBit's own Nostr identity: a key made and kept on the device, BIP-340 Schnorr signing (secp256k1 through mbedTLS),
+// and a test that signs a note, publishes it to a relay over a WebSocket and waits for the relay's verdict.
+#pragma once
+#include <mbedtls/ecp.h>
+#include <mbedtls/bignum.h>
+#include <mbedtls/sha256.h>
+#include <esp_random.h>
+#include <WebSocketsClient.h>
+#include <Preferences.h>
+
+static int nRng(void *, unsigned char *b, size_t n) { esp_fill_random(b, n); return 0; }
+static void nSha(const uint8_t *d, size_t n, uint8_t out[32]) { mbedtls_sha256(d, n, out, 0); }
+static void nTagged(const char *tag, const uint8_t *a, size_t an, const uint8_t *b, size_t bn, const uint8_t *c, size_t cn, uint8_t out[32]) {
+  uint8_t th[32]; nSha((const uint8_t *)tag, strlen(tag), th);
+  mbedtls_sha256_context x; mbedtls_sha256_init(&x); mbedtls_sha256_starts(&x, 0);
+  mbedtls_sha256_update(&x, th, 32); mbedtls_sha256_update(&x, th, 32);
+  if (a) mbedtls_sha256_update(&x, a, an);
+  if (b) mbedtls_sha256_update(&x, b, bn);
+  if (c) mbedtls_sha256_update(&x, c, cn);
+  mbedtls_sha256_finish(&x, out); mbedtls_sha256_free(&x);
+}
+static String nHex(const uint8_t *b, size_t n) { String s; s.reserve(n * 2); char t[3]; for (size_t i = 0; i < n; i++) { sprintf(t, "%02x", b[i]); s += t; } return s; }
+
+// BIP-340 signature. Returns 0 on success, otherwise an mbedTLS error code (or -1 for a bad key).
+static int nSign(const uint8_t sk[32], const uint8_t msg[32], const uint8_t aux[32], uint8_t pub[32], uint8_t sig[64]) {
+  mbedtls_ecp_group grp; mbedtls_ecp_point P, R; mbedtls_mpi d0, d, k, e, s;
+  mbedtls_ecp_group_init(&grp); mbedtls_ecp_point_init(&P); mbedtls_ecp_point_init(&R);
+  mbedtls_mpi_init(&d0); mbedtls_mpi_init(&d); mbedtls_mpi_init(&k); mbedtls_mpi_init(&e); mbedtls_mpi_init(&s);
+  int r = mbedtls_ecp_group_load(&grp, MBEDTLS_ECP_DP_SECP256K1);
+  uint8_t buf[32], t[32], ta[32], rnd[32], rx[32];
+  if (r == 0) r = mbedtls_mpi_read_binary(&d0, sk, 32);
+  if (r == 0 && (mbedtls_mpi_cmp_int(&d0, 0) == 0 || mbedtls_mpi_cmp_mpi(&d0, &grp.N) >= 0)) r = -1;
+  if (r == 0) r = mbedtls_ecp_mul(&grp, &P, &d0, &grp.G, nRng, nullptr);
+  if (r == 0) { r = mbedtls_mpi_copy(&d, &d0); if (r == 0 && mbedtls_mpi_get_bit(&P.Y, 0)) r = mbedtls_mpi_sub_mpi(&d, &grp.N, &d0); }
+  if (r == 0) r = mbedtls_mpi_write_binary(&P.X, pub, 32);
+  if (r == 0) r = mbedtls_mpi_write_binary(&d, buf, 32);
+  if (r == 0) {
+    nTagged("BIP0340/aux", aux, 32, nullptr, 0, nullptr, 0, ta);
+    for (int i = 0; i < 32; i++) t[i] = buf[i] ^ ta[i];
+    nTagged("BIP0340/nonce", t, 32, pub, 32, msg, 32, rnd);
+    r = mbedtls_mpi_read_binary(&k, rnd, 32);
+  }
+  if (r == 0) r = mbedtls_mpi_mod_mpi(&k, &k, &grp.N);
+  if (r == 0 && mbedtls_mpi_cmp_int(&k, 0) == 0) r = -1;
+  if (r == 0) r = mbedtls_ecp_mul(&grp, &R, &k, &grp.G, nRng, nullptr);
+  if (r == 0 && mbedtls_mpi_get_bit(&R.Y, 0)) r = mbedtls_mpi_sub_mpi(&k, &grp.N, &k);
+  if (r == 0) r = mbedtls_mpi_write_binary(&R.X, rx, 32);
+  if (r == 0) {
+    memcpy(sig, rx, 32);
+    nTagged("BIP0340/challenge", rx, 32, pub, 32, msg, 32, buf);
+    r = mbedtls_mpi_read_binary(&e, buf, 32);
+  }
+  if (r == 0) r = mbedtls_mpi_mod_mpi(&e, &e, &grp.N);
+  if (r == 0) r = mbedtls_mpi_mul_mpi(&s, &e, &d);
+  if (r == 0) r = mbedtls_mpi_add_mpi(&s, &s, &k);
+  if (r == 0) r = mbedtls_mpi_mod_mpi(&s, &s, &grp.N);
+  if (r == 0) r = mbedtls_mpi_write_binary(&s, sig + 32, 32);
+  mbedtls_mpi_free(&d0); mbedtls_mpi_free(&d); mbedtls_mpi_free(&k); mbedtls_mpi_free(&e); mbedtls_mpi_free(&s);
+  mbedtls_ecp_point_free(&P); mbedtls_ecp_point_free(&R); mbedtls_ecp_group_free(&grp);
+  return r;
+}
+
+// Official BIP-340 test vector 0 (secret key 3): proves the signer is exact before anything is published.
+static bool nSelfCheck() {
+  uint8_t sk[32] = {0}, aux[32] = {0}, msg[32] = {0}, pub[32], sig[64]; sk[31] = 3;
+  if (nSign(sk, msg, aux, pub, sig) != 0) return false;
+  return nHex(pub, 32) == "f9308a019258c31049344f85f89d5229b531c845836f99b08601f113bce036f9" &&
+         nHex(sig, 64) == "e907831f80848d1069a5371b402410364bdf1c5f8307b0084c55f1ce2dca821525f66a4a85ea8b71e482a74f382d2ce5ebeee8fdb2172f477df4900d310536c0";
+}
+
+// Key kept in NVS: made on the first use, never shown.
+static bool nKey(uint8_t sk[32]) {
+  Preferences p; p.begin("minibit", false);
+  String h = p.getString("nsec", "");
+  bool ok = h.length() == 64;
+  if (ok) for (int i = 0; i < 32; i++) sk[i] = (uint8_t)strtoul(h.substring(i * 2, i * 2 + 2).c_str(), nullptr, 16);
+  else {
+    esp_fill_random(sk, 32); sk[0] &= 0x7F;                    // far below the curve order
+    p.putString("nsec", nHex(sk, 32)); ok = true;
+  }
+  p.end(); return ok;
+}
+
+static String nBech32(const char *hrp, const uint8_t *data, size_t n) {
+  static const char *CS = "qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+  uint8_t v[64]; int vn = 0; uint32_t acc = 0; int bits = 0;
+  for (size_t i = 0; i < n; i++) { acc = (acc << 8) | data[i]; bits += 8; while (bits >= 5) { bits -= 5; v[vn++] = (acc >> bits) & 31; } }
+  if (bits) v[vn++] = (acc << (5 - bits)) & 31;
+  auto pm = [](uint32_t chk, uint8_t x) { static const uint32_t G[5] = {0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3};
+    uint8_t b = chk >> 25; chk = ((chk & 0x1ffffff) << 5) ^ x; for (int i = 0; i < 5; i++) if ((b >> i) & 1) chk ^= G[i]; return chk; };
+  uint32_t chk = 1; size_t hl = strlen(hrp);
+  for (size_t i = 0; i < hl; i++) chk = pm(chk, hrp[i] >> 5);
+  chk = pm(chk, 0);
+  for (size_t i = 0; i < hl; i++) chk = pm(chk, hrp[i] & 31);
+  for (int i = 0; i < vn; i++) chk = pm(chk, v[i]);
+  for (int i = 0; i < 6; i++) chk = pm(chk, 0);
+  chk ^= 1;
+  String s = hrp; s += '1';
+  for (int i = 0; i < vn; i++) s += CS[v[i]];
+  for (int i = 0; i < 6; i++) s += CS[(chk >> (5 * (5 - i))) & 31];
+  return s;
+}
+
+struct NostrResult { bool selfOk = false; bool signedOk = false; bool relayOk = false; int err = 0; String npub, id, sig, relay, answer, note; };
+
+static NostrResult nostrTest() {
+  NostrResult R;
+  R.selfOk = nSelfCheck();
+  uint8_t sk[32], pub[32], aux[32], id[32], sig[64];
+  nKey(sk);
+  time_t now = time(nullptr);
+  if (now < 1700000000) { R.note = "The clock is not set yet. Wait a minute after connecting to Wi-Fi."; return R; }
+  esp_fill_random(aux, 32);
+  uint8_t dummy[32] = {0}, p0[64];
+  if (nSign(sk, dummy, aux, pub, p0) != 0) { R.note = "Signing failed (the curve is not available)."; R.err = nSign(sk, dummy, aux, pub, p0); return R; }
+  R.npub = nBech32("npub", pub, 32);
+  String content = "Hello from MiniBit! Signed on the device itself.";
+  String tags = "[[\"t\",\"minibit\"]]";
+  String ser = "[0,\"" + nHex(pub, 32) + "\"," + String((unsigned long)now) + ",1," + tags + ",\"" + content + "\"]";
+  nSha((const uint8_t *)ser.c_str(), ser.length(), id);
+  R.err = nSign(sk, id, aux, pub, sig);
+  if (R.err != 0) { R.note = "Signing failed."; return R; }
+  R.signedOk = true; R.id = nHex(id, 32); R.sig = nHex(sig, 64);
+  String ev = "[\"EVENT\",{\"id\":\"" + R.id + "\",\"pubkey\":\"" + nHex(pub, 32) + "\",\"created_at\":" + String((unsigned long)now) + ",\"kind\":1,\"tags\":" + tags +
+              ",\"content\":\"" + content + "\",\"sig\":\"" + R.sig + "\"}]";
+  static const char *RELAYS[2] = {"relay.damus.io", "nos.lol"};
+  for (int ri = 0; ri < 2 && !R.relayOk; ri++) {
+    WebSocketsClient ws; bool sent = false, got = false; String ans;
+    ws.beginSSL(RELAYS[ri], 443, "/");
+    ws.onEvent([&](WStype_t type, uint8_t *p, size_t n) {
+      if (type == WStype_TEXT && n > 6 && !strncmp((const char *)p, "[\"OK\"", 5)) { ans = String((const char *)p).substring(0, n); got = true; }
+    });
+    uint32_t t0 = millis();
+    while (millis() - t0 < 12000 && !got) {
+      ws.loop();
+      if (!sent && ws.isConnected()) { ws.sendTXT(ev); sent = true; }
+      esp_task_wdt_reset(); delay(5);
+    }
+    ws.disconnect(); ws.loop();
+    R.relay = RELAYS[ri]; R.answer = ans;
+    if (got) R.relayOk = ans.indexOf(R.id) >= 0 && ans.indexOf(",true") > 0;
+    if (!sent) R.note = String("Could not reach ") + RELAYS[ri] + ".";
+  }
+  if (R.relayOk) R.note = "";
+  return R;
+}

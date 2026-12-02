@@ -13,6 +13,7 @@
 #include <esp_task_wdt.h>
 #include "hits.h"
 #include "version.h"
+SET_LOOP_TASK_STACK_SIZE(16 * 1024);   // TLS and signing run in the web handler
 
 #define PW 368            // panel is portrait 368 x 448
 #define PH 448
@@ -68,6 +69,7 @@ static void show(int i);
 #include "live.h"
 static void go(int i);
 #include "games.h"
+#include "nostr.h"
 // ---- Wi-Fi setup, the same way as POWout: MiniBit opens its own hotspot, the phone joins it by QR code and the
 // ---- password is typed on a web page on the phone (not on the tiny screen).
 #define AP_NAME "MiniBit-setup"
@@ -167,6 +169,27 @@ static bool npubToHex(const String &s, char *out) {   // bech32 npub1... -> 64 h
   return true;
 }
 static bool zapRestart = false;
+static void handleNostrTest() {
+  netPause = true; delay(900);                    // give the memory of the background connections back
+  NostrResult r = nostrTest();
+  netPause = false;
+  if (r.relayOk) r.note = "";
+  String h = pgHead("nostr test");
+  h += F("<div class=card><h2>Signed note</h2>");
+  h += F("<div class=row><span>Signer check</span><span class="); h += r.selfOk ? F("ok>passed") : F("warn>failed"); h += F("</span></div>");
+  h += F("<div class=row><span>Signed on device</span><span class="); h += r.signedOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>");
+  h += F("<div class=row><span>Relay verified</span><span class="); h += r.relayOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>");
+  if (r.relay.length()) { h += F("<div class=row><span>Relay</span><span>"); h += r.relay; h += F("</span></div>"); }
+  if (r.npub.length()) { h += F("<p class=hint style='word-break:break-all'><b>Device account</b><br>"); h += r.npub; h += F("</p>"); }
+  if (r.id.length()) { h += F("<p class=hint style='word-break:break-all'><b>Event id</b><br>"); h += r.id; h += F("</p>"); }
+  if (r.answer.length()) { h += F("<p class=hint style='word-break:break-all'><b>Relay answer</b><br>"); h += r.answer; h += F("</p>"); }
+  if (r.note.length()) { h += F("<p class=hint>"); h += r.note; h += F("</p>"); }
+  if (r.err) { h += F("<p class=hint>Error code "); h += String(r.err); h += F("</p>"); }
+  if (r.npub.length()) { h += F("<p style='margin:14px 0 0'><a class=btn href='https://njump.me/"); h += r.npub; h += F("'>Open the note on njump</a></p>"); }
+  h += F("<p style='margin:10px 0 0'><a class=btn href='/' style='background:#28344a;color:#dce9ff'>Back</a></p></div>");
+  h += pgTail();
+  web.send(200, "text/html", h);
+}
 static void handleNpub() {
   String r = web.arg("r"); r.trim(); r.toLowerCase();
   char hx[65]; bool ok = false;
@@ -203,6 +226,8 @@ static void handleKeyPage() {
          "<p class=hint id=nmsg></p><form method=GET action=/npub style='margin-top:16px'><label>Or paste your npub</label><input name=r placeholder='npub1...' autocapitalize=none autocorrect=off><button style='background:#28344a;color:#dce9ff'>Use this account</button></form></div><script type=module>");
   h += FPSTR(NOSTR_JS);
   h += F("</script>");
+  h += F("<div class=card><h2>Nostr on MiniBit</h2><p class=hint style='margin:0 0 14px'>MiniBit holds its own Nostr key. This test signs a note on the device, publishes it to a relay over a WebSocket and checks that the relay accepts the signature.</p>"
+         "<a class=btn href='/nostrtest'>Sign and publish a test note</a></div>");
   h += F("<div class=card><h2>Screen size</h2><div class=row><span>Now</span><span>"); h += String(PNL_W) + "x" + PNL_H;
   h += F("</span></div><p class=hint style='margin:0 0 14px'>If the picture looks sheared or cut off, pick the size of your glass. MiniBit restarts after you choose.</p>"
          "<a class=btn href='/pnl?m=0'>368 x 448 (standard)</a><div style='height:10px'></div><a class=btn href='/pnl?m=1' style='background:#28344a;color:#dce9ff'>410 x 502 (larger glass)</a></div>");
@@ -260,7 +285,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
