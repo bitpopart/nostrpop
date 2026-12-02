@@ -1,1 +1,1 @@
-Display self test at start-up (color bars, text, raw data bytes) to find the scrambled-screen cause.
+Display bus slowed to 20 MHz and a detailed test pattern added to the start-up self test.

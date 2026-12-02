@@ -403,7 +403,7 @@ void setup() {
 
   bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
   gfx = new Arduino_CO5300(bus, GFX_NOT_DEFINED, 0, false /* ips */, GFX_W, GFX_H, v2 ? 16 : 0, 0, 0, 0);
-  if (!gfx->begin()) { Serial.println("display init failed"); delay(300); ESP.restart(); }
+  if (!gfx->begin(20000000)) { Serial.println("display init failed"); delay(300); ESP.restart(); }
   gfx->setBrightness(220);
   gfx->fillScreen(0x0000);
 
@@ -428,7 +428,10 @@ void setup() {
     gfx->setCursor(10, 230); gfx->print(a);
     snprintf(a, sizeof(a), "ext %02X %02X %02X %02X  dma %s", extrasBase[0], extrasBase[1], extrasBase[2], extrasBase[3], stripe ? "ok" : "NO");
     gfx->setCursor(10, 260); gfx->print(a);
-    delay(5000);
+    for (int y = 0; y < STRIPE; y++) for (int x = 0; x < PW; x++) stripe[y * PW + x] = (uint16_t)((((x * 5) & 31) << 11) | (((y * 7 + x) & 63) << 5) | ((x + y * 3) & 31));
+    gfx->draw16bitRGBBitmap(0, 290, stripe, PW, STRIPE);       // detailed test pattern from RAM
+    gfx->draw16bitRGBBitmap(0, 306, stripe, PW, STRIPE);
+    delay(4000);
   }
   liveBegin();
   { prefs.begin("minibit", true); String z = prefs.getString("zpk", ""); prefs.end(); if (z.length() == 64) strcpy(ZAP_PK, z.c_str()); }
