@@ -269,7 +269,8 @@ static void nostrDraw() {
     nLine(5, "Change the name at minibit.local", COL_GREY);
   }
   Txt bt = {FN_GMSG, lbl, C_BG, 1, 224, 313}; drawField(FLD_NOSTR_NB, &bt, 1);
-  Txt ft = {FN_COND, "more on your phone: minibit.local", COL_GREY, 1, 224, 354}; drawField(FLD_NOSTR_NF, &ft, 1);
+  String fs = WiFi.status() == WL_CONNECTED ? String("open minibit.local or ") + WiFi.localIP().toString() : String("connect to Wi-Fi to use minibit.local");
+  Txt ft = {FN_COND, fs.c_str(), COL_GREY, 1, 224, 354}; drawField(FLD_NOSTR_NF, &ft, 1);
 }
 static void nostrEnter() {
   nostrState = 0;

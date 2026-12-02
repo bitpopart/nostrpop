@@ -337,7 +337,7 @@ static void wifiLoop() {
     if (a.length()) { WiFi.mode(WIFI_STA); WiFi.begin(a.c_str(), b.c_str()); }
   }
   if (apOn) { dns.processNextRequest(); web.handleClient(); }
-  if (!apOn && WiFi.status() == WL_CONNECTED && !webOn) { setRoutes(); web.begin(); MDNS.begin("minibit"); webOn = true; }
+  if (!apOn && WiFi.status() == WL_CONNECTED && !webOn) { setRoutes(); web.begin(); MDNS.begin("minibit"); MDNS.addService("http", "tcp", 80); webOn = true; }
   if (webOn && WiFi.status() != WL_CONNECTED) { web.stop(); webOn = false; }
   if (webOn) web.handleClient();
   if (zapRestart) { delay(1200); ESP.restart(); }
