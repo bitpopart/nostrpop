@@ -1,1 +1,1 @@
-Voice notes need less free memory, and the Note screen now shows how much PSRAM and internal memory is free so we can see why recording fails.
+Voice notes: very short words like hi and hello now work, the Wi-Fi power is no longer lowered while sending, Google gets more time to answer and uses the faster 2.5 flash model without extra thinking. Errors show how much was sent.
