@@ -190,6 +190,23 @@ static void handleNostrTest() {
   h += pgTail();
   web.send(200, "text/html", h);
 }
+static void handlePost() {
+  String t = web.arg("t"); t.trim();
+  if (t.length() > 600) t = t.substring(0, 600);
+  String h = pgHead("post a note");
+  h += F("<div class=card><h2>Post a note</h2>");
+  if (t.length() == 0) { h += F("<p class=hint>The note was empty.</p>"); }
+  else {
+    NostrResult r; if (WiFi.status() == WL_CONNECTED) { netPause = true; delay(900); r = nostrPostNote(t); netPause = false; } else r.note = "MiniBit has no Wi-Fi.";
+    h += F("<div class=row><span>Posted</span><span class="); h += r.relayOk ? F("ok>yes") : F("warn>no"); h += F("</span></div>");
+    if (r.relay.length()) { h += F("<div class=row><span>Relay</span><span>"); h += r.relay; h += F("</span></div>"); }
+    if (r.note.length()) { h += F("<p class=hint>"); h += esc(r.note.c_str()); h += F("</p>"); }
+    if (r.relayOk && r.npub.length()) { h += F("<p style='margin:14px 0 0'><a class=btn href='https://njump.me/"); h += r.npub; h += F("'>Open on njump</a></p>"); }
+  }
+  h += F("<p style='margin:10px 0 0'><a class=btn href='/' style='background:#28344a;color:#dce9ff'>Back</a></p></div>");
+  h += pgTail();
+  web.send(200, "text/html", h);
+}
 static void handleName() {
   String n = web.arg("n"); n.trim();
   String c; for (size_t i = 0; i < n.length() && c.length() < 24; i++) { char ch = n[i]; if (ch != '"' && ch != '\\' && (uint8_t)ch >= 32) c += ch; }
@@ -233,6 +250,8 @@ static void handleKeyPage() {
          "<p class=hint id=nmsg></p><form method=GET action=/npub style='margin-top:16px'><label>Or paste your npub</label><input name=r placeholder='npub1...' autocapitalize=none autocorrect=off><button style='background:#28344a;color:#dce9ff'>Use this account</button></form></div><script type=module>");
   h += FPSTR(NOSTR_JS);
   h += F("</script>");
+  h += F("<div class=card><h2>Post a note</h2><form method=GET action=/post><label>Type or dictate with your phone keyboard</label><textarea name=t rows=4 maxlength=600 style='width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid #28344a;background:#0f1620;color:#dce9ff;font:inherit'></textarea>"
+         "<button>Post from MiniBit</button></form><p class=hint>Posted from the MiniBit account, signed on the device. Works without the Gemini key.</p></div>");
   h += F("<div class=card><h2>Name your MiniBit</h2><form method=GET action=/name><label>Name</label><input name=n maxlength=24 autocapitalize=words value='"); h += esc(nName().c_str());
   h += F("'><button>Save and publish profile</button></form><p class=hint>The name and the MiniBit picture become the profile of the MiniBit's own Nostr account. Your own Nostr profile stays as it is.</p></div>");
   h += F("<div class=card><h2>Nostr on MiniBit</h2><p class=hint style='margin:0 0 14px'>MiniBit holds its own Nostr key. This test signs a note on the device, publishes it to a relay over a WebSocket and checks that the relay accepts the signature.</p>"
@@ -294,7 +313,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.on("/name", HTTP_GET, handleName); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.on("/name", HTTP_GET, handleName); web.on("/post", HTTP_GET, handlePost); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
