@@ -60,7 +60,7 @@ static void drawShapes(int x, int y, int w, int h, uint16_t bg, const Shp *sh, i
         fbuf[dx * h + (h - 1 - dy)] = px;
       }
     }
-    gfx->draw16bitRGBBitmap(OX + PW - (y + h), OY + x + c, fbuf, h, cw);
+    blit(OX + PW - (y + h), OY + x + c, fbuf, h, cw);
   }
 }
 
