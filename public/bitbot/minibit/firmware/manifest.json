@@ -1,26 +1,26 @@
 {
- "version": "0.9.9",
+ "version": "0.9.10",
  "date": "2026-12-02",
- "notes": "Lightning address: set it on minibit.local. The Pay screen shows its QR (made on the device) and it is added to the MiniBit Nostr profile as the zap address.",
+ "notes": "Zaps: MiniBit also listens on relay.primal.net and recognises zaps to the MiniBit profile from the zap request inside the receipt.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.9.9/bootloader.bin",
+   "path": "0.9.10/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.9.9/partitions.bin",
+   "path": "0.9.10/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.9.9/app.bin",
+   "path": "0.9.10/app.bin",
    "offset": 65536,
-   "sha256": "4cd49f73517bd399fc940cb61ba1e83bd6983be70512bee380ecead72ac7922d"
+   "sha256": "dad5c9b27beaf5880a55f73b70958034f74b7d09688f73adfa592c52766e3c0e"
   },
   {
-   "path": "0.9.9/screens.bin.gz",
+   "path": "0.9.10/screens.bin.gz",
    "offset": 3211264,
    "sha256": "4626fe3ac6c9ab9c98088e7dfb8e64aaf7e67d071141dc9bf96f36039e6774c6",
    "gz": true,
