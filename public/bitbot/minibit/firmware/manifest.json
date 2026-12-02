@@ -1,31 +1,31 @@
 {
- "version": "0.7.4",
+ "version": "0.8.0",
  "date": "2026-12-02",
- "notes": "The Feed now shows notes from the people you follow, with their names, newest first. If your follow list is too large or cannot be loaded, it shows your own notes instead.",
+ "notes": "MiniBit now focuses on Nostr and Bitcoin. The microphone screen is now Hold to create a note: speak, check the text, and post it from the MiniBit account. Ask AI, Steps and Play are gone from the menu, and the home page has new Nostr and Feed tiles.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.7.4/bootloader.bin",
+   "path": "0.8.0/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.7.4/partitions.bin",
+   "path": "0.8.0/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.7.4/app.bin",
+   "path": "0.8.0/app.bin",
    "offset": 65536,
-   "sha256": "2b17d80d12c13bb95f4b3b824165e4d170b4946e0f998ec95274a5a191a5194a"
+   "sha256": "9281e5bf45d0f99f441a69a6ff95dbc86b5cf697f55ad91fb2419620d0aac824"
   },
   {
-   "path": "0.7.4/screens.bin.gz",
+   "path": "0.8.0/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "670d3392cf6acb261c36aee6be5afab95b26a8eeab282c7ed8e8890252fdf17b",
+   "sha256": "432299bc017c0633fad89bba7b1be854efd681205d4f1405681ea704edb056c9",
    "gz": true,
-   "rawSize": 11907404,
-   "rawSha256": "6740da4329947115b6dc46e661e189745b9912d0e02845d88e1e3625f2c2da10"
+   "rawSize": 12169036,
+   "rawSha256": "b99facb9d5ba77d6a69ec0a02779faa8252715defbf7859a66a64e0ddf016020"
   }
  ]
 }
