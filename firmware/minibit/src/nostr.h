@@ -114,6 +114,18 @@ struct NostrResult { bool selfOk = false, signedOk = false, relayOk = false, pro
 
 #define NOSTR_AVATAR "https://bitpopart.com/bitbot/minibit/avatar.png"
 #include "emoji.h"
+// the emojis in a note, in the order they were typed (:name: codes); returns how many, at most max
+static int emoList(const String &t, int *out, int max) {
+  int n = 0, i = 0;
+  while (n < max) {
+    int a = t.indexOf(':', i); if (a < 0) break;
+    int b = t.indexOf(':', a + 1); if (b < 0) break;
+    String nm = t.substring(a + 1, b); int hit = -1;
+    for (int k = 0; k < (int)(sizeof(EMOJIS) / sizeof(EMOJIS[0])); k++) if (nm == EMOJIS[k].name) { hit = k; break; }
+    if (hit >= 0) { out[n++] = hit; i = b + 1; } else i = b;
+  }
+  return n;
+}
 #define LN_DEFAULT "bitpopart@walletofsatoshi.com"
 static String lnAddr() { Preferences p; p.begin("minibit", true); String a = p.getString("ln", LN_DEFAULT); p.end(); return a; }   // Lightning address: Pay QR and Nostr profile (lud16)
 static String nName() {
@@ -206,10 +218,10 @@ static NostrResult nostrPostNote(const String &text) {
   String ev, id;
   // emojis: :name: is replaced by the link to the animated GIF (shown inline by Nostr apps) with an imeta tag
   String body = text, urls, tg = "[[\"client\",\"MiniBit\"]";
-  for (int i = 0; i < (int)(sizeof(EMOJIS) / sizeof(EMOJIS[0])); i++) {
-    String sc = String(":") + EMOJIS[i].name + ":";
-    if (body.indexOf(sc) < 0) continue;
-    body.replace(sc, ""); urls += String("\n") + EMOJIS[i].url;
+  int el[24]; int en = emoList(text, el, 24); bool seen[16] = {false};
+  for (int k = 0; k < en; k++) {
+    int i = el[k]; urls += String("\n") + EMOJIS[i].url;
+    if (seen[i]) continue; seen[i] = true; body.replace(String(":") + EMOJIS[i].name + ":", "");
     tg += String(",[\"imeta\",\"url ") + EMOJIS[i].url + "\",\"m image/gif\",\"dim 128x128\"]";
   }
   tg += "]";
