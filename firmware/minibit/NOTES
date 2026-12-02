@@ -1,1 +1,1 @@
-Nostr is in the menu and has its own screen on the device: it shows MiniBit's own account and a button that signs a note and publishes it to a relay, then shows whether the relay verified it. The same test is on http://minibit.local.
+Name your MiniBit on http://minibit.local. The name and the MiniBit picture become the profile of the MiniBit's own Nostr account, published to relays when you save and each time you press the button on the Nostr screen.

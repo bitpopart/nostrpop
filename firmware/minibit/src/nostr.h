@@ -110,47 +110,82 @@ static String nBech32(const char *hrp, const uint8_t *data, size_t n) {
   return s;
 }
 
-struct NostrResult { bool selfOk = false; bool signedOk = false; bool relayOk = false; int err = 0; String npub, id, sig, relay, answer, note; };
+struct NostrResult { bool selfOk = false, signedOk = false, relayOk = false, profileOk = false, withNote = true; int err = 0; String npub, id, sig, relay, answer, note, name; };
 
-static NostrResult nostrTest() {
-  NostrResult R;
+#define NOSTR_AVATAR "https://bitpopart.com/bitbot/minibit/avatar.png"
+static String nName() {
+  Preferences p; p.begin("minibit", true); String s = p.getString("name", "MiniBit"); p.end();
+  s.trim(); return s.length() ? s : String("MiniBit");
+}
+static String nJsonEsc(const String &s) {
+  String o;
+  for (size_t i = 0; i < s.length(); i++) { char c = s[i]; if (c == '"') o += "\\\""; else if (c == '\\') o += "\\\\"; else if ((uint8_t)c < 32) o += ' '; else o += c; }
+  return o;
+}
+// signs one event; content must already be JSON-escaped
+static int nEvent(const uint8_t *sk, const uint8_t *pub, uint32_t now, int kind, const String &tags, const String &content, String &idHex, String &json) {
+  uint8_t aux[32], id[32], sig[64], pk2[32]; esp_fill_random(aux, 32);
+  String ser = "[0,\"" + nHex(pub, 32) + "\"," + String((unsigned long)now) + "," + String(kind) + "," + tags + ",\"" + content + "\"]";
+  nSha((const uint8_t *)ser.c_str(), ser.length(), id);
+  int e = nSign(sk, id, aux, pk2, sig);
+  if (e != 0) return e;
+  idHex = nHex(id, 32);
+  json = "[\"EVENT\",{\"id\":\"" + idHex + "\",\"pubkey\":\"" + nHex(pub, 32) + "\",\"created_at\":" + String((unsigned long)now) + ",\"kind\":" + String(kind) +
+         ",\"tags\":" + tags + ",\"content\":\"" + content + "\",\"sig\":\"" + nHex(sig, 64) + "\"}]";
+  return 0;
+}
+
+// withNote false: only publish the profile (name and picture)
+static NostrResult nostrTest(bool withNote = true) {
+  NostrResult R; R.withNote = withNote;
   R.selfOk = nSelfCheck();
-  uint8_t sk[32], pub[32], aux[32], id[32], sig[64];
+  uint8_t sk[32], pub[32], aux[32];
   nKey(sk);
   time_t now = time(nullptr);
   if (now < 1700000000) { R.note = "The clock is not set yet. Wait a minute after connecting to Wi-Fi."; return R; }
   esp_fill_random(aux, 32);
   uint8_t dummy[32] = {0}, p0[64];
-  if (nSign(sk, dummy, aux, pub, p0) != 0) { R.note = "Signing failed (the curve is not available)."; R.err = nSign(sk, dummy, aux, pub, p0); return R; }
+  R.err = nSign(sk, dummy, aux, pub, p0);
+  if (R.err != 0) { R.note = "Signing failed (the curve is not available)."; return R; }
   R.npub = nBech32("npub", pub, 32);
-  String content = "Hello from MiniBit! Signed on the device itself.";
-  String tags = "[[\"t\",\"minibit\"]]";
-  String ser = "[0,\"" + nHex(pub, 32) + "\"," + String((unsigned long)now) + ",1," + tags + ",\"" + content + "\"]";
-  nSha((const uint8_t *)ser.c_str(), ser.length(), id);
-  R.err = nSign(sk, id, aux, pub, sig);
+  R.name = nName();
+  String prof = "{\"name\":\"" + nJsonEsc(R.name) + "\",\"display_name\":\"" + nJsonEsc(R.name) + "\",\"about\":\"A tiny pocket companion with its own Nostr key. Signs its own notes. By BitPopArt.\",\"picture\":\"" NOSTR_AVATAR "\",\"bot\":true}";
+  String ev[2], ids[2]; int n = 0;
+  R.err = nEvent(sk, pub, (uint32_t)now, 0, "[[\"alt\",\"MiniBit profile\"]]", nJsonEsc(prof), ids[n], ev[n]);
   if (R.err != 0) { R.note = "Signing failed."; return R; }
-  R.signedOk = true; R.id = nHex(id, 32); R.sig = nHex(sig, 64);
-  String ev = "[\"EVENT\",{\"id\":\"" + R.id + "\",\"pubkey\":\"" + nHex(pub, 32) + "\",\"created_at\":" + String((unsigned long)now) + ",\"kind\":1,\"tags\":" + tags +
-              ",\"content\":\"" + content + "\",\"sig\":\"" + R.sig + "\"}]";
+  n++;
+  if (withNote) {
+    R.err = nEvent(sk, pub, (uint32_t)now, 1, "[[\"t\",\"minibit\"]]", "Hello from " + nJsonEsc(R.name) + "! Signed on the device itself.", ids[n], ev[n]);
+    if (R.err != 0) { R.note = "Signing failed."; return R; }
+    R.id = ids[n]; n++;
+  } else R.id = ids[0];
+  R.signedOk = true;
   static const char *RELAYS[2] = {"relay.damus.io", "nos.lol"};
-  for (int ri = 0; ri < 2 && !R.relayOk; ri++) {
-    WebSocketsClient ws; bool sent = false, got = false; String ans;
+  for (int ri = 0; ri < 2; ri++) {
+    WebSocketsClient ws; bool sent = false; bool got[2] = {false, false}, acc[2] = {false, false}; String ans;
     ws.beginSSL(RELAYS[ri], 443, "/");
-    ws.onEvent([&](WStype_t type, uint8_t *p, size_t n) {
-      if (type == WStype_TEXT && n > 6 && !strncmp((const char *)p, "[\"OK\"", 5)) { ans = String((const char *)p).substring(0, n); got = true; }
+    ws.onEvent([&](WStype_t type, uint8_t *p, size_t len) {
+      if (type == WStype_TEXT && len > 6 && !strncmp((const char *)p, "[\"OK\"", 5)) {
+        String m = String((const char *)p).substring(0, len); ans = m;
+        for (int k = 0; k < n; k++) if (m.indexOf(ids[k]) >= 0) { got[k] = true; acc[k] = m.indexOf(",true") > 0; }
+      }
     });
     uint32_t t0 = millis();
-    while (millis() - t0 < 12000 && !got) {
+    while (millis() - t0 < 12000) {
       ws.loop();
-      if (!sent && ws.isConnected()) { ws.sendTXT(ev); sent = true; }
+      if (!sent && ws.isConnected()) { for (int k = 0; k < n; k++) { ws.sendTXT(ev[k]); delay(50); } sent = true; }
+      bool all = true; for (int k = 0; k < n; k++) if (!got[k]) all = false;
+      if (all) break;
       esp_task_wdt_reset(); delay(5);
     }
     ws.disconnect(); ws.loop();
     R.relay = RELAYS[ri]; R.answer = ans;
-    if (got) R.relayOk = ans.indexOf(R.id) >= 0 && ans.indexOf(",true") > 0;
+    R.profileOk = acc[0];
+    R.relayOk = withNote ? acc[1] : false;
     if (!sent) R.note = String("Could not reach ") + RELAYS[ri] + ".";
+    if (acc[0] && (!withNote || acc[1])) break;
   }
-  if (R.relayOk) R.note = "";
+  if (R.profileOk && (R.relayOk || !withNote)) R.note = "";
   return R;
 }
 
@@ -159,9 +194,9 @@ static NostrResult nostrLast;
 static int nostrState = 0;                   // 0 ready, 1 working, 2 result
 static String nostrNpub;
 
-static NostrResult nostrRun() {              // shared by the screen and the phone page
+static NostrResult nostrRun(bool note = true) {              // shared by the screen and the phone page
   netPause = true; delay(900);               // give the memory of the background connections back
-  NostrResult r = nostrTest();
+  NostrResult r = nostrTest(note);
   netPause = false;
   return r;
 }
@@ -183,17 +218,18 @@ static void nostrDraw() {
     nLine(0, r.selfOk ? "Signer check: passed" : "Signer check: failed", r.selfOk ? COL_GREEN : COL_RED);
     nLine(1, r.signedOk ? "Signed on this device: yes" : "Signed on this device: no", r.signedOk ? COL_GREEN : COL_RED);
     nLine(2, r.relayOk ? "Relay verified it: yes" : "Relay verified it: no", r.relayOk ? COL_GREEN : COL_RED);
-    snprintf(b, sizeof(b), "relay %s", r.relay.length() ? r.relay.c_str() : "-"); nLine(3, b, COL_GREY);
-    nLine(4, r.note.length() ? r.note.c_str() : (r.id.length() ? ("id " + r.id.substring(0, 20) + "...").c_str() : ""), COL_GREY);
+    nLine(3, r.profileOk ? "Profile name published: yes" : "Profile name published: no", r.profileOk ? COL_GREEN : COL_RED);
+    if (r.note.length()) nLine(4, r.note.c_str(), COL_GREY);
+    else { snprintf(b, sizeof(b), "relay %s", r.relay.length() ? r.relay.c_str() : "-"); nLine(4, b, COL_GREY); }
     nLine(5, nShort(nostrNpub).c_str(), COL_GREY);
     lbl = "sign again";
   } else {
-    nLine(0, "My own Nostr account:", COL_GREY);
+    nLine(0, ("Name: " + nName()).c_str(), COL_WHITE);
     nLine(1, nShort(nostrNpub).c_str(), COL_CYAN);
-    nLine(2, "The key was made on this device", COL_WHITE);
-    nLine(3, "and never leaves it.", COL_WHITE);
-    nLine(4, "Tap the button to sign a note and", COL_GREY);
-    nLine(5, "publish it to a relay.", COL_GREY);
+    nLine(2, "The key was made on this device", COL_GREY);
+    nLine(3, "and never leaves it.", COL_GREY);
+    nLine(4, "Tap to publish the name and a note.", COL_GREY);
+    nLine(5, "Change the name at minibit.local", COL_GREY);
   }
   Txt bt = {FN_GMSG, lbl, C_BG, 1, 224, 313}; drawField(FLD_NOSTR_NB, &bt, 1);
   Txt ft = {FN_COND, "more on your phone: minibit.local", COL_GREY, 1, 224, 354}; drawField(FLD_NOSTR_NF, &ft, 1);
