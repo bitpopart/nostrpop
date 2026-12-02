@@ -113,6 +113,7 @@ static String nBech32(const char *hrp, const uint8_t *data, size_t n) {
 struct NostrResult { bool selfOk = false, signedOk = false, relayOk = false, profileOk = false, withNote = true; int err = 0; String npub, id, sig, relay, answer, note, name; };
 
 #define NOSTR_AVATAR "https://bitpopart.com/bitbot/minibit/avatar.png"
+#include "emoji.h"
 #define LN_DEFAULT "bitpopart@walletofsatoshi.com"
 static String lnAddr() { Preferences p; p.begin("minibit", true); String a = p.getString("ln", LN_DEFAULT); p.end(); return a; }   // Lightning address: Pay QR and Nostr profile (lud16)
 static String nName() {
@@ -203,7 +204,10 @@ static NostrResult nostrPostNote(const String &text) {
   if (R.err != 0) { R.note = "Signing failed."; return R; }
   R.npub = nBech32("npub", pub, 32); R.name = nName();
   String ev, id;
-  R.err = nEvent(sk, pub, (uint32_t)now, 1, "[[\"client\",\"MiniBit\"]]", nJsonEsc(text), id, ev);
+  String tg = "[[\"client\",\"MiniBit\"]";                                  // custom emojis (NIP-30): :name: in the text plus an emoji tag with the picture
+  for (int i = 0; i < (int)(sizeof(EMOJIS) / sizeof(EMOJIS[0])); i++) if (text.indexOf(String(":") + EMOJIS[i].name + ":") >= 0) tg += String(",[\"emoji\",\"") + EMOJIS[i].name + "\",\"" + EMOJIS[i].url + "\"]";
+  tg += "]";
+  R.err = nEvent(sk, pub, (uint32_t)now, 1, tg, nJsonEsc(text), id, ev);
   if (R.err != 0) { R.note = "Signing failed."; return R; }
   R.signedOk = true; R.id = id;
   static const char *RELAYS[2] = {"relay.damus.io", "nos.lol"};

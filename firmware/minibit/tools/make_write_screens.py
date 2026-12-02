@@ -1,12 +1,12 @@
 """Builds the on-device keyboard screens (write, writeu, write2, writee), adds them to hits.json, writes src/keys.h
-and renames the home tile 'NOTE' (voice) to 'VOICE'.  Run before make_live.py, make_hits.py and make_assets.py."""
+  Run before make_live.py, make_hits.py and make_assets.py."""
 import json, os
 from PIL import Image, ImageDraw, ImageFont
 HERE = os.path.dirname(os.path.abspath(__file__)); SH = os.path.join(HERE, 'shots'); FD = os.path.join(HERE, 'fonts')
 BG = (5, 6, 8); CARD = (17, 22, 31); EDGE = (40, 52, 74); SPEC = (28, 36, 52); WHITE = (220, 233, 255); CYAN = (72, 231, 255)
 S = 4
-EMO = [('😀', ':)'), ('😂', 'xD'), ('😍', '<3'), ('😎', 'B)'), ('🤔', ':?'), ('👍', '+1'), ('🙏', '(pray)'), ('🔥', '(fire)'),
-       ('⚡', '(zap)'), ('🧡', '<3'), ('🚀', '(up)'), ('🎉', '(yay)'), ('🟣', '(nostr)'), ('🤙', '(hi)'), ('💜', '<3')]
+import re
+EMO = [(n, ':%s:' % n) for n in re.findall(r'\{"(\w+)","https', open(os.path.join(HERE, '..', 'src', 'emoji.h')).read())]   # custom emojis (NIP-30), see make_emoji.py
 ROWY = [138, 190, 242, 294]; KH = 46
 # act: 0 char, 1 shift, 2 backspace, 3 symbols, 4 letters, 5 emoji, 6 space, 7 post, 8 clear
 def row_keys(chars, x0, y):
@@ -26,7 +26,7 @@ def layer(n):
         return k + bottom('abc', 4)
     k = []
     for i, (e, t) in enumerate(EMO):
-        k.append((4 + 88 * (i % 5), ROWY[i // 5], 84, KH, 'E' + str(i), 0, e))
+        k.append((4 + 88 * (i % 5), ROWY[i // 5], 84, KH, 'E' + str(i), 0, t))
     y = ROWY[3]
     k += [(4, y, 56, KH, 'abc', 4, ''), (64, y, 56, KH, 'BKSP', 2, ''), (124, y, 168, KH, '', 6, ' '), (296, y, 44, KH, 'Clr', 8, ''), (344, y, 100, KH, 'Post', 7, '')]
     return k
@@ -56,9 +56,9 @@ def draw_layer(n):
         elif act == 2:
             d.polygon([(cx - 14 * S, cy), (cx - 5 * S, cy - 10 * S), (cx + 14 * S, cy - 10 * S), (cx + 14 * S, cy + 10 * S), (cx - 5 * S, cy + 10 * S)], fill=None, outline=WHITE, width=2 * S)
             d.line([(cx - 2 * S, cy - 5 * S), (cx + 8 * S, cy + 5 * S)], fill=WHITE, width=2 * S); d.line([(cx + 8 * S, cy - 5 * S), (cx - 2 * S, cy + 5 * S)], fill=WHITE, width=2 * S)
-        elif act == 5: emo_paste.append((emoji_img('😀', 28), int(cx / S - 14), int(cy / S - 14)))
+        elif act == 5: emo_paste.append((Image.open(os.path.join(HERE, 'src', 'emoji', EMO[0][0] + '.png')).convert('RGBA').resize((32, 32), Image.LANCZOS), int(cx / S - 16), int(cy / S - 16)))
         elif act == 6: d.rounded_rectangle((cx - 40 * S, cy - 2 * S, cx + 40 * S, cy + 2 * S), radius=2 * S, fill=EDGE)
-        elif lab.startswith('E') and lab[1:].isdigit(): emo_paste.append((emoji_img(EMO[int(lab[1:])][0], 32), int(cx / S - 16), int(cy / S - 16)))
+        elif lab.startswith('E') and lab[1:].isdigit(): emo_paste.append((Image.open(os.path.join(HERE, 'src', 'emoji', EMO[int(lab[1:])][0] + '.png')).convert('RGBA').resize((40, 40), Image.LANCZOS), int(cx / S - 20), int(cy / S - 20)))
         elif act in (3, 4, 8): d.text((cx, cy), lab, font=f_sm, fill=WHITE, anchor='mm')
         else: d.text((cx, cy), lab, font=f_in, fill=WHITE, anchor='mm')
     im = big.resize((448, 368), Image.LANCZOS)
@@ -82,15 +82,5 @@ for n in range(4):
     L.append('#define NWKEYS_%d %d' % (n, len(ks)))
 L.append('static const WKey* const WKEYS[4] = {WKEYS_0, WKEYS_1, WKEYS_2, WKEYS_3};')
 L.append('static const int NWKEYS[4] = {NWKEYS_0, NWKEYS_1, NWKEYS_2, NWKEYS_3};')
-L.append('struct WEmo { const char *u; const char *tag; };')
-L.append('static const WEmo WEMO[%d] = {%s};' % (len(EMO), ','.join('{"%s","%s"}' % (e, t) for e, t in EMO)))
 open(os.path.join(HERE, '..', 'src', 'keys.h'), 'w').write('\n'.join(L) + '\n')
-# home tile: NOTE (voice) -> VOICE
-im = Image.open(os.path.join(SH, 'home.png')).convert('RGB'); a = im.load()
-reg = (231, 162, 297, 182)
-mx = max(((a[x, y][0] + a[x, y][1] + a[x, y][2]) // 3, a[x, y]) for x in range(reg[0], reg[2]) for y in range(reg[1], reg[3]))[1]
-big = Image.new('RGB', (66 * S, 20 * S), BG); bd = ImageDraw.Draw(big)
-fl = ImageFont.truetype(os.path.join(FD, 'inter.ttf'), 13 * S); fl.set_variation_by_axes([500])
-bd.text((33 * S, 10 * S), 'VOICE', font=fl, fill=mx, anchor='mm')
-im.paste(big.resize((66, 20), Image.LANCZOS), (reg[0], reg[1])); im.save(os.path.join(SH, 'home.png'))
-print('ok', mx)
+# (the home tile label NOTE -> VOICE was painted once with the same fonts; shots/home.png is kept as is)

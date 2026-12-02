@@ -4,19 +4,10 @@
 #include "keys.h"
 #define W_MAX 240
 
-// The font has no emojis, so on the screen they show as a short tag; the note itself keeps the real emoji.
+// Emojis are custom emojis (NIP-30): the note holds :name: and the picture is added as a tag when posting. The font only has plain characters.
 static String dispText(const String &in) {
   String o; const char *p = in.c_str();
-  while (*p) {
-    uint8_t c = (uint8_t)*p;
-    if (c < 0x80) { o += (char)c; p++; continue; }
-    bool hit = false;
-    for (int i = 0; i < (int)(sizeof(WEMO) / sizeof(WEMO[0])); i++) { size_t n = strlen(WEMO[i].u); if (!strncmp(p, WEMO[i].u, n)) { o += WEMO[i].tag; p += n; hit = true; break; } }
-    if (hit) continue;
-    int n = c >= 0xF0 ? 4 : (c >= 0xE0 ? 3 : 2);
-    for (int k = 0; k < n && *p; k++) p++;
-    o += '?';
-  }
+  while (*p) { uint8_t c = (uint8_t)*p; if (c < 0x80) { o += (char)c; p++; continue; } int n = c >= 0xF0 ? 4 : (c >= 0xE0 ? 3 : 2); for (int k = 0; k < n && *p; k++) p++; o += '?'; }
   return o;
 }
 static void writeDraw() {
