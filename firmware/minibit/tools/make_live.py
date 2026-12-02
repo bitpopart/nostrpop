@@ -196,8 +196,9 @@ menu_src = src('menu')
 hits = json.load(open(os.path.join(HERE, 'hits.json')))
 mh = {h['id']: h for h in [s for s in hits['screens'] if s['name'] == 'menu'][0]['hits']}
 mh['mcnostr'] = {'t': 'nostr'}; mh['mcfeed'] = {'t': 'nfeed'}
-order = [('Bit', 'mc0'), ('Face', 'mc1'), ('Moods', 'mc2'), ('Clock', 'mc3'), ('Timer', 'mc4'), ('Bitcoin', 'mc5'), ('Zap', 'mc6'),
-         ('Pay', 'mc7'), ('Power', 'mc8'), ('Weather', 'mc11'), ('Note', 'mc12'), ('Nostr', 'mcnostr'), ('Feed', 'mcfeed'),
+order = [('Nostr', 'mcnostr'), ('Feed', 'mcfeed'), ('Note', 'mc12'),
+         ('Bit', 'mc0'), ('Face', 'mc1'), ('Moods', 'mc2'), ('Clock', 'mc3'), ('Timer', 'mc4'), ('Bitcoin', 'mc5'), ('Zap', 'mc6'),
+         ('Pay', 'mc7'), ('Power', 'mc8'), ('Weather', 'mc11'),
          ('Wi-Fi', 'mcwifi'), ('Setup', 'mc13'), ('Edit home', 'mc14'), ('Themes', 'mc15'), ('Home', 'mc16')]
 TW, TH, GAP, PADX, PADY = 206, 64, 12, 12, 8
 ROWS = (len(order) + 1) // 2
