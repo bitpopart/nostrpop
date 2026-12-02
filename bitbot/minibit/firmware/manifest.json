@@ -1,26 +1,26 @@
 {
- "version": "0.6.4",
+ "version": "0.6.5",
  "date": "2026-12-02",
- "notes": "Display bus slowed to 20 MHz and a detailed test pattern added to the start-up self test.",
+ "notes": "A checksum test of the stored home screen at start-up.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.6.4/bootloader.bin",
+   "path": "0.6.5/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.6.4/partitions.bin",
+   "path": "0.6.5/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.6.4/app.bin",
+   "path": "0.6.5/app.bin",
    "offset": 65536,
-   "sha256": "5ba8324323eae8711d83556b63697f80ff43d31bee821fc1de16ee4dccb496fd"
+   "sha256": "3eadc47f8494b0582d3e7be36fd322db7fc79c039893c3c322c5fe44db482ec5"
   },
   {
-   "path": "0.6.4/screens.bin.gz",
+   "path": "0.6.5/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
