@@ -1,31 +1,31 @@
 {
- "version": "0.7.0",
+ "version": "0.7.1",
  "date": "2026-12-02",
- "notes": "MiniBit has its own Nostr key. On http://minibit.local the new Nostr card signs a note on the device (BIP-340), publishes it to a relay over a WebSocket and shows whether the relay accepts the signature.",
+ "notes": "Nostr is in the menu and has its own screen on the device: it shows MiniBit's own account and a button that signs a note and publishes it to a relay, then shows whether the relay verified it. The same test is on http://minibit.local.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.7.0/bootloader.bin",
+   "path": "0.7.1/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.7.0/partitions.bin",
+   "path": "0.7.1/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.7.0/app.bin",
+   "path": "0.7.1/app.bin",
    "offset": 65536,
-   "sha256": "a664441267dc04d2738f9cbf49e028b3b76fded48731281d80314c566ca30cd3"
+   "sha256": "5d567dd17f834b2027ad7502e827596462958df486175117f4911967e12b7225"
   },
   {
-   "path": "0.7.0/screens.bin.gz",
+   "path": "0.7.1/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
+   "sha256": "74672922c15f48340c9cd5ae8630372901471bc40d14f4b7644eb4361b62baf1",
    "gz": true,
-   "rawSize": 11509580,
-   "rawSha256": "521b7a4e516911e1c8cfee11e72892938b6e79f749e42d4bbbac46534373199d"
+   "rawSize": 11577676,
+   "rawSha256": "efb8c47bd5c07ddce8401c9b2b9487f56681a01ea5600b9dfc8797b3b73ffd17"
   }
  ]
 }
