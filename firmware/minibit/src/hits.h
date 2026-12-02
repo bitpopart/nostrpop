@@ -38,8 +38,12 @@ struct Hit { int16_t x, y, w, h; int16_t to; };
 #define SCR_WIFIWAIT 30
 #define SCR_WIFIOK 31
 #define SCR_WIFIFAIL 32
-#define SCR_COUNT 33
-static const char* const SCR_NAMES[SCR_COUNT] = {"boot","home","menu","voice","pet","feed","sleep","alert","themes","setup","wifi","nostr","nfeed","note","game2","hub","pick","face","moods","clock","timer","btc","zap","qr","power","steps","game","weather","home2","wifijoin","wifiwait","wifiok","wififail"};
+#define SCR_WRITE 33
+#define SCR_WRITEU 34
+#define SCR_WRITE2 35
+#define SCR_WRITEE 36
+#define SCR_COUNT 37
+static const char* const SCR_NAMES[SCR_COUNT] = {"boot","home","menu","voice","pet","feed","sleep","alert","themes","setup","wifi","nostr","nfeed","note","game2","hub","pick","face","moods","clock","timer","btc","zap","qr","power","steps","game","weather","home2","wifijoin","wifiwait","wifiok","wififail","write","writeu","write2","writee"};
 static const Hit HITS_0[] = {{118,64,76,150,-3},{254,64,76,150,-3},{0,244,448,36,-3}};
 #define NHITS_0 3
 static const Hit HITS_1[] = {{26,74,84,84,11},{20,164,96,16,11},{124,74,84,84,12},{118,164,96,16,12},{222,74,84,84,3},{216,164,96,16,3},{320,74,84,84,4},{314,164,96,16,4},{26,184,84,84,22},{20,274,96,16,22},{124,184,84,84,17},{118,274,96,16,17},{222,184,84,84,19},{216,274,96,16,19},{320,184,84,84,21},{314,274,96,16,21},{12,18,230,44,2},{78,172,38,22,22},{78,172,38,22,22},{18,26,22,30,2},{54,30,200,28,2}};
@@ -106,6 +110,14 @@ static const Hit HITS_31[] = {{186,5,36,26,2},{230,5,32,26,3},{54,2,44,34,-2},{1
 #define NHITS_31 4
 static const Hit HITS_32[] = {{186,5,36,26,2},{230,5,32,26,3},{54,2,44,34,-2},{134,276,180,44,29}};
 #define NHITS_32 4
-static const Hit* const HITS[SCR_COUNT] = {HITS_0,HITS_1,HITS_2,HITS_3,HITS_4,HITS_5,HITS_6,HITS_7,HITS_8,HITS_9,HITS_10,HITS_11,HITS_12,HITS_13,HITS_14,HITS_15,HITS_16,HITS_17,HITS_18,HITS_19,HITS_20,HITS_21,HITS_22,HITS_23,HITS_24,HITS_25,HITS_26,HITS_27,HITS_28,HITS_29,HITS_30,HITS_31,HITS_32};
-static const uint8_t NHITS[SCR_COUNT] = {NHITS_0,NHITS_1,NHITS_2,NHITS_3,NHITS_4,NHITS_5,NHITS_6,NHITS_7,NHITS_8,NHITS_9,NHITS_10,NHITS_11,NHITS_12,NHITS_13,NHITS_14,NHITS_15,NHITS_16,NHITS_17,NHITS_18,NHITS_19,NHITS_20,NHITS_21,NHITS_22,NHITS_23,NHITS_24,NHITS_25,NHITS_26,NHITS_27,NHITS_28,NHITS_29,NHITS_30,NHITS_31,NHITS_32};
-static const int8_t BACKS[SCR_COUNT] = {-1,-1,-1,-1,2,4,4,-1,-1,-1,-1,-1,-1,-1,15,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,15,-1,-1,9,9,9,29};
+static const Hit HITS_33[] = {{18,20,8,8,-3},{31,14,8,14,-3},{44,8,8,20,-3},{194,11,20,3,2},{194,17,20,3,2},{194,23,20,3,2},{186,5,36,26,2},{238,7,16,21,3},{230,5,32,26,3}};
+#define NHITS_33 9
+static const Hit HITS_34[] = {{18,20,8,8,-3},{31,14,8,14,-3},{44,8,8,20,-3},{194,11,20,3,2},{194,17,20,3,2},{194,23,20,3,2},{186,5,36,26,2},{238,7,16,21,3},{230,5,32,26,3}};
+#define NHITS_34 9
+static const Hit HITS_35[] = {{18,20,8,8,-3},{31,14,8,14,-3},{44,8,8,20,-3},{194,11,20,3,2},{194,17,20,3,2},{194,23,20,3,2},{186,5,36,26,2},{238,7,16,21,3},{230,5,32,26,3}};
+#define NHITS_35 9
+static const Hit HITS_36[] = {{18,20,8,8,-3},{31,14,8,14,-3},{44,8,8,20,-3},{194,11,20,3,2},{194,17,20,3,2},{194,23,20,3,2},{186,5,36,26,2},{238,7,16,21,3},{230,5,32,26,3}};
+#define NHITS_36 9
+static const Hit* const HITS[SCR_COUNT] = {HITS_0,HITS_1,HITS_2,HITS_3,HITS_4,HITS_5,HITS_6,HITS_7,HITS_8,HITS_9,HITS_10,HITS_11,HITS_12,HITS_13,HITS_14,HITS_15,HITS_16,HITS_17,HITS_18,HITS_19,HITS_20,HITS_21,HITS_22,HITS_23,HITS_24,HITS_25,HITS_26,HITS_27,HITS_28,HITS_29,HITS_30,HITS_31,HITS_32,HITS_33,HITS_34,HITS_35,HITS_36};
+static const uint8_t NHITS[SCR_COUNT] = {NHITS_0,NHITS_1,NHITS_2,NHITS_3,NHITS_4,NHITS_5,NHITS_6,NHITS_7,NHITS_8,NHITS_9,NHITS_10,NHITS_11,NHITS_12,NHITS_13,NHITS_14,NHITS_15,NHITS_16,NHITS_17,NHITS_18,NHITS_19,NHITS_20,NHITS_21,NHITS_22,NHITS_23,NHITS_24,NHITS_25,NHITS_26,NHITS_27,NHITS_28,NHITS_29,NHITS_30,NHITS_31,NHITS_32,NHITS_33,NHITS_34,NHITS_35,NHITS_36};
+static const int8_t BACKS[SCR_COUNT] = {-1,-1,-1,-1,2,4,4,-1,-1,-1,-1,-1,-1,-1,15,4,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,15,-1,-1,9,9,9,29,-1,-1,-1,-1};
