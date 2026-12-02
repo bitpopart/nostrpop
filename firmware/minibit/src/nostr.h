@@ -113,6 +113,8 @@ static String nBech32(const char *hrp, const uint8_t *data, size_t n) {
 struct NostrResult { bool selfOk = false, signedOk = false, relayOk = false, profileOk = false, withNote = true; int err = 0; String npub, id, sig, relay, answer, note, name; };
 
 #define NOSTR_AVATAR "https://bitpopart.com/bitbot/minibit/avatar.png"
+#define LN_DEFAULT "bitpopart@walletofsatoshi.com"
+static String lnAddr() { Preferences p; p.begin("minibit", true); String a = p.getString("ln", LN_DEFAULT); p.end(); return a; }   // Lightning address: Pay QR and Nostr profile (lud16)
 static String nName() {
   Preferences p; p.begin("minibit", true); String s = p.getString("name", "MiniBit"); p.end();
   s.trim(); return s.length() ? s : String("MiniBit");
@@ -149,7 +151,7 @@ static NostrResult nostrTest(bool withNote = true) {
   if (R.err != 0) { R.note = "Signing failed (the curve is not available)."; return R; }
   R.npub = nBech32("npub", pub, 32);
   R.name = nName();
-  String prof = "{\"name\":\"" + nJsonEsc(R.name) + "\",\"display_name\":\"" + nJsonEsc(R.name) + "\",\"about\":\"A tiny pocket companion with its own Nostr key. Signs its own notes. By BitPopArt.\",\"picture\":\"" NOSTR_AVATAR "\",\"bot\":true}";
+  String prof = "{\"name\":\"" + nJsonEsc(R.name) + "\",\"display_name\":\"" + nJsonEsc(R.name) + "\",\"about\":\"A tiny pocket companion with its own Nostr key. Signs its own notes. By BitPopArt.\",\"picture\":\"" NOSTR_AVATAR "\",\"lud16\":\"" + nJsonEsc(lnAddr()) + "\",\"bot\":true}";
   String ev[2], ids[2]; int n = 0;
   R.err = nEvent(sk, pub, (uint32_t)now, 0, "[[\"alt\",\"MiniBit profile\"]]", nJsonEsc(prof), ids[n], ev[n]);
   if (R.err != 0) { R.note = "Signing failed."; return R; }

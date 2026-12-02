@@ -228,6 +228,18 @@ static void handleNpub() {
   web.send(200, "text/html", h);
   if (ok) zapRestart = true;
 }
+static void handleLn() {
+  String a = web.arg("a"); a.trim(); a.toLowerCase(); if (a.startsWith("lightning:")) a = a.substring(10);
+  int at = a.indexOf('@'); bool ok = at > 0 && a.indexOf('@', at + 1) < 0 && a.length() <= 60 && a.indexOf('.', at) > at + 1 && (int)a.length() > at + 4;
+  for (size_t i = 0; ok && i < a.length(); i++) { char c = a[i]; if (!(isalnum((uint8_t)c) || c == '.' || c == '_' || c == '-' || c == '+' || c == '@')) ok = false; }
+  if (!ok) {
+    String h = pgHead("lightning address");
+    h += F("<div class=card><div class=big><span class=warn>!</span></div><div class=c><b>That does not look like a Lightning address</b></div><p class='hint c'>It looks like name@domain.com. Copy it from your wallet and try again.</p><p style='margin:18px 0 0'><a class=btn href='/'>Back</a></p></div>"); h += pgTail();
+    web.send(200, "text/html", h); return;
+  }
+  prefs.begin("minibit", false); prefs.putString("ln", a); prefs.end();
+  web.sendHeader("Location", "/nostrtest?p=1"); web.send(303, "text/plain", "");     // publishes the profile again, now with the new address
+}
 static void handleKeyPage() {
   prefs.begin("minibit", true); bool has = prefs.getString("gkey", "").length() > 10; bool hasQ = prefs.getString("qkey", "").length() > 10; prefs.end();
   int rssi = WiFi.RSSI();
@@ -242,6 +254,9 @@ static void handleKeyPage() {
          "<input name=key type=password autocapitalize=none autocorrect=off autocomplete=off placeholder='AIza...'>"
          "<button>Save</button></form><p class=hint>Free keys: <a href='https://console.groq.com/keys'>console.groq.com/keys</a> and <a href='https://aistudio.google.com/apikey'>aistudio.google.com/apikey</a>. One of them is enough, leave a field empty to keep what is saved. "
          "Then hold the button on the MiniBit Note screen and say your note. Notes are posted from the MiniBit account.</p></div>");
+  h += F("<div class=card><h2>Lightning address</h2><form method=GET action=/ln><label>Used for the Pay QR on MiniBit and as the zap address on the Nostr profile</label>"
+         "<input name=a autocapitalize=none autocorrect=off autocomplete=off value='"); h += esc(lnAddr().c_str());
+  h += F("'><button>Save address</button></form><p class=hint>For zaps on Nostr the address must support Nostr zaps (for example Wallet of Satoshi, Alby, Coinos or Strike). Saving also updates the MiniBit Nostr profile.</p></div>");
   prefs.begin("minibit", true); String np = prefs.getString("zpk", ""); prefs.end();
   h += F("<div class=card><h2>Nostr account</h2>");
   if (np.length() == 64) { h += F("<div class=row><span>Zaps for</span><span class=ok>"); h += np.substring(0, 8); h += F("...</span></div>"); }
@@ -316,7 +331,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.on("/name", HTTP_GET, handleName); web.on("/post", HTTP_GET, handlePost); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.on("/nostrtest", HTTP_GET, handleNostrTest); web.on("/name", HTTP_GET, handleName); web.on("/ln", HTTP_GET, handleLn); web.on("/post", HTTP_GET, handlePost); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
@@ -394,6 +409,7 @@ static void menuTap(int dx, int dy) {
 #include "zap.h"
 #include "feed.h"
 #include "voice.h"
+#include "pay.h"
 static void show(int i) {
   cur = i;
   if (i == SCR_MENU) { menuS = 0; drawMenuHeader(); drawMenuList(); } else drawScreen(i);
@@ -403,6 +419,7 @@ static void show(int i) {
   if (i == SCR_NOSTR) nostrEnter();
   if (i == SCR_NFEED) feedEnter();
   if (i == SCR_NOTE) noteEnter();
+  if (i == SCR_QR) payEnter();
   if (i == SCR_FACE) faceDraw(); else if (i == SCR_GAME || i == SCR_GAME2) gameEnter();
   Serial.printf("screen %s\n", SCR_NAMES[i]);
   if (i == SCR_WIFIJOIN) startPortal();
