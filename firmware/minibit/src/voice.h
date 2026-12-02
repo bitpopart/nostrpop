@@ -1,6 +1,7 @@
 // Hold to create a note: record from the onboard microphone (ES8311), let Google Gemini turn the speech into text, then post it to Nostr.
 // The Gemini API key (free from aistudio.google.com/apikey) is typed once on a phone page served by the device.
 #pragma once
+#include <HTTPClient.h>
 #include <ESP_I2S.h>
 #include <mbedtls/base64.h>
 #include "es8311.h"
@@ -133,40 +134,41 @@ static void voiceEnter() {
 static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String &answer, String &err, int &code) {
   prefs.begin("minibit", true); String key = prefs.getString("gkey", ""); prefs.end();
   code = 0; uint32_t tStart = millis();
-  vStep("send 1: connecting to Google");
-  WiFiClientSecure c; c.setInsecure(); c.setTimeout(30);
-  esp_task_wdt_reset();
-  if (!c.connect("generativelanguage.googleapis.com", 443)) { err = "Could not reach Google. Check the Wi-Fi."; return false; }
-  esp_task_wdt_reset(); vStep("send 2: connected");
+  vStep("send 1: building request");
   static const char PRE[] = "{\"system_instruction\":{\"parts\":[{\"text\":\"You turn speech into text for a short social media note. Write exactly the words that are spoken, in the language spoken, with normal punctuation and capital letters. No quotes, no labels, no comments. If there is no speech, answer with nothing.\"}]},"
                             "\"contents\":[{\"parts\":[{\"text\":\"Write down what is said in this audio.\"},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"";
   String suf = String("\"}}]}],\"generationConfig\":{\"maxOutputTokens\":1024") + (model.indexOf("2.5") >= 0 ? ",\"thinkingConfig\":{\"thinkingBudget\":0}" : "") + "}}";
   size_t b64 = 4 * ((n + 2) / 3), total = strlen(PRE) + b64 + suf.length();
-  c.printf("POST /v1beta/models/%s:generateContent HTTP/1.0\r\nHost: generativelanguage.googleapis.com\r\nx-goog-api-key: %s\r\nContent-Type: application/json\r\nContent-Length: %u\r\nConnection: close\r\n\r\n",
-           model.c_str(), key.c_str(), (unsigned)total);
-  c.print(PRE);
-  unsigned char out[1032]; size_t sentB = 0;
-  for (size_t i = 0; i < n; i += 768) {
-    size_t k = n - i < 768 ? n - i : 768, ol = 0;
-    mbedtls_base64_encode(out, sizeof(out), &ol, wav + i, k);
-    size_t w = c.write(out, ol); sentB += w;
-    if (w != ol) { c.stop(); char eb[90]; snprintf(eb, sizeof(eb), "Upload stopped after %u of %u KB. The Wi-Fi is too weak or busy.", (unsigned)(sentB / 1024), (unsigned)(b64 / 1024)); err = eb; return false; }
-    if ((i / 768) % 32 == 0) esp_task_wdt_reset();
+  uint8_t *body = (uint8_t *)heap_caps_malloc(total + 4, MALLOC_CAP_SPIRAM);
+  if (!body) body = (uint8_t *)malloc(total + 4);
+  if (!body) { err = "Not enough memory to send the note."; return false; }
+  size_t pl = strlen(PRE); memcpy(body, PRE, pl);
+  for (size_t i = 0; i < n; i += 768) { size_t k = n - i < 768 ? n - i : 768, ol = 0; mbedtls_base64_encode(body + pl, total - pl, &ol, wav + i, k); pl += ol; }
+  memcpy(body + pl, suf.c_str(), suf.length()); pl += suf.length();
+  esp_task_wdt_reset(); vStep("send 2: connecting to Google");
+  String resp; int hc = 0;
+  {
+    WiFiClientSecure c; c.setInsecure(); c.setTimeout(30);
+    HTTPClient http; http.setReuse(false); http.setTimeout(30000);
+    String url = String("https://generativelanguage.googleapis.com/v1beta/models/") + model + ":generateContent";
+    if (!http.begin(c, url)) { free(body); err = "Could not start the connection to Google."; return false; }
+    http.addHeader("Content-Type", "application/json"); http.addHeader("x-goog-api-key", key);
+    hc = http.POST(body, pl);
+    esp_task_wdt_reset(); vStep("send 3: sent, reading answer");
+    if (hc > 0) resp = http.getString();
+    char le[80] = ""; c.lastError(le, sizeof(le));
+    http.end();
+    free(body);
+    if (hc <= 0) {
+      err = String("No answer from Google after ") + (unsigned)((millis() - tStart) / 1000) + " s: " + HTTPClient::errorToString(hc) + (le[0] ? String(" / ") + le : String("")) + ". Try again.";
+      return false;
+    }
+    code = hc;
   }
-  c.print(suf);
-  esp_task_wdt_reset(); vStep("send 3: sent, waiting for answer");
-  String status = c.readStringUntil('\n');
-  code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
-  while (c.connected() || c.available()) { String l = c.readStringUntil('\n'); if (l.length() <= 1) break; }
-  esp_task_wdt_reset();
-  String body = c.readString(); c.stop();
-  esp_task_wdt_reset();
-  vStep("send 4: answer received");
-  JsonDocument d; DeserializationError pe = deserializeJson(d, body);
+  JsonDocument d; DeserializationError pe = deserializeJson(d, resp);
   if (code != 200 || pe) {
     const char *m = pe ? "" : (d["error"]["message"] | "");
-    if (code == 0) err = String("No answer from Google, the connection dropped after ") + (unsigned)((millis() - tStart) / 1000) + " s (" + (unsigned)(sentB / 1024) + " KB sent). Try again.";
-    else err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
+    err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
     return false;
   }
   answer = "";
