@@ -1,1 +1,1 @@
-Fix: the emoji keys no longer restart the device (the animation frames were not mapped).
+Note icon on the home screen next to Nostr (Bit moved to the menu). Includes the fix for the restart on the emoji layer.
