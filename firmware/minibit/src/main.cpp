@@ -29,17 +29,12 @@
 #define TP_CST816 0x15    // touch on V2
 #define TP_FT3168 0x38    // touch on the original revision
 
-// The visible panel is larger than the 368 x 448 screen image: draw the image centred in a PNL_W x PNL_H area.
-#ifndef PNL_W
-#define PNL_W 410
-#endif
-#ifndef PNL_H
-#define PNL_H 502
-#endif
-#define GFX_W 480   // drawing area handed to the driver (larger than the glass, so nothing is clipped early)
-#define GFX_H 520
-static const int OX = ((PNL_W - PW) / 2) & ~1;   // even-aligned, the CO5300 needs that
-static const int OY = ((PNL_H - PH) / 2) & ~1;
+// Glass size: this board's panel is 368 x 448 (the image fills it). A larger 410 x 502 panel is selectable on the phone page.
+static int PNL_W = 368, PNL_H = 448, GFX_W = 368, GFX_H = 448, OX = 0, OY = 0;
+static void setPanel(bool big) {
+  if (big) { PNL_W = 410; PNL_H = 502; GFX_W = 480; GFX_H = 520; } else { PNL_W = 368; PNL_H = 448; GFX_W = 368; GFX_H = 448; }
+  OX = ((PNL_W - PW) / 2) & ~1; OY = ((PNL_H - PH) / 2) & ~1;      // even-aligned, the CO5300 needs that
+}
 
 static Arduino_DataBus *bus = nullptr;
 static Arduino_CO5300 *gfx = nullptr;
@@ -199,8 +194,18 @@ static void handleKeyPage() {
          "<p class=hint id=nmsg></p><form method=GET action=/npub style='margin-top:16px'><label>Or paste your npub</label><input name=r placeholder='npub1...' autocapitalize=none autocorrect=off><button style='background:#28344a;color:#dce9ff'>Use this account</button></form></div><script type=module>");
   h += FPSTR(NOSTR_JS);
   h += F("</script>");
+  h += F("<div class=card><h2>Screen size</h2><div class=row><span>Now</span><span>"); h += String(PNL_W) + "x" + PNL_H;
+  h += F("</span></div><p class=hint style='margin:0 0 14px'>If the picture looks sheared or cut off, pick the size of your glass. MiniBit restarts after you choose.</p>"
+         "<a class=btn href='/pnl?m=0'>368 x 448 (standard)</a><div style='height:10px'></div><a class=btn href='/pnl?m=1' style='background:#28344a;color:#dce9ff'>410 x 502 (larger glass)</a></div>");
   h += pgTail();
   web.send(200, "text/html", h);
+}
+static void handlePanel() {
+  prefs.begin("minibit", false); prefs.putUChar("pnl", web.arg("m") == "1" ? 1 : 0); prefs.end();
+  String h = pgHead("screen size");
+  h += F("<div class=card><div class=big><span class=ok>&#10003;</span></div><div class=c><b>Saved</b></div><p class='hint c'>MiniBit restarts now.</p><p style='margin:18px 0 0'><a class=btn href='/'>Back</a></p></div>"); h += pgTail();
+  web.send(200, "text/html", h);
+  zapRestart = true;
 }
 static void handleSetKey() {
   String k = web.arg("key"); k.trim();
@@ -236,7 +241,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
@@ -401,9 +406,10 @@ void setup() {
   tpAddr = v2 ? TP_CST816 : (i2cProbe(TP_FT3168) ? TP_FT3168 : 0);
   Serial.printf("board %s, touch 0x%02X\n", v2 ? "V2" : "original", tpAddr);
 
+  { prefs.begin("minibit", true); setPanel(prefs.getUChar("pnl", 0) == 1); prefs.end(); }
   bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
   gfx = new Arduino_CO5300(bus, GFX_NOT_DEFINED, 0, false /* ips */, GFX_W, GFX_H, v2 ? 16 : 0, 0, 0, 0);
-  if (!gfx->begin(20000000)) { Serial.println("display init failed"); delay(300); ESP.restart(); }
+  if (!gfx->begin()) { Serial.println("display init failed"); delay(300); ESP.restart(); }
   gfx->setBrightness(220);
   gfx->fillScreen(0x0000);
 
@@ -417,26 +423,6 @@ void setup() {
   }
   screens = (const uint8_t *)ptr;
   extrasBase = screens + (size_t)SCR_COUNT * PW * PH * 2;
-  {                                          // self test: plain bars and text drawn by the display driver alone, then raw bytes of the stored screens
-    gfx->fillScreen(0x0000);
-    const uint16_t cols[6] = {0xF800, 0x07E0, 0x001F, 0xFFFF, 0xFFE0, 0x07FF};
-    for (int i = 0; i < 6; i++) gfx->fillRect(10 + i * 58, 30, 52, 120, cols[i]);
-    gfx->setTextColor(0xFFFF); gfx->setTextSize(2);
-    char a[48]; snprintf(a, sizeof(a), "fw %s  board %s", FW_VERSION, v2 ? "V2" : "orig"); gfx->setCursor(10, 170); gfx->print(a);
-    snprintf(a, sizeof(a), "touch 0x%02X  reset %d", tpAddr, (int)esp_reset_reason()); gfx->setCursor(10, 200); gfx->print(a);
-    snprintf(a, sizeof(a), "scr %02X %02X %02X %02X %02X %02X", screens[0x40000], screens[0x40001], screens[0x40002], screens[0x40003], screens[0x40004], screens[0x40005]);
-    gfx->setCursor(10, 230); gfx->print(a);
-    snprintf(a, sizeof(a), "ext %02X %02X %02X %02X  dma %s", extrasBase[0], extrasBase[1], extrasBase[2], extrasBase[3], stripe ? "ok" : "NO");
-    gfx->setCursor(10, 260); gfx->print(a);
-    for (int y = 0; y < STRIPE; y++) for (int x = 0; x < PW; x++) stripe[y * PW + x] = (uint16_t)((((x * 5) & 31) << 11) | (((y * 7 + x) & 63) << 5) | ((x + y * 3) & 31));
-    gfx->draw16bitRGBBitmap(0, 290, stripe, PW, STRIPE);       // detailed test pattern from RAM
-    gfx->draw16bitRGBBitmap(0, 306, stripe, PW, STRIPE);
-    auto crcOf = [&](int idx) { uint32_t c = 0xFFFFFFFFu; const uint8_t *q = screens + (size_t)idx * PW * PH * 2; for (size_t i = 0; i < (size_t)PW * PH * 2; i++) { c ^= q[i]; for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u))); } return ~c; };
-    uint32_t c1 = crcOf(1), c2 = crcOf(1);
-    snprintf(a, sizeof(a), "home %08X %08X", (unsigned)c1, (unsigned)c2); gfx->setCursor(10, 340); gfx->print(a);
-    snprintf(a, sizeof(a), "want %08X  %s", 0xB0AA7D8Fu, (c1 == 0xB0AA7D8Fu && c2 == 0xB0AA7D8Fu) ? "MATCH" : "DIFFERENT"); gfx->setCursor(10, 370); gfx->print(a);
-    delay(7000);
-  }
   liveBegin();
   { prefs.begin("minibit", true); String z = prefs.getString("zpk", ""); prefs.end(); if (z.length() == 64) strcpy(ZAP_PK, z.c_str()); }
   zapBegin();
