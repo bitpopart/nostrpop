@@ -611,6 +611,7 @@ void loop() {
     int dx, dy; toDesign(px, py, dx, dy);
     if (!down) { down = true; sx = lx = dx; sy = ly = dy; t0 = millis(); longDone = false; dragging = false; menuS0 = menuS; vArm = true; }
     lx = dx; ly = dy;
+    if (cur >= SCR_WRITE && cur <= SCR_WRITEE && sy >= 134) writePreview(lx, ly);   // magnified key while the finger is down
     if (cur == SCR_VOICE) {                                // hold to ask
       if (vArm && !vHolding && sy >= 262 && millis() - t0 > 120) { vArm = false; vHolding = true; voiceStart(); }
       if (vHolding && vFull) { vHolding = false; voiceStop(); }
@@ -631,6 +632,7 @@ void loop() {
     int mx = lx - sx, my = ly - sy;
     if (vHolding) { vHolding = false; voiceStop(); }
     else if (dragging) dragging = false;
+    else if (cur >= SCR_WRITE && cur <= SCR_WRITEE && sy >= 134) { wClearPreview(); writeTap(lx, ly); }   // the key under the finger when it lifts
     else if (!longDone) {
       if (cur == SCR_HOME || cur == SCR_HOME2) {
         if (abs(mx) > 35 && abs(mx) > abs(my)) show(cur == SCR_HOME ? SCR_HOME2 : SCR_HOME);

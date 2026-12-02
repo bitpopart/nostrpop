@@ -30,8 +30,8 @@ def layer(n):
     y = ROWY[3]
     k += [(4, y, 56, KH, 'abc', 4, ''), (64, y, 56, KH, 'BKSP', 2, ''), (124, y, 168, KH, '', 6, ' '), (296, y, 44, KH, 'Clr', 8, ''), (344, y, 100, KH, 'Post', 7, '')]
     return k
-f_in = ImageFont.truetype(os.path.join(FD, 'inter.ttf'), 22 * S); f_in.set_variation_by_axes([500])
-f_sm = ImageFont.truetype(os.path.join(FD, 'inter.ttf'), 18 * S); f_sm.set_variation_by_axes([500])
+f_in = ImageFont.truetype(os.path.join(FD, 'inter.ttf'), 30 * S); f_in.set_variation_by_axes([560])
+f_sm = ImageFont.truetype(os.path.join(FD, 'inter.ttf'), 20 * S); f_sm.set_variation_by_axes([500])
 f_pst = ImageFont.truetype(os.path.join(FD, 'inter.ttf'), 22 * S); f_pst.set_variation_by_axes([700])
 emf = ImageFont.truetype('/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf', 109)
 def emoji_img(ch, px):
