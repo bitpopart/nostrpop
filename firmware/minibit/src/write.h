@@ -17,10 +17,12 @@ static String noteText(const String &in) {
   o.replace("  ", " "); o.trim(); return o;
 }
 static void writeDraw() {
-  String d = dispText(wText) + "_"; String ln[16]; int n = fWrap(d, ln, 16);
-  int first = n > 3 ? n - 3 : 0;
+  int el[10]; int en = emoList(wText, el, 10);
+  String d = (en ? noteText(wText) : dispText(wText)) + "_"; String ln[16]; int n = fWrap(d, ln, 16);
+  int lines = en ? 1 : 3;                               // emojis are shown as animated pictures below the text, so the text gets one line
+  int first = n > lines ? n - lines : 0;
   for (int i = 0; i < 3; i++) {
-    Txt t = {FN_COND, first + i < n ? ln[first + i].c_str() : "", COL_WHITE, 0, (int16_t)ax0(FN_COND, 24), (int16_t)(48 + 28 * i + 20)};
+    Txt t = {FN_COND, i < lines && first + i < n ? ln[first + i].c_str() : "", COL_WHITE, 0, (int16_t)ax0(FN_COND, 24), (int16_t)(48 + 28 * i + 20)};
     drawField(FLD_WRITE_L0 + i, &t, 1);
   }
   char b[16]; snprintf(b, sizeof(b), "%d/%d", (int)wText.length(), W_MAX);
@@ -126,14 +128,16 @@ static void emoDraw(int e, int f, int x, int y) {
 }
 static void emoTick() {
   static uint32_t t = 0; static int f = 0;
-  bool onKeys = cur == SCR_WRITEE && !wShown, onNote = cur == SCR_NOTE;
-  if (!onKeys && !onNote) return;
+  bool onKeys = cur == SCR_WRITEE && !wShown, onNote = cur == SCR_NOTE, onWrite = cur >= SCR_WRITE && cur <= SCR_WRITEE && !wShown;
+  if (!onKeys && !onNote && !onWrite) return;
   if (millis() - t < 90) return;
   t = millis(); f = (f + 1) % EMO_FRAMES;
   const int N = sizeof(EMOJIS) / sizeof(EMOJIS[0]);
-  if (onKeys) { for (int i = 0; i < N; i++) emoDraw(i, f, 26 + 88 * (i % 5), 140 + 52 * (i / 5)); return; }
-  int list[N], n = 0;
-  for (int i = 0; i < N; i++) if (vNote.indexOf(String(":") + EMOJIS[i].name + ":") >= 0) list[n++] = i;
-  int x0 = (448 - (n * 44 - 4)) / 2; x0 &= ~1;
-  for (int k = 0; k < n; k++) emoDraw(list[k], f, x0 + 44 * k, 254);
+  if (onKeys) { for (int i = 0; i < N; i++) emoDraw(i, f, 26 + 88 * (i % 5), 140 + 52 * (i / 5)); }
+  int list[24]; int n = emoList(onNote ? vNote : wText, list, onNote ? 10 : 10);
+  if (!n) return;
+  int skip = 0;
+  if (onWrite) { int all[24]; int an = emoList(wText, all, 24); skip = an > 10 ? an - 10 : 0; n = 0; for (int k = skip; k < an && n < 10; k++) list[n++] = all[k]; }
+  int x0 = ((448 - (n * 44 - 4)) / 2) & ~1;
+  for (int k = 0; k < n; k++) emoDraw(list[k], f, x0 + 44 * k, onNote ? 254 : 84);
 }
