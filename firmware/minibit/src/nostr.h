@@ -204,10 +204,17 @@ static NostrResult nostrPostNote(const String &text) {
   if (R.err != 0) { R.note = "Signing failed."; return R; }
   R.npub = nBech32("npub", pub, 32); R.name = nName();
   String ev, id;
-  String tg = "[[\"client\",\"MiniBit\"]";                                  // custom emojis (NIP-30): :name: in the text plus an emoji tag with the picture
-  for (int i = 0; i < (int)(sizeof(EMOJIS) / sizeof(EMOJIS[0])); i++) if (text.indexOf(String(":") + EMOJIS[i].name + ":") >= 0) tg += String(",[\"emoji\",\"") + EMOJIS[i].name + "\",\"" + EMOJIS[i].url + "\"]";
+  // emojis: :name: is replaced by the link to the animated GIF (shown inline by Nostr apps) with an imeta tag
+  String body = text, urls, tg = "[[\"client\",\"MiniBit\"]";
+  for (int i = 0; i < (int)(sizeof(EMOJIS) / sizeof(EMOJIS[0])); i++) {
+    String sc = String(":") + EMOJIS[i].name + ":";
+    if (body.indexOf(sc) < 0) continue;
+    body.replace(sc, ""); urls += String("\n") + EMOJIS[i].url;
+    tg += String(",[\"imeta\",\"url ") + EMOJIS[i].url + "\",\"m image/gif\",\"dim 128x128\"]";
+  }
   tg += "]";
-  R.err = nEvent(sk, pub, (uint32_t)now, 1, tg, nJsonEsc(text), id, ev);
+  body.trim(); String content = body + urls; content.trim();
+  R.err = nEvent(sk, pub, (uint32_t)now, 1, tg, nJsonEsc(content), id, ev);
   if (R.err != 0) { R.note = "Signing failed."; return R; }
   R.signedOk = true; R.id = id;
   static const char *RELAYS[2] = {"relay.damus.io", "nos.lol"};
