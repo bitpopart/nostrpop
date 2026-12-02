@@ -1,26 +1,26 @@
 {
- "version": "0.6.7",
+ "version": "0.7.0",
  "date": "2026-12-02",
- "notes": "Screen turned 180 degrees (USB-C and buttons below the screen). Orientation can be switched on the phone page.",
+ "notes": "MiniBit has its own Nostr key. On http://minibit.local the new Nostr card signs a note on the device (BIP-340), publishes it to a relay over a WebSocket and shows whether the relay accepts the signature.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.6.7/bootloader.bin",
+   "path": "0.7.0/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.6.7/partitions.bin",
+   "path": "0.7.0/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.6.7/app.bin",
+   "path": "0.7.0/app.bin",
    "offset": 65536,
-   "sha256": "a3e48596ff0a18a463118b9ff7ae645a480c8f99f8754bd4e2d07e826ca1b5e1"
+   "sha256": "a664441267dc04d2738f9cbf49e028b3b76fded48731281d80314c566ca30cd3"
   },
   {
-   "path": "0.6.7/screens.bin.gz",
+   "path": "0.7.0/screens.bin.gz",
    "offset": 3211264,
    "sha256": "a6d5d8c622473cb94c93e991a4c15bd48946d2be21dc53d77e52ef36ef2675f9",
    "gz": true,
