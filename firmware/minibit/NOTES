@@ -1,1 +1,1 @@
-Voice to text: Groq Whisper is used first when you add a free Groq key on minibit.local, with Gemini as backup (now a chain of four models). Notes only, speech to text to Nostr.
+Voice notes: the Note screen and error messages now show the firmware version, which service is used, memory and the last restart reason, to find why a restart or Gemini 503 happens.
