@@ -1,31 +1,31 @@
 {
- "version": "0.8.3",
+ "version": "0.8.4",
  "date": "2026-12-02",
- "notes": "The menu list now starts with Nostr, Feed and Note.",
+ "notes": "Home page rearranged: Nostr, Feed and Note come first. Zap keeps its place under them so its badge still works.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.8.3/bootloader.bin",
+   "path": "0.8.4/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.8.3/partitions.bin",
+   "path": "0.8.4/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.8.3/app.bin",
+   "path": "0.8.4/app.bin",
    "offset": 65536,
-   "sha256": "9713d8658d14bfe01c8a11f1a806df96502a13238aabeacae62d7221677c9ecb"
+   "sha256": "0a1a5944db72117f7a49b3db8a0e40577aba42a5b47cd8cd7da13f4d27ff96cc"
   },
   {
-   "path": "0.8.3/screens.bin.gz",
+   "path": "0.8.4/screens.bin.gz",
    "offset": 3211264,
-   "sha256": "fa3f46bd8a51b79c3e268033b73db95b7ce75d0aebcbfa27f57f34f510a96889",
+   "sha256": "ed9948c144a74de4d341e4fcb3cfc52bbcd30f07180d7913854f812ad92d5e73",
    "gz": true,
    "rawSize": 12169036,
-   "rawSha256": "3cdb2196d41c040ad0d04de091957f25b08727975d6c25fced0d253e626fe435"
+   "rawSha256": "5fb7a16f187ac8fec5281182efd65d15846ca27f403ee2c322da33a2201f8fa5"
   }
  ]
 }
