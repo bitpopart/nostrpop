@@ -394,8 +394,8 @@ void setup() {
   bool warm = esp_reset_reason() != ESP_RST_POWERON;         // after a restart the display needs a longer reset pulse
   if (i2cProbe(EXP_ADDR)) {                 // V2: pulse display and touch reset through the expander
     i2cWrite(EXP_ADDR, 0x03, 0xF8);         // pins 0-2 as outputs
-    i2cWrite(EXP_ADDR, 0x01, 0x00); delay(warm ? 200 : 20);
-    i2cWrite(EXP_ADDR, 0x01, 0x07); delay(warm ? 250 : 60);
+    i2cWrite(EXP_ADDR, 0x01, 0x00); delay(20);
+    i2cWrite(EXP_ADDR, 0x01, 0x07); delay(60);
   }
   bool v2 = i2cProbe(TP_CST816);
   tpAddr = v2 ? TP_CST816 : (i2cProbe(TP_FT3168) ? TP_FT3168 : 0);
