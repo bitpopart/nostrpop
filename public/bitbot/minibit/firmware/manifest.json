@@ -1,26 +1,26 @@
 {
- "version": "0.8.1",
+ "version": "0.8.2",
  "date": "2026-12-02",
- "notes": "Recording uses the 8 MB PSRAM on the board, so voice notes can be up to 20 seconds and the 'not enough free memory' message should be gone. No SD card is needed.",
+ "notes": "Voice notes retry when Google is busy, try a second model, and show the full reason when something fails. New Post a note box on minibit.local: type or dictate with your phone keyboard and post from MiniBit, no Gemini needed.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.8.1/bootloader.bin",
+   "path": "0.8.2/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.8.1/partitions.bin",
+   "path": "0.8.2/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.8.1/app.bin",
+   "path": "0.8.2/app.bin",
    "offset": 65536,
-   "sha256": "d655b25a72f6af37abf697f167a36950d29792973b9737d4e64ddfc80e1cacac"
+   "sha256": "e4b052956666fa18ec274d0f2c5696177e7c58277d153989c4a43f856ac16628"
   },
   {
-   "path": "0.8.1/screens.bin.gz",
+   "path": "0.8.2/screens.bin.gz",
    "offset": 3211264,
    "sha256": "432299bc017c0633fad89bba7b1be854efd681205d4f1405681ea704edb056c9",
    "gz": true,
