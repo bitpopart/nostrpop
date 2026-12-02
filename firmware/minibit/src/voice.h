@@ -132,26 +132,28 @@ static void voiceEnter() {
 // ---- Gemini
 static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String &answer, String &err, int &code) {
   prefs.begin("minibit", true); String key = prefs.getString("gkey", ""); prefs.end();
-  code = 0;
+  code = 0; uint32_t tStart = millis();
   vStep("send 1: connecting to Google");
-  WiFiClientSecure c; c.setInsecure(); c.setTimeout(15);
+  WiFiClientSecure c; c.setInsecure(); c.setTimeout(30);
   esp_task_wdt_reset();
   if (!c.connect("generativelanguage.googleapis.com", 443)) { err = "Could not reach Google. Check the Wi-Fi."; return false; }
   esp_task_wdt_reset(); vStep("send 2: connected");
   static const char PRE[] = "{\"system_instruction\":{\"parts\":[{\"text\":\"You turn speech into text for a short social media note. Write exactly the words that are spoken, in the language spoken, with normal punctuation and capital letters. No quotes, no labels, no comments. If there is no speech, answer with nothing.\"}]},"
                             "\"contents\":[{\"parts\":[{\"text\":\"Write down what is said in this audio.\"},{\"inline_data\":{\"mime_type\":\"audio/wav\",\"data\":\"";
-  static const char SUF[] = "\"}}]}],\"generationConfig\":{\"maxOutputTokens\":1024}}";
-  size_t b64 = 4 * ((n + 2) / 3), total = strlen(PRE) + b64 + strlen(SUF);
+  String suf = String("\"}}]}],\"generationConfig\":{\"maxOutputTokens\":1024") + (model.indexOf("2.5") >= 0 ? ",\"thinkingConfig\":{\"thinkingBudget\":0}" : "") + "}}";
+  size_t b64 = 4 * ((n + 2) / 3), total = strlen(PRE) + b64 + suf.length();
   c.printf("POST /v1beta/models/%s:generateContent HTTP/1.0\r\nHost: generativelanguage.googleapis.com\r\nx-goog-api-key: %s\r\nContent-Type: application/json\r\nContent-Length: %u\r\nConnection: close\r\n\r\n",
            model.c_str(), key.c_str(), (unsigned)total);
   c.print(PRE);
-  unsigned char out[1032];
+  unsigned char out[1032]; size_t sentB = 0;
   for (size_t i = 0; i < n; i += 768) {
     size_t k = n - i < 768 ? n - i : 768, ol = 0;
     mbedtls_base64_encode(out, sizeof(out), &ol, wav + i, k);
-    c.write(out, ol);
+    size_t w = c.write(out, ol); sentB += w;
+    if (w != ol) { c.stop(); char eb[90]; snprintf(eb, sizeof(eb), "Upload stopped after %u of %u KB. The Wi-Fi is too weak or busy.", (unsigned)(sentB / 1024), (unsigned)(b64 / 1024)); err = eb; return false; }
+    if ((i / 768) % 32 == 0) esp_task_wdt_reset();
   }
-  c.print(SUF);
+  c.print(suf);
   esp_task_wdt_reset(); vStep("send 3: sent, waiting for answer");
   String status = c.readStringUntil('\n');
   code = status.length() > 12 ? status.substring(9, 12).toInt() : 0;
@@ -163,7 +165,7 @@ static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String
   JsonDocument d; DeserializationError pe = deserializeJson(d, body);
   if (code != 200 || pe) {
     const char *m = pe ? "" : (d["error"]["message"] | "");
-    if (code == 0) err = "No answer from Google, the connection dropped. Try again.";
+    if (code == 0) err = String("No answer from Google, the connection dropped after ") + (unsigned)((millis() - tStart) / 1000) + " s (" + (unsigned)(sentB / 1024) + " KB sent). Try again.";
     else err = String("Gemini error ") + code + (m[0] ? ": " : "") + String(m).substring(0, 170);
     return false;
   }
@@ -174,8 +176,8 @@ static bool geminiCall(const String &model, const uint8_t *wav, size_t n, String
 }
 
 static bool geminiAsk(const uint8_t *wav, size_t n, String &answer, String &err) {
-  prefs.begin("minibit", true); String m1 = prefs.getString("gmodel", "gemini-flash-latest"); prefs.end();
-  const String models[2] = {m1, String("gemini-2.5-flash")};
+  prefs.begin("minibit", true); String m1 = prefs.getString("gmodel", "gemini-2.5-flash"); prefs.end();
+  const String models[2] = {m1, String("gemini-flash-latest")};
   int code = 0;
   for (int mi = 0; mi < 2; mi++) {
     if (mi == 1 && models[1] == models[0]) break;
@@ -238,10 +240,11 @@ static void voiceTick() {
 static void voiceStop() {
   if (vMode != 1) { netPause = false; return; }
   dbg(30);
-  if (vLen < V_RATE) { netPause = false; free(vBuf); vBuf = nullptr; vSet(4, "Too short", "Hold the button while you speak."); return; }          // under half a second
+  if (vLen < 1600) { netPause = false; free(vBuf); vBuf = nullptr; vSet(4, "Too short", "Hold the button while you speak."); return; }          // under a tenth of a second
   int16_t *pcm = (int16_t *)(vBuf + 44); size_t ns = vLen / 2; int peak = 1;
   for (size_t i = 0; i < ns; i++) { int a = pcm[i] < 0 ? -pcm[i] : pcm[i]; if (a > peak) peak = a; }
-  if (peak < 250) { netPause = false; free(vBuf); vBuf = nullptr; vSet(4, "Silence", "I did not hear anything. Hold closer and try again."); return; }
+  if (peak < 100) { netPause = false; free(vBuf); vBuf = nullptr; vSet(4, "Silence", "I did not hear anything. Hold closer and try again."); return; }
+  if (vLen < 12800 && vCap >= 12800) { memset(vBuf + 44 + vLen, 0, 12800 - vLen); vLen = 12800; ns = vLen / 2; }   // very short words (hi, hello): add silence so the clip is at least 0.8 s
   float g = 24000.0f / peak; if (g > 12) g = 12;
   for (size_t i = 0; i < ns; i++) { int v = (int)(pcm[i] * g); pcm[i] = (int16_t)(v > 32767 ? 32767 : (v < -32768 ? -32768 : v)); }
   uint8_t *h = vBuf; uint32_t dl = vLen, rate = V_RATE, br = V_RATE * 2, rl = 36 + vLen;
@@ -252,10 +255,9 @@ static void voiceStop() {
   { char b[60]; snprintf(b, sizeof(b), "Recorded %u KB, level %d. Sending next.", (unsigned)(vLen / 1024), peak); }
   vSet(2, "Writing it down", "");
   String ans, err;
-  WiFi.setTxPower(WIFI_POWER_11dBm);
   dbg(31); netPause = true;
   bool ok = geminiAsk(vBuf, 44 + vLen, ans, err);
-  WiFi.setTxPower(WIFI_POWER_19_5dBm); netPause = false; dbg(32);
+  netPause = false; dbg(32);
   free(vBuf); vBuf = nullptr;
   ans.trim();
   if (ok && ans.length()) { vNote = ans; go(SCR_NOTE); } else vSet(4, "Oops", ok ? "I could not hear any words. Try again." : err.c_str());
