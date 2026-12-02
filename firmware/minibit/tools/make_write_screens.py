@@ -69,7 +69,7 @@ for i, nm in enumerate(names): draw_layer(i).save(os.path.join(SH, nm + '.png'))
 # hits.json: header hits copied from nfeed
 hj = json.load(open(os.path.join(HERE, 'hits.json')))
 nf = [s for s in hj['screens'] if s['name'] == 'nfeed'][0]
-hj['screens'] = [s for s in hj['screens'] if s['name'] not in names]
+hj['screens'] = [s for s in hj['screens'] if s['name'] not in names and s['name'] != 'steps']   # steps is not in the menu any more: its flash space holds the emoji frames
 for nm in names:
     hj['screens'].append({'name': nm, 'id': nm, 'hits': [dict(h, id=nm + '_' + h['id']) for h in nf['hits']]})
 json.dump(hj, open(os.path.join(HERE, 'hits.json'), 'w'))
