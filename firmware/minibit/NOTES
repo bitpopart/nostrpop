@@ -1,1 +1,1 @@
-minibit.local is announced as a web server on the network, and the Nostr screen shows the address (minibit.local or the IP number) so you can also open it on a laptop.
+Voice notes need less free memory, and the Note screen now shows how much PSRAM and internal memory is free so we can see why recording fails.
