@@ -1,26 +1,26 @@
 {
- "version": "0.8.0",
+ "version": "0.8.1",
  "date": "2026-12-02",
- "notes": "MiniBit now focuses on Nostr and Bitcoin. The microphone screen is now Hold to create a note: speak, check the text, and post it from the MiniBit account. Ask AI, Steps and Play are gone from the menu, and the home page has new Nostr and Feed tiles.",
+ "notes": "Recording uses the 8 MB PSRAM on the board, so voice notes can be up to 20 seconds and the 'not enough free memory' message should be gone. No SD card is needed.",
  "board": "Waveshare ESP32-S3-Touch-AMOLED-1.8",
  "parts": [
   {
-   "path": "0.8.0/bootloader.bin",
+   "path": "0.8.1/bootloader.bin",
    "offset": 0,
    "sha256": "84a8e89c7bcc88d766c22a21181d6e64a3800d32bfb2608cc1897ac009cd415d"
   },
   {
-   "path": "0.8.0/partitions.bin",
+   "path": "0.8.1/partitions.bin",
    "offset": 32768,
    "sha256": "ca69f4431cdf34802ebe8553e99bb3782f393d80d5d65ee98fc0dacc411963e4"
   },
   {
-   "path": "0.8.0/app.bin",
+   "path": "0.8.1/app.bin",
    "offset": 65536,
-   "sha256": "9281e5bf45d0f99f441a69a6ff95dbc86b5cf697f55ad91fb2419620d0aac824"
+   "sha256": "d655b25a72f6af37abf697f167a36950d29792973b9737d4e64ddfc80e1cacac"
   },
   {
-   "path": "0.8.0/screens.bin.gz",
+   "path": "0.8.1/screens.bin.gz",
    "offset": 3211264,
    "sha256": "432299bc017c0633fad89bba7b1be854efd681205d4f1405681ea704edb056c9",
    "gz": true,
