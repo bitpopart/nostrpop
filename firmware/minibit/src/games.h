@@ -2,8 +2,9 @@
 #pragma once
 #include <Preferences.h>
 #include <math.h>
+#include "nostrich.h"
 
-struct Shp { uint8_t t; float x, y, w, h; uint16_t col; float k; };   // t: 0 pill/bar, 1 ring (k = thickness), 2 heart, 3 ellipse, 4 bolt, 5 speaker, 6 sound wave arc
+struct Shp { uint8_t t; float x, y, w, h; uint16_t col; float k; };   // t: 0 pill/bar, 1 ring (k = thickness), 2 heart, 3 ellipse, 4 bolt, 5 speaker, 6 sound wave arc, 7 nostrich snout (alpha mask)
 static const float BOLT[7][2] = {{0.50f, 0}, {0.12f, 0.56f}, {0.44f, 0.56f}, {0.30f, 1}, {0.90f, 0.38f}, {0.56f, 0.38f}, {0.76f, 0}};
 
 static const float SPK[6][2] = {{0, 0.33f}, {0.32f, 0.33f}, {0.72f, 0}, {0.72f, 1}, {0.32f, 0.67f}, {0, 0.67f}};
@@ -25,6 +26,12 @@ static bool inHeart(const Shp &s, float px, float py) {
   float u = (px - (s.x + s.w / 2)) / (s.w / 2) * 1.14f, v = 0.135f + ((s.y + s.h / 2) - py) / (s.h / 2) * 1.135f;
   float a = u * u + v * v - 1; return a * a * a - u * u * v * v * v <= 0;
 }
+static float nosCov(const Shp &s, float px, float py) {          // bilinear lookup in the snout mask
+  float u = (px - s.x) / s.w * NOS_W - 0.5f, v = (py - s.y) / s.h * NOS_H - 0.5f;
+  int x0 = (int)floorf(u), y0 = (int)floorf(v); float fx = u - x0, fy = v - y0;
+  auto at = [&](int x, int y) -> float { return (x < 0 || y < 0 || x >= NOS_W || y >= NOS_H) ? 0.0f : NOS_MASK[y * NOS_W + x] / 255.0f; };
+  return (at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx) * (1 - fy) + (at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx) * fy;
+}
 static float coverage(const Shp &s, float px, float py) {
   if (px < s.x - 1 || py < s.y - 1 || px > s.x + s.w + 1 || py > s.y + s.h + 1) return 0;
   float cx = s.x + s.w / 2, cy = s.y + s.h / 2;
@@ -35,6 +42,7 @@ static float coverage(const Shp &s, float px, float py) {
       return covSD(sqrtf(mx * mx + my * my) + (m < 0 ? m : 0) - r);
     }
     case 1: { float d = sqrtf((px - cx) * (px - cx) + (py - cy) * (py - cy)); return covSD(fabsf(d - (s.w / 2 - s.k / 2)) - s.k / 2); }
+    case 7: return nosCov(s, px, py);
     case 3: { float ex = (px - cx) / (s.w / 2), ey = (py - cy) / (s.h / 2); float m = s.w < s.h ? s.w : s.h; return covSD((sqrtf(ex * ex + ey * ey) - 1) * m / 2); }
     case 6: {                                            // arc on the right side of a ring (sound wave)
       float ddx = px - cx, ddy = py - cy;
@@ -70,7 +78,15 @@ static inline int ax0(int fn, int x) { return x - FONTS[fn].penx; }
 
 // ---------------------------------------------------------------- moods
 static int curMood = 0;
-static const char *MOOD_NAMES[8] = {"happy", "sleepy", "surprised", "sad", "angry", "love", "wink", "hungry"};
+#define N_MOODS 9
+static const char *MOOD_NAMES[N_MOODS] = {"happy", "sleepy", "surprised", "sad", "angry", "love", "wink", "hungry", "nostrich"};
+static const uint16_t C_NOS = c565(176, 112, 255);
+// the Nostr ostrich face (units of the SVG): two eyes and the snout. blink 1 = eyes open
+static void nostrichShapes(Shp *o, float cx, float cy, float S, float blink) {
+  float h = 11.82f * S * blink;
+  for (int i = 0; i < 2; i++) { float ex = i ? 430.62f : 410.69f; o[i] = {3, cx + (ex - 2.53f - 420.5f) * S, cy + (298.01f - 314.3f) * S - h / 2, 5.06f * S, h, C_NOS, 0}; }
+  o[2] = {7, cx + (402.63f - 420.5f) * S, cy + (306.69f - 314.3f) * S, 35.73f * S, 29.88f * S, C_NOS, 0};
+}
 static void moodTiles(int m, Shp *o, int &n) {          // shapes from the mood tiles (absolute design coordinates of the tile preview)
   n = 0;
   auto add = [&](uint8_t t, float x, float y, float w, float h, uint16_t col, float k = 4) { o[n++] = {t, x, y, w, h, col, k}; };
@@ -82,6 +98,7 @@ static void moodTiles(int m, Shp *o, int &n) {          // shapes from the mood 
     case 4: add(0, 33, 206, 28, 6, C_RED); add(0, 69, 206, 28, 6, C_RED); add(0, 39, 220, 18, 34, C_RED); add(0, 73, 220, 18, 34, C_RED); break;
     case 5: add(2, 133, 214, 36, 34, C_PINK); add(2, 177, 214, 36, 34, C_PINK); break;
     case 6: add(0, 255, 200, 18, 52, C_CY); add(0, 285, 228, 28, 7, C_CY); break;
+    case 8: { Shp t[3]; nostrichShapes(t, 0, 0, 1.0f, 1.0f); for (int i = 0; i < 3; i++) o[n++] = t[i]; break; }
     default: add(0, 365, 200, 15, 34, C_CY); add(0, 398, 200, 15, 34, C_CY); add(3, 377, 246, 24, 20, C_CY); break;
   }
 }
@@ -90,7 +107,7 @@ static void faceShapes(Shp *o, int &n) {                // the current mood, sca
   moodTiles(curMood, t, n);
   float x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
   for (int i = 0; i < n; i++) { if (t[i].x < x0) x0 = t[i].x; if (t[i].y < y0) y0 = t[i].y; if (t[i].x + t[i].w > x1) x1 = t[i].x + t[i].w; if (t[i].y + t[i].h > y1) y1 = t[i].y + t[i].h; }
-  float S = 3.2f; if ((x1 - x0) * S > 380) S = 380 / (x1 - x0); if ((y1 - y0) * S > 220) S = 220 / (y1 - y0);
+  float S = curMood == 8 ? 6.0f : 3.2f; if ((x1 - x0) * S > 380) S = 380 / (x1 - x0); if ((y1 - y0) * S > 220) S = 220 / (y1 - y0);
   float cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
   for (int i = 0; i < n; i++) { o[i] = t[i]; o[i].x = 224 + (t[i].x - cx) * S; o[i].y = 168 + (t[i].y - cy) * S; o[i].w = t[i].w * S; o[i].h = t[i].h * S; o[i].k = t[i].k * S * 0.8f; }
 }
@@ -121,6 +138,7 @@ static void faceTick() {                                  // little animations: 
     case 4: if ((t % 2600) < 900) { float dx = 3.5f * sinf(t / 45.0f); for (int i = 0; i < n; i++) o[i].x += dx; } else key = 0; break;
     case 5: { float f = 1 + 0.10f * sinf(t / 180.0f); for (int i = 0; i < n; i++) scaleAbout(o[i], f); break; }
     case 6: { bool w = (t % 2600) < 320; key = w; if (w) { float c = o[0].y + o[0].h / 2; o[0].h *= 0.12f; o[0].y = c - o[0].h / 2; } break; }
+    case 8: { bool bl = (t % 3600) < 180; key = bl; if (bl) for (int i = 0; i < 2; i++) { float c = o[i].y + o[i].h / 2; o[i].h *= 0.12f; o[i].y = c - o[i].h / 2; } break; }
     default: if (n > 2) { float f = 0.65f + 0.35f * (0.5f + 0.5f * sinf(t / 170.0f)); float c = o[2].y; o[2].h = b[2].h * f; o[2].y = c; } break;
   }
   if (key == fKey) return;
@@ -134,9 +152,9 @@ static void faceTick() {                                  // little animations: 
 }
 static void moodTap(int dx, int dy) {
   int best = -1, bd = 1 << 30;
-  for (int i = 0; i < 8; i++) {
-    int x = 16 + 108 * (i % 4), y = 48 + 130 * (i / 4);
-    int ex = dx < x ? x - dx : (dx > x + 97 ? dx - (x + 97) : 0), ey = dy < y ? y - dy : (dy > y + 117 ? dy - (y + 117) : 0);
+  for (int i = 0; i < N_MOODS; i++) {
+    int x = 8 + 88 * (i % 5), y = 52 + 110 * (i / 5);
+    int ex = dx < x ? x - dx : (dx > x + 81 ? dx - (x + 81) : 0), ey = dy < y ? y - dy : (dy > y + 97 ? dy - (y + 97) : 0);
     int d = ex * ex + ey * ey; if (d < bd) { bd = d; best = i; }
   }
   if (best >= 0 && bd <= 14 * 14) curMood = best, go(SCR_FACE);
