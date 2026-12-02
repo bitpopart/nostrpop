@@ -81,7 +81,7 @@ FIELDS = [
   + [('T', 'nostr', 24, 46, 400, 36, BG), ('NF', 'nostr', 24, 336, 400, 24, BG), ('NB', 'nostr', 136, 292, 176, 28, BTNC)] + [('L%d' % i, 'nostr', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
   + [('T', 'nfeed', 24, 46, 400, 36, BG), ('NF', 'nfeed', 24, 332, 400, 36, BG)] + [('L%d' % i, 'nfeed', 24, 88 + 28 * i, 400, 28, BG) for i in range(8)] \
   + [('T', 'note', 24, 46, 400, 36, BG)] + [('L%d' % i, 'note', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
-  + [('A', 'qr', 8, 332, 432, 32, BG)] \
+  + [('A', 'qr', 8, 332, 432, 32, BG)] + [('L%d' % i, 'write', 24, 48 + 28 * i, 400, 28, BG) for i in range(3)] + [('N', 'write', 340, 112, 84, 20, BG)] \
   + [('T', 'voice', 24, 46, 400, 36, BG)] + [('L%d' % i, 'voice', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)]
 for f in FIELDS:
     assert all(v % 2 == 0 for v in f[2:6]), f
@@ -196,8 +196,8 @@ HDR = 48
 menu_src = src('menu')
 hits = json.load(open(os.path.join(HERE, 'hits.json')))
 mh = {h['id']: h for h in [s for s in hits['screens'] if s['name'] == 'menu'][0]['hits']}
-mh['mcnostr'] = {'t': 'nostr'}; mh['mcfeed'] = {'t': 'nfeed'}
-order = [('Nostr', 'mcnostr'), ('Feed', 'mcfeed'), ('Note', 'mc12'),
+mh['mcnostr'] = {'t': 'nostr'}; mh['mcfeed'] = {'t': 'nfeed'}; mh['mcwrite'] = {'t': 'write'}
+order = [('Nostr', 'mcnostr'), ('Note', 'mcwrite'), ('Feed', 'mcfeed'), ('Voice', 'mc12'),
          ('Bit', 'mc0'), ('Face', 'mc1'), ('Moods', 'mc2'), ('Clock', 'mc3'), ('Timer', 'mc4'), ('Bitcoin', 'mc5'), ('Zap', 'mc6'),
          ('Pay', 'mc7'), ('Power', 'mc8'), ('Weather', 'mc11'),
          ('Wi-Fi', 'mcwifi'), ('Setup', 'mc13'), ('Edit home', 'mc14'), ('Themes', 'mc15'), ('Home', 'mc16')]
@@ -216,6 +216,10 @@ for i, (label, hid) in enumerate(order):
         icon = Image.new('RGB', (48, 48), CARD); idr = ImageDraw.Draw(icon)
         idr.rounded_rectangle((0, 0, 47, 47), radius=12, fill=(8, 10, 14), outline=(120, 96, 180), width=1)
         nf = ImageFont.truetype(INTER, 30); nf.set_variation_by_axes([700]); idr.text((24, 25), 'N', font=nf, fill=(190, 140, 255), anchor='mm'); mh[hid] = {'t': 'nostr'}
+    elif hid == 'mcwrite':
+        icon = Image.new('RGB', (48, 48), CARD); idr = ImageDraw.Draw(icon)
+        idr.rounded_rectangle((0, 0, 47, 47), radius=12, fill=(8, 10, 14), outline=(40, 120, 140), width=1)
+        idr.polygon([(12, 35), (14, 27), (31, 10), (37, 16), (20, 33)], fill=(72, 231, 255)); idr.polygon([(12, 35), (14, 27), (20, 33)], fill=(220, 233, 255))
     elif hid == 'mcfeed':
         icon = Image.new('RGB', (48, 48), CARD); idr = ImageDraw.Draw(icon)
         idr.rounded_rectangle((0, 0, 47, 47), radius=12, fill=(8, 10, 14), outline=(40, 120, 140), width=1)

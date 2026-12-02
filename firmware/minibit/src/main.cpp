@@ -409,6 +409,7 @@ static void menuTap(int dx, int dy) {
 #include "zap.h"
 #include "feed.h"
 #include "voice.h"
+#include "write.h"
 #include "pay.h"
 static void show(int i) {
   cur = i;
@@ -420,6 +421,7 @@ static void show(int i) {
   if (i == SCR_NFEED) feedEnter();
   if (i == SCR_NOTE) noteEnter();
   if (i == SCR_QR) payEnter();
+  if (i >= SCR_WRITE && i <= SCR_WRITEE) writeEnter();
   if (i == SCR_FACE) faceDraw(); else if (i == SCR_GAME || i == SCR_GAME2) gameEnter();
   Serial.printf("screen %s\n", SCR_NAMES[i]);
   if (i == SCR_WIFIJOIN) startPortal();
@@ -469,6 +471,7 @@ static void tap(int dx, int dy) {
   if ((cur == SCR_GAME || cur == SCR_GAME2) && dy >= 44) { gameTap(dx, dy); return; }
   if (cur == SCR_MOODS && dy >= 44) { moodTap(dx, dy); return; }
   if (cur == SCR_MENU && dy >= MENU_HDR_H) { menuTap(dx, dy); return; }
+  if (cur >= SCR_WRITE && cur <= SCR_WRITEE && dy >= 134) { writeTap(dx, dy); return; }
   if (cur == SCR_NOTE && dy >= 284) { notePress(dx >= 224); return; }
   if (cur == SCR_NFEED && dy >= 44) { feedTap(dx, dy); return; }
   if (cur == SCR_NOSTR && dy >= 270 && dy <= 340 && dx >= 100 && dx <= 348) { nostrPress(); return; }
