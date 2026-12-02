@@ -1,1 +1,1 @@
-Display bus slowed to 20 MHz and a detailed test pattern added to the start-up self test.
+Flash read speed 40 MHz and a checksum test of the stored home screen at start-up.

@@ -431,7 +431,11 @@ void setup() {
     for (int y = 0; y < STRIPE; y++) for (int x = 0; x < PW; x++) stripe[y * PW + x] = (uint16_t)((((x * 5) & 31) << 11) | (((y * 7 + x) & 63) << 5) | ((x + y * 3) & 31));
     gfx->draw16bitRGBBitmap(0, 290, stripe, PW, STRIPE);       // detailed test pattern from RAM
     gfx->draw16bitRGBBitmap(0, 306, stripe, PW, STRIPE);
-    delay(4000);
+    auto crcOf = [&](int idx) { uint32_t c = 0xFFFFFFFFu; const uint8_t *q = screens + (size_t)idx * PW * PH * 2; for (size_t i = 0; i < (size_t)PW * PH * 2; i++) { c ^= q[i]; for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u))); } return ~c; };
+    uint32_t c1 = crcOf(1), c2 = crcOf(1);
+    snprintf(a, sizeof(a), "home %08X %08X", (unsigned)c1, (unsigned)c2); gfx->setCursor(10, 340); gfx->print(a);
+    snprintf(a, sizeof(a), "want %08X  %s", 0xB0AA7D8Fu, (c1 == 0xB0AA7D8Fu && c2 == 0xB0AA7D8Fu) ? "MATCH" : "DIFFERENT"); gfx->setCursor(10, 370); gfx->print(a);
+    delay(7000);
   }
   liveBegin();
   { prefs.begin("minibit", true); String z = prefs.getString("zpk", ""); prefs.end(); if (z.length() == 64) strcpy(ZAP_PK, z.c_str()); }
