@@ -220,8 +220,8 @@ static NostrResult nostrPostNote(const String &text) {
   String body = text, urls, tg = "[[\"client\",\"MiniBit\"]";
   int el[24]; int en = emoList(text, el, 24); bool seen[16] = {false};
   for (int k = 0; k < en; k++) {
-    int i = el[k]; urls += String("\n") + EMOJIS[i].url;
-    if (seen[i]) continue; seen[i] = true; body.replace(String(":") + EMOJIS[i].name + ":", "");
+    int i = el[k]; if (seen[i]) continue; seen[i] = true;     // one animated GIF per emoji, not a grid of copies
+    urls += String("\n") + EMOJIS[i].url; body.replace(String(":") + EMOJIS[i].name + ":", "");
     tg += String(",[\"imeta\",\"url ") + EMOJIS[i].url + "\",\"m image/gif\",\"dim 128x128\"]";
   }
   tg += "]";
