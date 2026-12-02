@@ -22,12 +22,12 @@ Compiling .pio/build/minibit/lib4b3/ESP_I2S/ESP_I2S.cpp.o
 Compiling .pio/build/minibit/src/es8311.c.o
 Compiling .pio/build/minibit/src/main.cpp.o
 Building .pio/build/minibit/bootloader.bin
+Generating partitions .pio/build/minibit/partitions.bin
+Compiling .pio/build/minibit/FrameworkArduino/ColorFormat.c.o
 esptool.py v5.0.0-dev1
 Creating ESP32S3 image...
 Merged 2 ELF sections.
 Successfully created ESP32S3 image.
-Generating partitions .pio/build/minibit/partitions.bin
-Compiling .pio/build/minibit/FrameworkArduino/ColorFormat.c.o
 Compiling .pio/build/minibit/FrameworkArduino/Esp.cpp.o
 Compiling .pio/build/minibit/FrameworkArduino/FirmwareMSC.cpp.o
 In file included from .pio/libdeps/minibit/WebSockets/src/WebSocketsClient.h:28,
@@ -109,7 +109,7 @@ Retrieving maximum program size .pio/build/minibit/firmware.elf
 Checking size .pio/build/minibit/firmware.elf
 Advanced Memory Usage is available via "PlatformIO Home > Project Inspect"
 RAM:   [==        ]  19.2% (used 63044 bytes from 327680 bytes)
-Flash: [==        ]  17.4% (used 1459026 bytes from 8388608 bytes)
+Flash: [==        ]  17.5% (used 1469194 bytes from 8388608 bytes)
 Building .pio/build/minibit/firmware.bin with action:
   "$PYTHONEXE" "$OBJCOPY" --chip esp32s3 elf2image --flash-mode ${__get_board_flash_mode(__env__)} --flash-freq ${__get_board_f_image(__env__)} --flash-size 16MB --elf-sha256-offset 0xb0 -o $TARGET $SOURCES
 Building .pio/build/minibit/firmware.bin
@@ -117,4 +117,4 @@ esptool.py v5.0.0-dev1
 Creating ESP32S3 image...
 Merged 2 ELF sections.
 Successfully created ESP32S3 image.
-======================== [SUCCESS] Took 100.56 seconds ========================
+========================= [SUCCESS] Took 78.60 seconds =========================
