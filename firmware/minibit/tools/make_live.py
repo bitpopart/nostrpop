@@ -81,6 +81,7 @@ FIELDS = [
   + [('T', 'nostr', 24, 46, 400, 36, BG), ('NF', 'nostr', 24, 336, 400, 24, BG), ('NB', 'nostr', 136, 292, 176, 28, BTNC)] + [('L%d' % i, 'nostr', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
   + [('T', 'nfeed', 24, 46, 400, 36, BG), ('NF', 'nfeed', 24, 332, 400, 36, BG)] + [('L%d' % i, 'nfeed', 24, 88 + 28 * i, 400, 28, BG) for i in range(8)] \
   + [('T', 'note', 24, 46, 400, 36, BG)] + [('L%d' % i, 'note', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)] \
+  + [('A', 'qr', 8, 332, 432, 32, BG)] \
   + [('T', 'voice', 24, 46, 400, 36, BG)] + [('L%d' % i, 'voice', 24, 90 + 28 * i, 400, 28, BG) for i in range(6)]
 for f in FIELDS:
     assert all(v % 2 == 0 for v in f[2:6]), f
