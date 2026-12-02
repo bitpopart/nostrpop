@@ -1,11 +1,91 @@
 // Nostr feed screen: the latest notes of the people the connected account follows (falls back to its own notes)
 #pragma once
-struct FeedItem { uint32_t t = 0; String text; String id; String pk; String who; };
+#include <JPEGDEC.h>
+struct FeedItem { uint32_t t = 0; String text; String id; String pk; String who; String img; };
 static FeedItem feedTmp[40];
 static FeedItem feedItems[20];
 static int feedN = 0, feedIdx = 0, feedState = 0;      // 0 nothing yet, 1 loading, 2 ready, 3 message
 static uint32_t feedAt = 0;
 static String feedMsg;
+#define TH_W 192
+#define TH_H 108
+static uint16_t *thumb[20];                            // decoded photo per feed item (PSRAM), nullptr until fetched
+static uint8_t thState[20];                            // 0 not tried, 1 ready, 2 failed
+static uint16_t *thDst = nullptr;
+static void thFree() { for (int i = 0; i < 20; i++) { if (thumb[i]) { free(thumb[i]); thumb[i] = nullptr; } thState[i] = 0; } }
+static bool isImgUrl(const String &u) {
+  int q = u.indexOf('?'); String b = q > 0 ? u.substring(0, q) : u; b.toLowerCase();
+  return b.endsWith(".jpg") || b.endsWith(".jpeg") || b.endsWith(".png") || b.endsWith(".webp") || b.endsWith(".gif");
+}
+// first picture link of a note: from the text, otherwise from an imeta tag
+static String fImgUrl(const String &c, JsonArray tags) {
+  for (int i = 0; i < (int)c.length();) {
+    int h = c.indexOf("http", i); if (h < 0) break;
+    int e = h; while (e < (int)c.length() && c[e] != ' ' && c[e] != '\n' && c[e] != '\r' && c[e] != '"') e++;
+    String u = c.substring(h, e);
+    if (u.startsWith("http") && isImgUrl(u) && u.length() < 220) return u;
+    i = e > h ? e : h + 4;
+  }
+  for (JsonArray tg : tags) {
+    if (strcmp(tg[0] | "", "imeta")) continue;
+    for (size_t k = 1; k < tg.size(); k++) { String v = String((const char *)(tg[k] | "")); if (v.startsWith("url ")) { v = v.substring(4); if (v.startsWith("http") && isImgUrl(v) && v.length() < 220) return v; } }
+  }
+  return "";
+}
+static String urlEnc(const String &u) {
+  String o; char b[4];
+  for (size_t i = 0; i < u.length(); i++) { uint8_t c = u[i]; if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') o += (char)c; else { snprintf(b, sizeof(b), "%%%02X", c); o += b; } }
+  return o;
+}
+static int thDraw(JPEGDRAW *d) {
+  if (!thDst) return 0;
+  for (int y = 0; y < d->iHeight; y++) {
+    int yy = d->y + y; if (yy >= TH_H) break;
+    for (int x = 0; x < d->iWidth; x++) { int xx = d->x + x; if (xx < TH_W) thDst[yy * TH_W + xx] = d->pPixels[y * d->iWidth + x]; }
+  }
+  return 1;
+}
+// Downloads a small JPEG version of the photo through the image proxy wsrv.nl and decodes it.
+static bool thFetch(int idx) {
+  if (!psramFound() || WiFi.status() != WL_CONNECTED) return false;
+  const int CAP = 60000;
+  uint8_t *jb = (uint8_t *)heap_caps_malloc(CAP, MALLOC_CAP_SPIRAM);
+  uint16_t *px = (uint16_t *)heap_caps_malloc(TH_W * TH_H * 2, MALLOC_CAP_SPIRAM);
+  if (!jb || !px) { if (jb) free(jb); if (px) free(px); return false; }
+  bool ok = false; int got = 0;
+  {
+    WiFiClientSecure c; c.setInsecure(); c.setTimeout(8);
+    if (c.connect("wsrv.nl", 443)) {
+      c.print(String("GET /?url=") + urlEnc(feedItems[idx].img) + "&w=" + TH_W + "&h=" + TH_H + "&fit=cover&output=jpg&q=70 HTTP/1.0\r\nHost: wsrv.nl\r\nUser-Agent: MiniBit\r\nConnection: close\r\n\r\n");
+      uint32_t t0 = millis(); bool st200 = false, hdr = true; String line;
+      while (hdr && millis() - t0 < 10000 && (c.connected() || c.available())) {
+        if (!c.available()) { delay(5); continue; }
+        line = c.readStringUntil('\n');
+        if (line.startsWith("HTTP/")) st200 = line.indexOf(" 200") > 0;
+        if (line == "\r" || line.length() == 0) hdr = false;
+      }
+      while (st200 && !hdr && got < CAP && millis() - t0 < 12000 && (c.connected() || c.available())) {
+        int n = c.available();
+        if (n <= 0) { delay(5); esp_task_wdt_reset(); continue; }
+        if (n > CAP - got) n = CAP - got;
+        got += c.read(jb + got, n);
+      }
+      c.stop();
+      if (st200 && got > 200 && got < CAP) {
+        JPEGDEC *j = new JPEGDEC();
+        if (j) {
+          thDst = px;
+          if (j->openRAM(jb, got, thDraw)) { j->setPixelType(RGB565_LITTLE_ENDIAN); ok = j->decode(0, 0, 0) != 0; j->close(); }
+          thDst = nullptr; delete j;
+        }
+      }
+    }
+  }
+  free(jb);
+  if (!ok) { free(px); return false; }
+  if (thumb[idx]) free(thumb[idx]);
+  thumb[idx] = px; return true;
+}
 
 static int fW(int fn, const String &s) {
   const FontE &f = FONTS[fn]; long adv = 0;
@@ -71,9 +151,28 @@ static void feedDraw() {
   else if (feedState == 2 && feedN > 0) {
     const FeedItem &it = feedItems[feedIdx];
     fLine(0, it.who + "  " + fAgo(it.t), COL_CYAN);
-    String ln[7]; int n = fWrap(fClean(it.text), ln, 7);
+    bool pic = it.img.length() > 0 && psramFound();
+    String ln[7]; int n = fWrap(fClean(it.text), ln, pic ? 3 : 7);
     for (int i = 0; i < n; i++) fLine(1 + i, ln[i], COL_WHITE);
-    if (n == 0) fLine(1, "(no text)", COL_GREY);
+    if (n == 0 && !pic) fLine(1, "(no text)", COL_GREY);
+    if (pic) {
+      if (thState[feedIdx] == 0) {
+        fLine(4, "Loading photo ...", COL_CYAN);
+        int want = feedIdx; netPause = true; delay(900);
+        bool ok = thFetch(want);
+        netPause = false; thState[want] = ok ? 1 : 2;
+        if (want != feedIdx) return;
+        fLine(4, "", COL_WHITE);
+      }
+      if (thState[feedIdx] == 1 && thumb[feedIdx]) {
+        const int X = 128, Y = 204;
+        for (int c = 0; c < TH_W; c += CHUNK) {
+          int cw = imin(CHUNK, TH_W - c);
+          for (int dx = 0; dx < cw; dx++) for (int dy = 0; dy < TH_H; dy++) fbuf[dx * TH_H + (TH_H - 1 - dy)] = thumb[feedIdx][dy * TH_W + c + dx];
+          blit(OX + PW - (Y + TH_H), OY + X + c, fbuf, TH_H, cw);
+        }
+      } else fLine(4, "(photo not available)", COL_GREY);
+    }
   }
   Txt f = {FN_COND, "tap left: newer, right: older, top: refresh", COL_GREY, 1, 224, 350};
   if (fW(FN_COND, f.s) > 392) f.s = "tap left or right, top to refresh";
@@ -84,9 +183,9 @@ static int folTotal = 0;
 static bool isHex64(const char *q) { for (int i = 0; i < 64; i++) if (!isxdigit((uint8_t)q[i])) return false; return q[64] == '"'; }
 static void feedSelect(int cnt) {
   for (int i = 0; i < cnt; i++) for (int j = i + 1; j < cnt; j++) if (feedTmp[j].t > feedTmp[i].t) { FeedItem x = feedTmp[i]; feedTmp[i] = feedTmp[j]; feedTmp[j] = x; }
-  feedN = cnt > 20 ? 20 : cnt;
+  feedN = cnt > 20 ? 20 : cnt; thFree();
   for (int i = 0; i < feedN; i++) { feedItems[i] = feedTmp[i]; feedItems[i].who = feedItems[i].pk.substring(0, 8) + ".."; }
-  for (int i = 0; i < cnt; i++) { feedTmp[i].text = ""; feedTmp[i].id = ""; feedTmp[i].pk = ""; feedTmp[i].who = ""; }
+  for (int i = 0; i < cnt; i++) { feedTmp[i].img = ""; feedTmp[i].text = ""; feedTmp[i].id = ""; feedTmp[i].pk = ""; feedTmp[i].who = ""; }
 }
 // mode 0: the notes of the people you follow, mode 1: only your own notes
 static int feedRelay(const char *host, int mode) {
@@ -111,8 +210,11 @@ static int feedRelay(const char *host, int mode) {
       for (JsonArray tg : e["tags"].as<JsonArray>()) { const char *k = tg[0] | ""; if (!strcmp(k, "e")) return; }   // skip replies
       String id = e["id"] | ""; if (!id.length() || cnt >= 40) return;
       for (int i = 0; i < cnt; i++) if (feedTmp[i].id == id) return;
-      String tx = String((const char *)(e["content"] | "")); if (tx.length() > 360) tx = tx.substring(0, 360);
-      feedTmp[cnt].id = id; feedTmp[cnt].pk = String((const char *)(e["pubkey"] | "")); feedTmp[cnt].t = e["created_at"] | 0; feedTmp[cnt].text = tx; cnt++;
+      String tx = String((const char *)(e["content"] | ""));
+      String im = fImgUrl(tx, e["tags"].as<JsonArray>());
+      if (im.length()) { int ip = tx.indexOf(im); if (ip >= 0) tx.remove(ip, im.length()); }
+      if (tx.length() > 360) tx = tx.substring(0, 360);
+      feedTmp[cnt].img = im; feedTmp[cnt].id = id; feedTmp[cnt].pk = String((const char *)(e["pubkey"] | "")); feedTmp[cnt].t = e["created_at"] | 0; feedTmp[cnt].text = tx; cnt++;
     } else if (kind == 0 && c[10] == 'p') {
       JsonDocument m; if (deserializeJson(m, (const char *)(e["content"] | "{}"))) return;
       String nm = String((const char *)(m["display_name"] | "")); if (!nm.length()) nm = String((const char *)(m["name"] | ""));
