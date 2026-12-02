@@ -115,7 +115,7 @@ static void drawField(int fi, const Txt *tx, int nt, const float *sp = nullptr, 
         }
       }
     }
-    gfx->draw16bitRGBBitmap(OX + PW - (f.y + f.h), OY + f.x + c, buf, f.h, cw);
+    blit(OX + PW - (f.y + f.h), OY + f.x + c, buf, f.h, cw);
   }
 }
 
@@ -130,7 +130,7 @@ static void drawWifiIcon(int scr, bool on) {
       int j = S - 1 - bx;                                  // design y offset
       fbuf[r * S + bx] = on ? mix565(bg, COL_CYAN, WIFI_ALPHA[j * S + r]) : bg;
     }
-  gfx->draw16bitRGBBitmap(OX + PW - (Y0 + S), OY + X0, fbuf, S, S);
+  blit(OX + PW - (Y0 + S), OY + X0, fbuf, S, S);
 }
 
 // ---------------------------------------------------------------- data

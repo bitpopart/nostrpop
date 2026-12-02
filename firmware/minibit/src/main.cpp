@@ -47,11 +47,20 @@ static int8_t stack_[16]; static int sp = 0;
 static bool i2cProbe(uint8_t a) { Wire.beginTransmission(a); return Wire.endTransmission() == 0; }
 static void i2cWrite(uint8_t a, uint8_t r, uint8_t v) { Wire.beginTransmission(a); Wire.write(r); Wire.write(v); Wire.endTransmission(); }
 
+static bool FLIP = true;                   // turned 180 degrees: USB-C and buttons below the screen
+static void blit(int x, int y, uint16_t *b, int w, int h) {
+  if (FLIP) {                                // reversing all pixels of the block turns it 180 degrees
+    size_t n = (size_t)w * h;
+    for (size_t i = 0; i < n / 2; i++) { uint16_t t = b[i]; b[i] = b[n - 1 - i]; b[n - 1 - i] = t; }
+    x = PNL_W - x - w; y = PNL_H - y - h;
+  }
+  gfx->draw16bitRGBBitmap(x, y, b, w, h);
+}
 static void drawScreen(int i) {
   const uint16_t *src = (const uint16_t *)(screens + (size_t)i * PW * PH * 2);
   for (int y = 0; y < PH; y += STRIPE) {
     memcpy(stripe, src + (size_t)y * PW, PW * STRIPE * 2);
-    gfx->draw16bitRGBBitmap(OX, OY + y, stripe, PW, STRIPE);
+    blit(OX, OY + y, stripe, PW, STRIPE);
   }
 }
 
@@ -197,8 +206,18 @@ static void handleKeyPage() {
   h += F("<div class=card><h2>Screen size</h2><div class=row><span>Now</span><span>"); h += String(PNL_W) + "x" + PNL_H;
   h += F("</span></div><p class=hint style='margin:0 0 14px'>If the picture looks sheared or cut off, pick the size of your glass. MiniBit restarts after you choose.</p>"
          "<a class=btn href='/pnl?m=0'>368 x 448 (standard)</a><div style='height:10px'></div><a class=btn href='/pnl?m=1' style='background:#28344a;color:#dce9ff'>410 x 502 (larger glass)</a></div>");
+  h += F("<div class=card><h2>Orientation</h2><div class=row><span>Now</span><span>"); h += FLIP ? F("USB-C and buttons below") : F("USB-C and buttons above");
+  h += F("</span></div><p class=hint style='margin:0 0 14px'>Turn the picture 180 degrees. MiniBit restarts after you choose.</p>"
+         "<a class=btn href='/rot?m=1'>Buttons below the screen</a><div style='height:10px'></div><a class=btn href='/rot?m=0' style='background:#28344a;color:#dce9ff'>Buttons above the screen</a></div>");
   h += pgTail();
   web.send(200, "text/html", h);
+}
+static void handleRot() {
+  prefs.begin("minibit", false); prefs.putUChar("flip", web.arg("m") == "0" ? 0 : 1); prefs.end();
+  String h = pgHead("orientation");
+  h += F("<div class=card><div class=big><span class=ok>&#10003;</span></div><div class=c><b>Saved</b></div><p class='hint c'>MiniBit restarts now.</p><p style='margin:18px 0 0'><a class=btn href='/'>Back</a></p></div>"); h += pgTail();
+  web.send(200, "text/html", h);
+  zapRestart = true;
 }
 static void handlePanel() {
   prefs.begin("minibit", false); prefs.putUChar("pnl", web.arg("m") == "1" ? 1 : 0); prefs.end();
@@ -241,7 +260,7 @@ static void handleSave() {
 }
 static void setRoutes() {
   if (routesSet) return;
-  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.onNotFound(handleRoot); routesSet = true;
+  web.on("/", HTTP_GET, handleRoot); web.on("/save", HTTP_POST, handleSave); web.on("/setkey", HTTP_POST, handleSetKey); web.on("/npub", HTTP_GET, handleNpub); web.on("/pnl", HTTP_GET, handlePanel); web.on("/rot", HTTP_GET, handleRot); web.onNotFound(handleRoot); routesSet = true;
 }
 static void startPortal() {
   if (apOn) return;
@@ -292,7 +311,7 @@ static void drawMenuHeader() {
   const uint16_t *src = (const uint16_t *)(screens + (size_t)SCR_MENU * PW * PH * 2);
   for (int y = 0; y < PH; y += STRIPE) {
     for (int r = 0; r < STRIPE; r++) memcpy(stripe + r * 48, src + (size_t)(y + r) * PW + MENU_VIEW, 48 * 2);
-    gfx->draw16bitRGBBitmap(OX + MENU_VIEW, OY + y, stripe, 48, STRIPE);
+    blit(OX + MENU_VIEW, OY + y, stripe, 48, STRIPE);
   }
 }
 static void drawMenuList() {
@@ -300,7 +319,7 @@ static void drawMenuList() {
   int start = MENU_LIST_H - MENU_VIEW - menuS;
   for (int y = 0; y < PH; y += STRIPE) {
     for (int r = 0; r < STRIPE; r++) memcpy(stripe + r * MENU_VIEW, lst + (size_t)(y + r) * MENU_LIST_H + start, MENU_VIEW * 2);
-    gfx->draw16bitRGBBitmap(OX, OY + y, stripe, MENU_VIEW, STRIPE);
+    blit(OX, OY + y, stripe, MENU_VIEW, STRIPE);
   }
 }
 static void go(int i);
@@ -351,6 +370,7 @@ static bool touchRead(int &x, int &y) {
 }
 // Panel pixel (px,py) to design coordinates (448 x 368 landscape).
 static void toDesign(int px, int py, int &dx, int &dy) {
+  if (FLIP) { px = (PW - 1) - px; py = (PH - 1) - py; }
 #ifdef MB_FLIP
   dx = (PH - 1) - py; dy = px;           // USB-C on the left
 #else
@@ -406,7 +426,7 @@ void setup() {
   tpAddr = v2 ? TP_CST816 : (i2cProbe(TP_FT3168) ? TP_FT3168 : 0);
   Serial.printf("board %s, touch 0x%02X\n", v2 ? "V2" : "original", tpAddr);
 
-  { prefs.begin("minibit", true); setPanel(prefs.getUChar("pnl", 0) == 1); prefs.end(); }
+  { prefs.begin("minibit", true); setPanel(prefs.getUChar("pnl", 0) == 1); FLIP = prefs.getUChar("flip", 1) == 1; prefs.end(); }
   bus = new Arduino_ESP32QSPI(LCD_CS, LCD_SCLK, LCD_SDIO0, LCD_SDIO1, LCD_SDIO2, LCD_SDIO3);
   gfx = new Arduino_CO5300(bus, GFX_NOT_DEFINED, 0, false /* ips */, GFX_W, GFX_H, v2 ? 16 : 0, 0, 0, 0);
   if (!gfx->begin()) { Serial.println("display init failed"); delay(300); ESP.restart(); }
