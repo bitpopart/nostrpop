@@ -24,6 +24,7 @@ static String vNote;
 static String wText;                     // the text typed on the Note keyboard (write.h)
 static bool noteFromWrite = false;       // the review screen was opened from the keyboard, not from the microphone
 static String dispText(const String &in);
+static String noteText(const String &in);
 static char vTitle[24] = "Hold to create a note", vText[420] = "";
 
 static void vSet(uint8_t mode, const char *title, const char *text);
@@ -339,7 +340,7 @@ static void noteDraw() {
   const char *ti = noteState == 1 ? "Posting ..." : (noteState == 2 ? "Posted to Nostr" : (noteState == 3 ? "Not posted" : "Your note"));
   uint16_t tc = noteState == 2 ? COL_GREEN : (noteState == 3 ? COL_RED : (noteState == 1 ? COL_CYAN : COL_WHITE));
   Txt t = {FN_GMSG, ti, tc, 1, 224, 74}; drawField(FLD_NOTE_T, &t, 1);
-  if (noteState == 0) noteLinesDraw(dispText(vNote).c_str(), COL_WHITE);
+  if (noteState == 0) noteLinesDraw(noteText(vNote).c_str(), COL_WHITE);
   else if (noteState == 1) noteLinesDraw("Signing the note on this device and sending it to a relay.", COL_GREY);
   else noteLinesDraw(noteMsg.c_str(), noteState == 2 ? COL_WHITE : COL_RED);
 }

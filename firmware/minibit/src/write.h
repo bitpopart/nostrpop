@@ -10,6 +10,12 @@ static String dispText(const String &in) {
   while (*p) { uint8_t c = (uint8_t)*p; if (c < 0x80) { o += (char)c; p++; continue; } int n = c >= 0xF0 ? 4 : (c >= 0xE0 ? 3 : 2); for (int k = 0; k < n && *p; k++) p++; o += '?'; }
   return o;
 }
+// the review screen shows the emojis as animated pictures, so the :name: codes are left out of its text
+static String noteText(const String &in) {
+  String o = dispText(in);
+  for (int i = 0; i < (int)(sizeof(EMOJIS) / sizeof(EMOJIS[0])); i++) o.replace(String(":") + EMOJIS[i].name + ":", "");
+  o.replace("  ", " "); o.trim(); return o;
+}
 static void writeDraw() {
   String d = dispText(wText) + "_"; String ln[16]; int n = fWrap(d, ln, 16);
   int first = n > 3 ? n - 3 : 0;
@@ -106,4 +112,28 @@ static void writeTap(int dx, int dy) {
     }
   }
   writeDraw();
+}
+
+// ---- animated emojis: 10 frames of 40x40 pixels per emoji, stored in flash after the extras blob
+static const uint16_t *emoPx(int e, int f) { return (const uint16_t *)(extrasBase + EXTRAS_SIZE) + ((size_t)e * EMO_FRAMES + f) * EMO_W * EMO_W; }
+static void emoDraw(int e, int f, int x, int y) {
+  const uint16_t *src = emoPx(e, f);
+  for (int c = 0; c < EMO_W; c += CHUNK) {
+    int cw = imin(CHUNK, EMO_W - c);
+    for (int dx = 0; dx < cw; dx++) for (int dy = 0; dy < EMO_W; dy++) fbuf[dx * EMO_W + (EMO_W - 1 - dy)] = src[dy * EMO_W + c + dx];
+    blit(OX + PW - (y + EMO_W), OY + x + c, fbuf, EMO_W, cw);
+  }
+}
+static void emoTick() {
+  static uint32_t t = 0; static int f = 0;
+  bool onKeys = cur == SCR_WRITEE && !wShown, onNote = cur == SCR_NOTE;
+  if (!onKeys && !onNote) return;
+  if (millis() - t < 90) return;
+  t = millis(); f = (f + 1) % EMO_FRAMES;
+  const int N = sizeof(EMOJIS) / sizeof(EMOJIS[0]);
+  if (onKeys) { for (int i = 0; i < N; i++) emoDraw(i, f, 26 + 88 * (i % 5), 140 + 52 * (i / 5)); return; }
+  int list[N], n = 0;
+  for (int i = 0; i < N; i++) if (vNote.indexOf(String(":") + EMOJIS[i].name + ":") >= 0) list[n++] = i;
+  int x0 = (448 - (n * 44 - 4)) / 2; x0 &= ~1;
+  for (int k = 0; k < n; k++) emoDraw(list[k], f, x0 + 44 * k, 254);
 }

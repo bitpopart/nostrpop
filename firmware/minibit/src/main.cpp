@@ -603,6 +603,7 @@ void loop() {
   faceTick();
   zapLoop();
   voiceTick();
+  emoTick();
   int px, py;
   bool t = tpAddr && touchRead(px, py);
   if (t) {
