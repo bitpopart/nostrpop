@@ -31,13 +31,13 @@
     var list = [], editing = null, dirty = false, armed = null, pending = null;
     root.innerHTML = "";
     var head = el("div", "section-head");
-    var hd = el("div"); hd.appendChild(el("h2", "", label)); hd.appendChild(el("p", "", free ? "Upload free files for the Free downloads page: PDFs, pictures, zip files, music, anything up to 20 MB." : shop ? "Add products for the Shop page. Paste the product link from Redbubble or any other shop and press Get picture and name, or upload your own picture. Tick collections to show a product on a collection page." : "Add " + kind + ". Press Available or Coming soon on an item to switch it."));
+    var hd = el("div"); hd.appendChild(el("h2", "", label)); hd.appendChild(el("p", "", free ? "Upload free files for the Free downloads page: PDFs, pictures, zip files, music, anything up to 20 MB." : shop ? "Add products for the Shop page. Paste the product link from Redbubble or any other shop and press Get picture and name, or upload your own picture. Tick collections to show a product on a collection page." : "Add " + kind + ". Paste the link of the product on the shop that sells it (Redbubble or another) and press Get picture and name, or upload your own picture. Press Available or Coming soon on an item to switch it."));
     var saveBtn = el("button", "btn", "Save " + noun); saveBtn.type = "button";
     head.appendChild(hd); head.appendChild(saveBtn); root.appendChild(head);
     var msg = el("p", "form-msg"); msg.setAttribute("role", "status"); root.appendChild(msg);
 
     var form = el("form", "panel ev-form"); form.noValidate = true;
-    var title = input("text", "Name"), price = input("text", "Price, e.g. 4.50 EUR (optional)"), link = input("url", shop ? "https://www.redbubble.com/shop/ap/184032134" : "Shop link https:// (optional)");
+    var title = input("text", "Name"), price = input("text", "Price, e.g. 4.50 EUR (optional)"), link = input("url", free ? "Shop link https:// (optional)" : "https://www.redbubble.com/shop/ap/184032134");
     var desc = document.createElement("textarea"); desc.rows = 3; desc.placeholder = "A line or two (optional)";
     var status = document.createElement("select");
     (shop ? [["available", "Available"], ["coming-soon", "Coming soon"]] : [["coming-soon", "Coming soon"], ["available", "Available"]]).forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; status.appendChild(op); });
@@ -51,11 +51,11 @@
     var dig = document.createElement("select");
     [["", "No digital file"], ["free", "Free download"], ["paid", "Paid download (buyer needs a code)"]].forEach(function (o) { var op = document.createElement("option"); op.value = o[0]; op.textContent = o[1]; dig.appendChild(op); });
     var grid = el("div", "ev-grid");
-    (free ? [["Name", title], ["Category", cat]] : shop ? [["Product link or Stripe Payment Link (where people buy it)", link], ["Name", title], ["Status", status], ["Price", price]] : [["Name", title], ["Status", status], ["Price", price], ["Payment or shop link (a Stripe Payment Link works)", link], ["Digital file to print at home", dig]]).forEach(function (p) { grid.appendChild(field(p[0], p[1])); });
+    (free ? [["Name", title], ["Category", cat]] : shop ? [["Product link or Stripe Payment Link (where people buy it)", link], ["Name", title], ["Status", status], ["Price", price]] : [["Product link or Stripe Payment Link (where people buy it, optional)", link], ["Name", title], ["Status", status], ["Price", price], ["Digital file to print at home", dig]]).forEach(function (p) { grid.appendChild(field(p[0], p[1])); });
     var h3 = el("h3", "", "Add a " + one);
     form.appendChild(h3); form.appendChild(grid);
     var pull = el("button", "btn yellow", "Get picture and name from the link"); pull.type = "button"; var pullMsg = el("p", "form-msg"); pullMsg.setAttribute("role", "status");
-    if (shop) { form.appendChild(pull); form.appendChild(pullMsg); }
+    if (!free) { form.appendChild(pull); form.appendChild(pullMsg); }
     form.appendChild(field("Description", desc));
     if (!shop) { form.appendChild(catList); form.appendChild(field(free ? "File to download" : "Digital file (PDF, PNG, zip) people print at home", dl)); form.appendChild(dlInfo); }
     var sel = {}, chips = el("div", "coll-form-chips"), chipField = field("Add to collections", chips);
@@ -70,7 +70,7 @@
       });
     }
     form.appendChild(chipField);
-    form.appendChild(field(free ? "Thumbnail picture" : shop ? "Or upload your own picture (replaces the pulled one)" : "Picture", file)); form.appendChild(preview); form.appendChild(drop);
+    form.appendChild(field(free ? "Thumbnail picture" : "Or upload your own picture (replaces the pulled one)", file)); form.appendChild(preview); form.appendChild(drop);
     var actions = el("div", "ev-actions");
     var add = el("button", "btn", "Add " + one); add.type = "submit";
     var cancel = el("button", "btn ghost", "Cancel edit"); cancel.type = "button"; cancel.hidden = true;
@@ -102,6 +102,7 @@
         if (r.title && !title.value.trim()) title.value = r.title;
         if (r.price && !price.value.trim()) price.value = r.price;
         if (r.description && !desc.value.trim()) desc.value = r.description;
+        if (!editing && !shop && status.value === "coming-soon") status.value = "available";
         if (!r.image) { say(pullMsg, r.error || "No picture found. Upload one yourself.", true); return; }
         return shrink(b64Blob(r.image, r.imageType)).then(function (b) {
           pending = { b64: b }; file.value = ""; showPreview("data:image/webp;base64," + b);
