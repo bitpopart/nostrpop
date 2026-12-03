@@ -1044,7 +1044,7 @@ def build_pages():
     <h2>POPtoons collections</h2>
     <p>Characters with a story, grouped into collections. Each POPtoon belongs to a POPART card.</p>
     <div class="coll-row">""" + "".join(
-        f"""<a class="coll-tile" href="/poptoons/#{c['key']}"><img src="{toon_img(c['key'] + '-thumb.webp')}" alt="" width="256" height="360" loading="lazy"><span class="coll-info"><strong>{escape(c['name'])}</strong><small>{c['count']} characters</small><em>{escape(c['tagline'])}</em></span></a>"""
+        f"""<a class="coll-tile" href="/collections/{c['key']}"><img src="{toon_img(c['key'] + '-thumb.webp')}" alt="" width="256" height="360" loading="lazy"><span class="coll-info"><strong>{escape(c['name'])}</strong><small>{c['count']} characters</small><em>{escape(c['tagline'])}</em></span></a>"""
         for c in toon_data["collections"]
     ) + """</div>
     <p style="margin-top:1.4rem"><a class="btn" href="/poptoons/">All POPtoons</a></p>

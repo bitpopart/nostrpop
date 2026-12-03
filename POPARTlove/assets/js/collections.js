@@ -12,13 +12,14 @@
   if (!window.fetch) return;
   fetch("/api/collections").then(function (r) { return r.ok ? r.json() : []; }).then(fillToons).then(render).catch(function () {});
 
-  // Once POPtoons collections have been imported, show any that are still missing from the saved list.
+  // Add the POPtoons collections that are not saved yet, and mark all of them. The Collections page
+  // leaves them out of its top tiles because they have their own section underneath.
   function fillToons(list) {
     return fetch("/assets/poptoons-collections.json").then(function (r) { return r.ok ? r.json() : []; }).then(function (toons) {
-      function saved(t) { return list.some(function (c) { return c.id === t.id || (c.slug || c.id) === t.id; }); }
-      if (!toons.some(saved)) return list;
-      return list.concat(toons.filter(function (t) { return !saved(t); }).map(function (t) {
-        return { id: t.id, slug: t.id, name: t.name, text: t.text, cards: t.cards || [], _src: t.thumb, _hdrSrc: t.hdr };
+      function match(t, c) { return c.id === t.id || (c.slug || c.id) === t.id; }
+      list.forEach(function (c) { if (toons.some(function (t) { return match(t, c); })) c._toon = true; });
+      return list.concat(toons.filter(function (t) { return !list.some(function (c) { return match(t, c); }); }).map(function (t) {
+        return { id: t.id, slug: t.id, name: t.name, text: t.text, cards: t.cards || [], _src: t.thumb, _hdrSrc: t.hdr, _toon: true };
       }));
     }).catch(function () { return list; });
   }
@@ -126,7 +127,7 @@
       var ce = document.getElementById("coll-empty"); if (ce && mode === "page") ce.hidden = true;
       var h = el("h2", "", "Collections"); if (mode === "home") h.style.marginTop = "2rem"; if (mode !== "page") box.appendChild(h);
       var row = el("div", "coll-row");
-      list.forEach(function (c) {
+      list.filter(function (c) { return !(mode === "page" && c._toon); }).forEach(function (c) {
         var b = tile(c, mode);
         if (mode === "cards") b.addEventListener("click", function () { active = active === c.id ? null : c.id; applyCards(list); if (active) { var g = document.querySelector("article[data-card]"); if (g) g.parentNode.scrollIntoView({ behavior: "smooth", block: "start" }); } });
         if (mode === "page") b.addEventListener("click", function () { active = active === c.id ? null : c.id; showDetail(list); if (active) detail.scrollIntoView({ behavior: "smooth", block: "nearest" }); });
