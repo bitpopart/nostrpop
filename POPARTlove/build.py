@@ -10,6 +10,7 @@ Edit the PAGES / content below, re-run, deploy the folder.
 import math
 import json
 import hashlib
+import importlib.util
 import os
 import re
 from html import escape
@@ -274,6 +275,61 @@ def build_images():
     write("assets/img/favicon.svg", favicon_svg())
     for fn, builder, title, theme, blurb in ARTWORKS:
         write(f"assets/img/{fn}.svg", builder())
+
+
+# ---- POPtoons characters: the text comes straight from poptoons/src/data.py, the same source as poptoons.fun
+TOON_SRC = os.path.join(ROOT, "..", "poptoons", "src")
+
+
+def toon_source():
+    spec = importlib.util.spec_from_file_location("poptoons_data", os.path.join(TOON_SRC, "data.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def toon_picture(name, size=560):
+    """WebP copy of a poptoons.fun picture in assets/img/poptoons/chars/. Needs Pillow only for new or changed art."""
+    out = os.path.join(ROOT, "assets", "img", "poptoons", "chars", name + ".webp")
+    src = os.path.join(TOON_SRC, "img", name + ".png")
+    if not os.path.exists(out):
+        from PIL import Image
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        im = Image.open(src).convert("RGB")
+        im.thumbnail((size, size), Image.LANCZOS)
+        im.save(out, "WEBP", quality=80)
+    digest = hashlib.md5(open(out, "rb").read()).hexdigest()[:8]
+    return f"/assets/img/poptoons/chars/{name}.webp?v={digest}"
+
+
+def toon_sections(src, site):
+    html = ""
+    for coll in src.COLLECTIONS:
+        members = [c for c in src.CHARACTERS if c["collection"] == coll["key"]]
+        intro = "".join(f"<p>{escape(t)}</p>" for t in coll.get("intro", []))
+        notes = "".join(f"<div><h4>{escape(h)}</h4><p>{escape(t)}</p></div>" for h, t in coll.get("notes", []))
+        tiles = ""
+        for c in members:
+            k = c["key"]
+            pics = [("Original", toon_picture(k))] + [(n, toon_picture(f)) for n, f in c.get("variations", [])]
+            if os.path.exists(os.path.join(TOON_SRC, "img", k + "-tee.png")):
+                pics.append(("T-shirt", toon_picture(k + "-tee")))
+            thumbs = "".join(f'<button type="button" data-src="{u}" aria-pressed="{"true" if i == 0 else "false"}"><img src="{u}" alt="" width="72" height="72" loading="lazy"><span>{escape(n)}</span></button>' for i, (n, u) in enumerate(pics))
+            quote = f'<blockquote>\u201c{escape(c["quote"])}\u201d</blockquote>' if c.get("quote") else ""
+            story = "".join(f"<p>{escape(t)}</p>" for t in c["story"])
+            facts = "".join(f"<div><dt>{escape(h)}</dt><dd>{escape(t)}</dd></div>" for h, t in c["facts"])
+            card = "".join(f"<div><dt>{h}</dt><dd>{escape(c[f])}</dd></div>" for h, f in (("Series", "series"), ("Tribe", "tribe"), ("Tier", "tier")))
+            tiles += f'''<details class="toon" id="{k}">
+<summary><img src="{pics[0][1]}" alt="" width="560" height="560" loading="lazy"><strong>{escape(c["name"])}</strong><small>{escape(c["kind"])}</small></summary>
+<div class="toon-info">
+<div class="toon-art"><img class="toon-big" src="{pics[0][1]}" alt="{escape(c["name"] + " " + c["kind"])}" width="560" height="560" loading="lazy"><div class="toon-vars">{thumbs}</div></div>
+<div><p class="toon-no">No. {c["no"]} \u00b7 {escape(coll["name"])} \u00b7 {escape(c["sound"])}</p><h3>{escape(c["name"])} <span>{escape(c["kind"])}</span></h3>
+<p><em>{escape(c["role"])}</em></p>{quote}{story}<dl class="toon-facts">{facts}</dl>
+<h4>POPART card</h4><dl class="toon-card">{card}</dl>
+<p><a class="btn" href="/cards/">See the cards</a> <a class="btn ghost" href="{site}/#{k}" target="_blank" rel="noopener noreferrer">{escape(c["name"])} on poptoons.fun</a></p></div>
+</div></details>'''
+        html += f'''<div class="toon-coll" id="{coll["key"]}-characters"><h2>{escape(coll["name"])}</h2><p><strong>{escape(coll["tagline"])}</strong></p>{intro}<div class="toon-notes">{notes}</div><div class="toon-grid">{tiles}</div></div>'''
+    return html
 
 
 # ------------------------------------------------------------------- HTML --
@@ -799,12 +855,17 @@ def build_pages():
     toon_host = toon_site.split("//", 1)[1]
     toon_tags = ["love", "joy", "freedom"]
 
+    toon_src = toon_source()
+    toon_chars = {c["key"]: [{"key": t["key"], "name": t["name"], "kind": t["kind"], "img": toon_picture(t["key"])}
+                             for t in toon_src.CHARACTERS if t["collection"] == c["key"]] for c in toon_src.COLLECTIONS}
+
     # a list the admin page can import as site collections (data/ is not served, so write a copy into assets/)
     _name_key = {v: k for k, v in _toon_names.items()}
     write("assets/poptoons-collections.json", json.dumps([
         {"id": c["key"], "name": c["name"], "text": c["tagline"],
          "cards": [f for f, t in CARD_TOON.items() if t in [_name_key.get(n) for n in c["characters"]]],
-         "thumb": f"/assets/img/poptoons/{c['key']}-thumb.webp", "hdr": f"/assets/img/poptoons/{c['key']}.webp"}
+         "thumb": f"/assets/img/poptoons/{c['key']}-thumb.webp", "hdr": f"/assets/img/poptoons/{c['key']}.webp",
+         "characters": toon_chars.get(c["key"], [])}
         for c in toon_data["collections"]], indent=1))
 
     def toon_img(name):
@@ -814,7 +875,7 @@ def build_pages():
     toon_cards = "".join(
         f"""<article class="card" id="{c['key']}">
   <figure><img src="{toon_img(c['key'] + '.webp')}" alt="{escape(c['name'])}: {escape(', '.join(c['characters'][:4]))}" width="800" height="800" loading="lazy"></figure>
-  <div class="body"><span class="tag {toon_tags[i % 3]}">Collection {c['no']}</span><h3>{escape(c['name'])}</h3><p><strong>{escape(c['tagline'])}</strong></p><p><a href="{toon_site}/#{c['key']}" target="_blank" rel="noopener noreferrer">Read more about the {escape(c['name'])} on {toon_host}</a></p></div>
+  <div class="body"><span class="tag {toon_tags[i % 3]}">Collection {c['no']}</span><h3>{escape(c['name'])}</h3><p><strong>{escape(c['tagline'])}</strong></p><p><a class="btn" href="#{c['key']}-characters">Meet the {escape(c['name'])}</a></p><p><a href="{toon_site}/#{c['key']}" target="_blank" rel="noopener noreferrer">Read more about the {escape(c['name'])} on {toon_host}</a></p></div>
 </article>"""
         for i, c in enumerate(toon_data["collections"])
     )
@@ -822,12 +883,14 @@ def build_pages():
         "<h1>POPtoons</h1>", f'<h1 style="line-height:0;margin-bottom:.9rem"><img src="{toon_img('logo.svg')}" alt="POPtoons" width="855" height="167" style="width:min(100%,400px);height:auto"></h1>', 1)
     toons_body = toons_head + f"""
 <section class="section"><div class="container">
-  <p class="notice"><strong>POPtoons live on <a href="{toon_site}/" target="_blank" rel="noopener noreferrer">{toon_host}</a>.</strong> Read the story of every character there.</p>
+  <p class="notice"><strong>POPtoons live on <a href="{toon_site}/" target="_blank" rel="noopener noreferrer">{toon_host}</a>.</strong> Meet every character and read its story below.</p>
   <p style="margin-top:1.2rem"><a class="btn" href="{toon_site}/" target="_blank" rel="noopener noreferrer">Visit {toon_host}</a></p>
   <h2 style="margin-top:1.6rem">The collections</h2>
   <div class="grid g3">{toon_cards}</div>
+  {toon_sections(toon_src, toon_site)}
   <p style="margin-top:1.6rem"><a class="btn" href="/cards/">See the cards</a> <a class="btn" href="/collections/">All collections</a></p>
-</div></section>"""
+</div></section>
+<script src="/assets/js/toons.js" defer></script>"""
     toon_names = [c["name"] for c in toon_data["collections"]]
     page("poptoons", "POPtoons", "POPtoons: pop art characters with a story. Meet the " + ", ".join(toon_names[:-1]) + " and " + toon_names[-1] + ".", toons_body, "/poptoons/")
 

@@ -597,3 +597,37 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .coll-item.square img { aspect-ratio: 1 / 1; object-fit: contain; object-position: center; background: #fff; }
 .grid[data-kind] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
 #stickers, #prints, #products, #digital { scroll-margin-top: 90px; }
+
+/* POPtoons characters */
+.toon-coll { margin-top: 2.6rem; scroll-margin-top: 90px; }
+.toon-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .8rem; margin: .8rem 0 1.2rem; }
+.toon-notes > div { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .8rem 1rem; }
+.toon-notes p { margin: 0; }
+.toon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .9rem; grid-auto-flow: row dense; }
+.toon { background: var(--panel); border: 2.5px solid var(--ink); border-radius: 18px; overflow: hidden; scroll-margin-top: 90px; }
+.toon summary { list-style: none; cursor: pointer; display: grid; text-align: center; padding: .5rem .5rem .8rem; }
+.toon summary::-webkit-details-marker { display: none; }
+.toon summary img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 12px; }
+.toon summary strong { font-size: 1.1rem; }
+.toon summary small { color: var(--sub); }
+.toon[open] { grid-column: 1 / -1; }
+.toon[open] summary { display: flex; align-items: center; gap: .7rem; text-align: left; border-bottom: 1px solid var(--line); }
+.toon[open] summary img { width: 56px; }
+.toon[open] summary::after { content: "\00d7"; margin-left: auto; font-size: 1.8rem; padding-right: .5rem; }
+.toon-info { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 1.4rem; padding: 1.2rem; }
+.toon-big { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; background: #fff; border-radius: 14px; }
+.toon-vars { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .6rem; }
+.toon-vars button { width: 84px; padding: 4px; border: 2px solid var(--line); border-radius: 12px; background: #fff; color: #111; cursor: pointer; font-size: .72rem; }
+.toon-vars button[aria-pressed="true"] { border-color: var(--orange); }
+.toon-vars img { width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
+.toon-no { color: var(--sub); margin: 0; }
+.toon-info h3 span { color: var(--sub); font-size: .7em; }
+.toon-info blockquote { margin: 0 0 1rem; padding: .6rem 1rem; border: 2.5px solid var(--ink); border-radius: 16px 16px 16px 4px; font-weight: 700; }
+.toon-facts, .toon-card { display: grid; gap: .4rem; margin: 1rem 0; }
+.toon-facts dt { display: inline; font-weight: 700; }
+.toon-facts dt::after { content: ": "; }
+.toon-facts dd, .toon-card dd { display: inline; margin: 0; }
+.toon-card { grid-template-columns: repeat(3, 1fr); }
+.toon-card dt { font-size: .75rem; color: var(--sub); text-transform: uppercase; }
+.toon-card dd { display: block; font-weight: 700; }
+@media (max-width: 720px) { .toon-info { grid-template-columns: 1fr; } }

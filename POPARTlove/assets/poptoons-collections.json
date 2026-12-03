@@ -5,7 +5,51 @@
   "text": "Round animals with a heart on their face and their tongue out.",
   "cards": [],
   "thumb": "/assets/img/poptoons/lovelings-thumb.webp",
-  "hdr": "/assets/img/poptoons/lovelings.webp"
+  "hdr": "/assets/img/poptoons/lovelings.webp",
+  "characters": [
+   {
+    "key": "toot",
+    "name": "Toot",
+    "kind": "the elephant",
+    "img": "/assets/img/poptoons/chars/toot.webp?v=0586eddb"
+   },
+   {
+    "key": "mimi",
+    "name": "Mimi",
+    "kind": "the cat",
+    "img": "/assets/img/poptoons/chars/mimi.webp?v=621a086b"
+   },
+   {
+    "key": "blu",
+    "name": "Blu",
+    "kind": "the dog",
+    "img": "/assets/img/poptoons/chars/blu.webp?v=3ab7e66e"
+   },
+   {
+    "key": "lilmoo",
+    "name": "Lil Moo",
+    "kind": "the cow",
+    "img": "/assets/img/poptoons/chars/lilmoo.webp?v=fafe9cba"
+   },
+   {
+    "key": "oki",
+    "name": "Oki",
+    "kind": "the monkey",
+    "img": "/assets/img/poptoons/chars/oki.webp?v=57c5c9b8"
+   },
+   {
+    "key": "pip",
+    "name": "Pip",
+    "kind": "the frog",
+    "img": "/assets/img/poptoons/chars/pip.webp?v=01bdf29a"
+   },
+   {
+    "key": "jay",
+    "name": "Jay",
+    "kind": "the bluebird",
+    "img": "/assets/img/poptoons/chars/jay.webp?v=34dccf1b"
+   }
+  ]
  },
  {
   "id": "joylings",
@@ -13,7 +57,51 @@
   "text": "The silly ones. Each has one odd thing and sees nothing strange about it.",
   "cards": [],
   "thumb": "/assets/img/poptoons/joylings-thumb.webp",
-  "hdr": "/assets/img/poptoons/joylings.webp"
+  "hdr": "/assets/img/poptoons/joylings.webp",
+  "characters": [
+   {
+    "key": "coolmoo",
+    "name": "Cool Moo",
+    "kind": "the cow",
+    "img": "/assets/img/poptoons/chars/coolmoo.webp?v=28e6bb78"
+   },
+   {
+    "key": "dax",
+    "name": "Dax",
+    "kind": "the dino",
+    "img": "/assets/img/poptoons/chars/dax.webp?v=6251553b"
+   },
+   {
+    "key": "flap",
+    "name": "Flap",
+    "kind": "the chick",
+    "img": "/assets/img/poptoons/chars/flap.webp?v=b4299a27"
+   },
+   {
+    "key": "wiggle",
+    "name": "Wiggle",
+    "kind": "the cat",
+    "img": "/assets/img/poptoons/chars/wiggle.webp?v=2b90554b"
+   },
+   {
+    "key": "slurp",
+    "name": "Slurp",
+    "kind": "the whatever-he-is",
+    "img": "/assets/img/poptoons/chars/slurp.webp?v=c89f65be"
+   },
+   {
+    "key": "bun",
+    "name": "Bun",
+    "kind": "the bear",
+    "img": "/assets/img/poptoons/chars/bun.webp?v=a5b8fe34"
+   },
+   {
+    "key": "twirl",
+    "name": "Twirl",
+    "kind": "the monkey",
+    "img": "/assets/img/poptoons/chars/twirl.webp?v=cf3d467f"
+   }
+  ]
  },
  {
   "id": "monsterlings",
@@ -21,7 +109,39 @@
   "text": "Small monsters who were meant to be scary. It did not work.",
   "cards": [],
   "thumb": "/assets/img/poptoons/monsterlings-thumb.webp",
-  "hdr": "/assets/img/poptoons/monsterlings.webp"
+  "hdr": "/assets/img/poptoons/monsterlings.webp",
+  "characters": [
+   {
+    "key": "gem",
+    "name": "Gem",
+    "kind": "the early monster",
+    "img": "/assets/img/poptoons/chars/gem.webp?v=4303caed"
+   },
+   {
+    "key": "pling",
+    "name": "Pling",
+    "kind": "the shy monster",
+    "img": "/assets/img/poptoons/chars/pling.webp?v=8792b10f"
+   },
+   {
+    "key": "jab",
+    "name": "Jab",
+    "kind": "the boxing monster",
+    "img": "/assets/img/poptoons/chars/jab.webp?v=da852d27"
+   },
+   {
+    "key": "lumo",
+    "name": "Lumo",
+    "kind": "the night light",
+    "img": "/assets/img/poptoons/chars/lumo.webp?v=ec371fe3"
+   },
+   {
+    "key": "fang",
+    "name": "Fang",
+    "kind": "the little bat monster",
+    "img": "/assets/img/poptoons/chars/fang.webp?v=6aa68d75"
+   }
+  ]
  },
  {
   "id": "peeppops",
@@ -29,7 +149,27 @@
   "text": "Fuzzy creatures with too many eyes, or just one. They see everything.",
   "cards": [],
   "thumb": "/assets/img/poptoons/peeppops-thumb.webp",
-  "hdr": "/assets/img/poptoons/peeppops.webp"
+  "hdr": "/assets/img/poptoons/peeppops.webp",
+  "characters": [
+   {
+    "key": "zig",
+    "name": "Zig",
+    "kind": "the five-eyed laugher",
+    "img": "/assets/img/poptoons/chars/zig.webp?v=8a310877"
+   },
+   {
+    "key": "fizz",
+    "name": "Fizz",
+    "kind": "the wide-awake one",
+    "img": "/assets/img/poptoons/chars/fizz.webp?v=442453c9"
+   },
+   {
+    "key": "uno",
+    "name": "Uno",
+    "kind": "the one-eyed one",
+    "img": "/assets/img/poptoons/chars/uno.webp?v=e61d8da1"
+   }
+  ]
  },
  {
   "id": "unipops",
@@ -37,7 +177,57 @@
   "text": "One horn, one feeling, turned all the way up.",
   "cards": [],
   "thumb": "/assets/img/poptoons/unipops-thumb.webp",
-  "hdr": "/assets/img/poptoons/unipops.webp"
+  "hdr": "/assets/img/poptoons/unipops.webp",
+  "characters": [
+   {
+    "key": "bo",
+    "name": "Bo",
+    "kind": "the puzzled one",
+    "img": "/assets/img/poptoons/chars/bo.webp?v=7f7f9165"
+   },
+   {
+    "key": "razz",
+    "name": "Razz",
+    "kind": "the cheeky one",
+    "img": "/assets/img/poptoons/chars/razz.webp?v=639a8171"
+   },
+   {
+    "key": "tripp",
+    "name": "Tripp",
+    "kind": "the curious one",
+    "img": "/assets/img/poptoons/chars/tripp.webp?v=405912ea"
+   },
+   {
+    "key": "shady",
+    "name": "Shady",
+    "kind": "the cool one",
+    "img": "/assets/img/poptoons/chars/shady.webp?v=31038511"
+   },
+   {
+    "key": "heli",
+    "name": "Heli",
+    "kind": "the hopeful one",
+    "img": "/assets/img/poptoons/chars/heli.webp?v=3eb2e32a"
+   },
+   {
+    "key": "chili",
+    "name": "Chili",
+    "kind": "the cross one",
+    "img": "/assets/img/poptoons/chars/chili.webp?v=73e614a7"
+   },
+   {
+    "key": "giggle",
+    "name": "Giggle",
+    "kind": "the happy one",
+    "img": "/assets/img/poptoons/chars/giggle.webp?v=26ad7930"
+   },
+   {
+    "key": "smooch",
+    "name": "Smooch",
+    "kind": "the one in love",
+    "img": "/assets/img/poptoons/chars/smooch.webp?v=9a3f938c"
+   }
+  ]
  },
  {
   "id": "poopies",
@@ -45,7 +235,105 @@
   "text": "What is left when the day is done. Very relaxed about it.",
   "cards": [],
   "thumb": "/assets/img/poptoons/poopies-thumb.webp",
-  "hdr": "/assets/img/poptoons/poopies.webp"
+  "hdr": "/assets/img/poptoons/poopies.webp",
+  "characters": [
+   {
+    "key": "plop",
+    "name": "Plop",
+    "kind": "the original",
+    "img": "/assets/img/poptoons/chars/plop.webp?v=6c650d97"
+   },
+   {
+    "key": "oops",
+    "name": "Oops",
+    "kind": "the embarrassed one",
+    "img": "/assets/img/poptoons/chars/oops.webp?v=e23ab1b1"
+   },
+   {
+    "key": "whizz",
+    "name": "Whizz",
+    "kind": "the flying one",
+    "img": "/assets/img/poptoons/chars/whizz.webp?v=31613360"
+   },
+   {
+    "key": "stinker",
+    "name": "Stinker",
+    "kind": "the little devil",
+    "img": "/assets/img/poptoons/chars/stinker.webp?v=d44087c4"
+   },
+   {
+    "key": "twister",
+    "name": "Twister",
+    "kind": "the stormy one",
+    "img": "/assets/img/poptoons/chars/twister.webp?v=1a27dd0d"
+   },
+   {
+    "key": "burp",
+    "name": "Burp",
+    "kind": "the hungry one",
+    "img": "/assets/img/poptoons/chars/burp.webp?v=f96644a2"
+   },
+   {
+    "key": "drool",
+    "name": "Drool",
+    "kind": "the dreamy one",
+    "img": "/assets/img/poptoons/chars/drool.webp?v=f0a403ca"
+   },
+   {
+    "key": "flush",
+    "name": "Flush",
+    "kind": "the royal one",
+    "img": "/assets/img/poptoons/chars/flush.webp?v=4746236e"
+   },
+   {
+    "key": "penny",
+    "name": "Penny",
+    "kind": "the lucky one",
+    "img": "/assets/img/poptoons/chars/penny.webp?v=938b5216"
+   },
+   {
+    "key": "swoon",
+    "name": "Swoon",
+    "kind": "the smitten one",
+    "img": "/assets/img/poptoons/chars/swoon.webp?v=83db4cba"
+   },
+   {
+    "key": "snicker",
+    "name": "Snicker",
+    "kind": "the sniggering one",
+    "img": "/assets/img/poptoons/chars/snicker.webp?v=b95f5bc8"
+   },
+   {
+    "key": "chomp",
+    "name": "Chomp",
+    "kind": "the toothy one",
+    "img": "/assets/img/poptoons/chars/chomp.webp?v=749d1e26"
+   },
+   {
+    "key": "buck",
+    "name": "Buck",
+    "kind": "the big-toothed one",
+    "img": "/assets/img/poptoons/chars/buck.webp?v=d51480b5"
+   },
+   {
+    "key": "snag",
+    "name": "Snag",
+    "kind": "the sneaky one",
+    "img": "/assets/img/poptoons/chars/snag.webp?v=b2e31580"
+   },
+   {
+    "key": "mo",
+    "name": "Mo",
+    "kind": "the distinguished one",
+    "img": "/assets/img/poptoons/chars/mo.webp?v=11831a9c"
+   },
+   {
+    "key": "pout",
+    "name": "Pout",
+    "kind": "the glamorous one",
+    "img": "/assets/img/poptoons/chars/pout.webp?v=428a9855"
+   }
+  ]
  },
  {
   "id": "popeyes",
@@ -53,6 +341,26 @@
   "text": "Little suns with one big eye and white gloves that never stop waving.",
   "cards": [],
   "thumb": "/assets/img/poptoons/popeyes-thumb.webp",
-  "hdr": "/assets/img/poptoons/popeyes.webp"
+  "hdr": "/assets/img/poptoons/popeyes.webp",
+  "characters": [
+   {
+    "key": "ogle",
+    "name": "Ogle",
+    "kind": "the big-eyed one",
+    "img": "/assets/img/poptoons/chars/ogle.webp?v=5eb39ec4"
+   },
+   {
+    "key": "spark",
+    "name": "Spark",
+    "kind": "the magic one",
+    "img": "/assets/img/poptoons/chars/spark.webp?v=48b280a5"
+   },
+   {
+    "key": "hiya",
+    "name": "Hiya",
+    "kind": "the friendly one",
+    "img": "/assets/img/poptoons/chars/hiya.webp?v=75240da8"
+   }
+  ]
  }
 ]
