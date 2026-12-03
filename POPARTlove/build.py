@@ -1179,7 +1179,20 @@ def news_cards():
     return out
 
 
+def sync_static_menu(path, current):
+    """Hand-written pages carry their own copy of the top menu; keep it the same as NAV."""
+    full = os.path.join(ROOT, path)
+    html = open(full, encoding="utf-8").read()
+    items = "".join('<li><a href="%s"%s>%s</a></li>' % (h, ' aria-current="page"' if h == current else "", n) for n, h in NAV)
+    for pattern in (r'(<ul class="plh-links">).*?(</ul>)', r'(<nav class="plh-panel"[^>]*><ul>).*?(</ul>)'):
+        html, found = re.subn(pattern, lambda m: m.group(1) + items + m.group(2), html, count=1, flags=re.S)
+        if not found:
+            raise SystemExit("menu not found in " + path)
+    write(path, html)
+
+
 def build_meta():
+    sync_static_menu("bangpop/index.html", "/bangpop/")
     pages_written.append("/cards/maker/")  # static page: cards/maker/index.html
     pages_written.append("/bangpop/")  # static page: bangpop/index.html (self-contained BangPOP promo)
     urls = "".join(
