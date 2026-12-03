@@ -42,21 +42,9 @@
   "text": "Cards, stickers and prints, grouped into collections."
  },
  {
-  "key": "news",
-  "name": "News",
-  "title": "News",
-  "text": "What is happening in the POPART studio."
- },
- {
   "key": "studio",
   "name": "Studio",
   "title": "Studio",
   "text": "POPART.love is the fan page of the studio BitPopArt."
- },
- {
-  "key": "popup",
-  "name": "PopUp",
-  "title": "PopUp",
-  "text": "Live pop art: markets, exhibitions and pop-up shops."
  }
 ]

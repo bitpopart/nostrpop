@@ -28,7 +28,7 @@
       : '<img class="face front" src="' + esc(im.front) + '" alt="POPART ' + esc(c.name) + ' card" width="600" height="840" loading="lazy" style="width:100%;border-radius:4.5%">') + '</figure>';
     var online = inShop ? '<a class="tag where" data-where="online">' + CART + ' Online</a>' : '<a class="tag where" data-where="online" href="/shop/">' + CART + ' Online</a>';
     a.innerHTML = fig + '<div class="body"><div class="tags"><span class="tag ' + b.theme[1] + '">' + b.theme[0] + '</span><span class="tag" data-rarity>' + esc(c.rarity) + '</span><span class="tag stock ok" data-stock>Available</span></div>' +
-      '<div class="tags where-row">' + online + '<a class="tag where" data-where="offline" href="/popup/">' + PIN + ' At events</a></div><p class="card-price" data-price hidden></p><h3>' + esc(c.name) + '</h3><p data-info>' + esc(b.text) + '</p></div>';
+      '<div class="tags where-row">' + online + '<a class="tag where" data-where="offline" href="/studio/#popup">' + PIN + ' At events</a></div><p class="card-price" data-price hidden></p><h3>' + esc(c.name) + '</h3><p data-info>' + esc(b.text) + '</p></div>';
     return a;
   }
   function update(a, c) {

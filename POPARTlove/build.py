@@ -335,9 +335,7 @@ def toon_sections(src, site):
 # ------------------------------------------------------------------- HTML --
 
 NAV = [
-    ("News", "/news/"),
     ("Studio", "/studio/"),
-    ("PopUp", "/popup/"),
     ("Cards", "/cards/"),
     ("Collections", "/collections/"),
     ("BangPOP", "/bangpop/"),
@@ -351,9 +349,9 @@ TILES = [
     ("Prints", "/shop/#prints", "\U0001F5BC\uFE0F", "c-lime"),
     ("Collections", "/collections/", "\u25A6", "c-purple"),
     ("Shop", "/shop/", "\U0001F6CD️", "c-sky"),
-    ("News", "/news/", "\U0001F4F0", "c-red"),
+    ("News", "/studio/#news", "\U0001F4F0", "c-red"),
     ("Studio", "/studio/", "\U0001F58C️", "c-orange"),
-    ("PopUp", "/popup/", "\U0001F4CD", "c-yellow"),
+    ("PopUp", "/studio/#popup", "\U0001F4CD", "c-yellow"),
 ]
 
 FONTS = (
@@ -564,7 +562,7 @@ def where_html(online, offline, url, status, in_shop=False):
         on = f'<a class="tag where" data-where="online">{ICON_CART} Online</a>'
     else:
         on = f'<a class="tag where" data-where="online" href="/shop/">{ICON_CART} Online</a>'
-    off = f'<a class="tag where" data-where="offline" href="/popup/">{ICON_PIN} At events</a>'
+    off = f'<a class="tag where" data-where="offline" href="/studio/#popup">{ICON_PIN} At events</a>'
     on = on.replace('<a ', '<a ', 1) if online else on.replace('class="tag where"', 'class="tag where" hidden', 1)
     off = off if offline else off.replace('class="tag where"', 'class="tag where" hidden', 1)
     return f'<div class="tags where-row">{on}{off}</div>'
@@ -688,7 +686,7 @@ def build_pages():
 </div></section>
 
 <section class="section"><div class="container">
-  <div class="section-head"><div><h2>News</h2><p>What is new in the studio.</p></div><a class="link-more" href="/news/">All news &rarr;</a></div>
+  <div class="section-head"><div><h2>News</h2><p>What is new in the studio.</p></div><a class="link-more" href="/studio/#news">All news &rarr;</a></div>
   <div class="grid g2" data-news="4">{news_cards()}</div>
 </div></section>
 """
@@ -719,7 +717,7 @@ def build_pages():
         <li>If you also type the 5 digit holder number from the certificate and mount card, it checks that too. Only the holder of the card has that number.</li>
         <li>It shows if the copy is on the artist's list of sold cards, and how often the code has been checked, so you can spot a code that is used again and again.</li>
       </ol>
-      <p class="notice">Not found? Check the letters again. Still not found? Ask the artist at the <a href="/popup/">next event</a> or through the <a href="/studio/">Studio page</a>.</p>
+      <p class="notice">Not found? Check the letters again. Still not found? Ask the artist at the <a href="/studio/#popup">next event</a> or through the <a href="/studio/">Studio page</a>.</p>
     </div>
   </div>
 </div></section>
@@ -903,6 +901,9 @@ def build_pages():
   <div class="body"><div class="tags"><span class="tag {cls}">{name}</span><span class="tag soon">Coming soon</span></div><h3>{escape(title)}</h3><p>{escape(blurb)}</p></div>
 </article>"""
 
+    for old, label in (("news", "News"), ("popup", "PopUp")):
+        write(f"{old}/index.html", f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{label} | POPART.love</title><meta name="robots" content="noindex"><link rel="canonical" href="https://popart.love/studio/"><meta http-equiv="refresh" content="0; url=/studio/#{old}"><script>location.replace("/studio/#{old}")</script></head><body><p><a href="/studio/#{old}">Go to {label} on the Studio page</a></p></body></html>')
+
     for old in ("stickers", "prints"):
         write(f"{old}/index.html", f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{old.title()} | POPART.love</title><meta name="robots" content="noindex"><link rel="canonical" href="https://popart.love/shop/"><meta http-equiv="refresh" content="0; url=/shop/#{old}"><script>location.replace("/shop/#{old}")</script></head><body><p><a href="/shop/#{old}">Go to the {old} in the shop</a></p></body></html>')
     page("poppins", "POPpins", "POPpins: shiny 3D pop art emoji pins with thick outlines, made to pin on a bag, jacket, cap or t-shirt. Coming soon.", pins.page_body(), "/shop/")
@@ -970,7 +971,7 @@ def build_pages():
         for t in tee_list)
     shop = page_head("Shop", "Everything to collect, protect and show off your POPART cards.") + f"""
 <section class="section"><div class="container">
-  <p class="notice"><strong>Cards are sold online and at events.</strong> Use the Online button on a card to buy it in the shop, or find a card at a pop-up event, see <a href="/popup/">PopUp</a> for the next one. You can pay with Bitcoin, of course. Join the newsletter in the footer to hear first.</p>
+  <p class="notice"><strong>Cards are sold online and at events.</strong> Use the Online button on a card to buy it in the shop, or find a card at a pop-up event, see <a href="/studio/#popup">PopUp</a> for the next one. You can pay with Bitcoin, of course. Join the newsletter in the footer to hear first.</p>
   <div class="panel free-promo" style="margin-top:1.4rem" id="pay" hidden>
     <h2>Pay with card</h2>
     <p>Buttons that say <strong>Pay with card</strong> open a secure Stripe checkout. Pay with a credit card, debit card, Apple Pay, Google Pay or iDEAL, depending on your country. Stripe handles your payment details, we never see them.</p>
@@ -1050,15 +1051,10 @@ def build_pages():
 </div></section>"""
     page("collections", "Collections", "Collections of POPART cards, stickers and prints, and the POPtoons character collections.", colls, "/collections/")
 
-    # ---- News
-    news = page_head("News", "What is happening in the POPART studio.") + f"""
-<section class="section"><div class="container">
-  <div class="grid g2" data-news="0">{news_cards()}</div>
-</div></section>"""
-    page("news", "News", "News from the POPART.love studio: new art, new cards and shop updates.", news, "/news/")
 
     # ---- Studio
     artist = page_head("Studio", "POPART.love is the fan page of the studio BitPopArt.") + f"""
+<div class="container" style="padding-top:1.4rem"><p style="margin:0"><a class="btn" href="#news">News</a> <a class="btn yellow" href="#popup">PopUp</a></p></div>
 <section class="section"><div class="container">
   <div class="split wide-left">
     <div class="prose dropcap">
@@ -1088,22 +1084,15 @@ def build_pages():
     </div>
   </div>
 </div></section>
-<section class="band band-sky band-cta">
-  <div class="container">
-    <span class="eyebrow">Galleries &middot; Spaces &middot; Walls</span>
-    <h2 class="fat">Want POPART on your wall?</h2>
-    <p>Looking to show the art somewhere real? A gallery, a caf&eacute;, a pop-up, a hotel lobby, a good blank wall with potential. Let&rsquo;s put the work up and make it loud.</p>
-    <a class="btn pink" href="https://www.bitpopart.com" target="_blank" rel="noopener">Let&rsquo;s talk &rarr; bitpopart.com</a>
-  </div>
-</section>"""
-    page("studio", "Studio", "BitPopArt studio: the pop art studio behind POPART.love, the fan page for everyone who loves pop art.", artist, "/studio/")
-
-    # ---- PopUp
-    popup = page_head("PopUp", "Live pop art: markets, exhibitions and pop-up shops.") + """
-<section class="section"><div class="container">
-  <h2>Upcoming events</h2>
+<section class="section" id="news" style="scroll-margin-top:80px"><div class="container">
+  <div class="section-head"><div><h2>News</h2><p>What is happening in the POPART studio.</p></div></div>
+  <div class="grid g2" data-news="0">{news_cards()}</div>
+</div></section>
+<section class="section" id="popup" style="scroll-margin-top:80px"><div class="container">
+  <div class="section-head"><div><h2>PopUp</h2><p>Live pop art: markets, exhibitions and pop-up shops.</p></div></div>
+  <h3>Upcoming events</h3>
   <div class="event-grid" id="events-upcoming"><p class="notice">No events scheduled yet. Dates and places will be listed here.</p></div>
-  <h2 style="margin-top:2.4rem">Past events</h2>
+  <h3 style="margin-top:2.4rem">Past events</h3>
   <div class="event-grid" id="events-past"></div>
 </div></section>
 <section class="section"><div class="container">
@@ -1118,8 +1107,17 @@ def build_pages():
     </div>
   </div>
 </div></section>
+<section class="band band-sky band-cta">
+  <div class="container">
+    <span class="eyebrow">Galleries &middot; Spaces &middot; Walls</span>
+    <h2 class="fat">Want POPART on your wall?</h2>
+    <p>Looking to show the art somewhere real? A gallery, a caf&eacute;, a pop-up, a hotel lobby, a good blank wall with potential. Let&rsquo;s put the work up and make it loud.</p>
+    <a class="btn pink" href="https://www.bitpopart.com" target="_blank" rel="noopener">Let&rsquo;s talk &rarr; bitpopart.com</a>
+  </div>
+</section>
 <script src="/assets/js/events.js" defer></script>"""
-    page("popup", "PopUp", "POPART.love pop-up events: markets, exhibitions and pop-up shops with art and collectible cards.", popup, "/popup/")
+    page("studio", "Studio", "BitPopArt studio: the pop art studio behind POPART.love, the fan page for everyone who loves pop art.", artist, "/studio/")
+
 
     # ---- Admin (looks like a 404 to everyone; admin.js reveals the editor only for the owner key)
     admin = page_head("Page not found", "That page flew away like a paper plane.") + """

@@ -192,7 +192,7 @@ b.addEventListener("click",t);f.addEventListener("click",t);}})();
   <div class="grid g3">
     <div class="panel pink"><h3>The look</h3><p>Round, shiny and domed like a little button, with the same thick black outline as the rest of the POPART art.</p></div>
     <div class="panel blue"><h3>The fit</h3><p>A black rubber clutch back locks onto a metal post, so they stay put on fabric and bags. Sizes and materials will be shown with each drop.</p></div>
-    <div class="panel yellow"><h3>The drops</h3><p>Small batches, a few faces at a time. When a batch is ready it is announced in the <a href="/news/">news</a> and added to this page.</p></div>
+    <div class="panel yellow"><h3>The drops</h3><p>Small batches, a few faces at a time. When a batch is ready it is announced in the <a href="/studio/#news">news</a> and added to this page.</p></div>
   </div>
 </div></section>
 <section class="section" id="notify"><div class="container">
