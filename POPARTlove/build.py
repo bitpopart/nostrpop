@@ -975,16 +975,6 @@ def build_pages():
     <h2>Pay with card</h2>
     <p>Buttons that say <strong>Pay with card</strong> open a secure Stripe checkout. Pay with a credit card, debit card, Apple Pay, Google Pay or iDEAL, depending on your country. Stripe handles your payment details, we never see them.</p>
   </div>
-  <div class="panel yellow free-promo" style="margin-top:1.4rem">
-    <h2>Free downloads</h2>
-    <p>Wallpapers, coloring pages, printables and more. Free for everyone who loves pop art.</p>
-    <a class="btn yellow" href="/free/">See the free downloads</a>
-  </div>
-  <div class="panel pink free-promo" style="margin-top:1.4rem">
-    <h2>POPpins</h2>
-    <p>Shiny 3D pop art emoji pins to wear on a bag, jacket, cap or t-shirt.</p>
-    <a class="btn pink" href="/poppins/">See the POPpins</a>
-  </div>
   <div id="stickers" style="margin-top:2.2rem">
     <h2>Stickers</h2>
     <p>Pop art stickers with thick black outlines. Stick them on a laptop, a bike or a notebook.</p>
@@ -1017,11 +1007,21 @@ def build_pages():
   {tribe_cards(in_shop=True)}
   <h2 style="margin-top:2.4rem">More for collectors</h2>
   <div class="grid g3">{shop_cards()}</div>
+  <h2 style="margin-top:2.4rem" id="free">Free downloads</h2>
+  <p>Wallpapers, coloring pages, printables and more. Free for everyone who loves pop art. Free to use for yourself, please do not sell the files or claim them as your own.</p>
+  <div class="tags" id="free-filters" role="group" aria-label="Categories"></div>
+  <div class="grid g3" id="free-grid" style="margin-top:1.2rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))"><p class="notice" style="grid-column:1/-1"><strong>Coming soon.</strong> Free downloads will land here.</p></div>
+  <h2 style="margin-top:2.4rem" id="poppins">POPpins</h2>
+  <p>Shiny 3D pop art emoji pins to wear on a bag, jacket, cap or t-shirt.</p>
+  <p class="notice"><strong>Coming soon.</strong> The first batch is still in the making.</p>
+  <div class="pin-grid" style="margin-top:1.2rem">{pins.pin_cards()}</div>
+  <p style="margin-top:1.4rem"><a class="btn pink" href="/poppins/">More about the POPpins</a></p>
   <h2 style="margin-top:2.4rem" id="tees">POPtoons Tees</h2>
   <p>Every POPtoon gets its own white T-shirt, with the toon and its favourite line on the chest. {len(tee_list)} toons, {len(tee_list)} tees. Tap a tee to meet the toon.</p>
   <div class="grid g4">{tee_cards}</div>
 </div></section>
 <script src="/assets/js/catalog.js" defer></script>
+<script src="/assets/js/free.js" defer></script>
 <script src="/assets/js/dl.js" defer></script>"""
     page("shop", "Shop", "POPART.love shop: collectible pop art cards, sleeves, magnetic cardholders, framed one-of-a-kind cards and a white T-shirt for every POPtoon.", shop, "/shop/")
 
