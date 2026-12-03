@@ -151,3 +151,7 @@ Admin, "Page headers": every page (News, Studio, PopUp, Cards, Shop, Stickers, P
 ## Cache rules (restored)
 
 `_headers` is written by build.py: js, css and fonts are immutable (links carry `?v=<hash>`), images one day, every `/assets/*.json` no-cache.
+
+## Stickers and Prints
+
+They are no longer menu items or separate pages. The Shop page has Stickers (`#stickers`) and Prints (`#prints`) sections. `/stickers/` and `/prints/` are small redirect pages to `/shop/#stickers` and `/shop/#prints`. Admin still manages them under Stickers and Prints.

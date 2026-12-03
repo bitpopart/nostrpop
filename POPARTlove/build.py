@@ -286,15 +286,13 @@ NAV = [
     ("Collections", "/collections/"),
     ("BangPOP", "/bangpop/"),
     ("POPtoons", "/poptoons/"),
-    ("Stickers", "/stickers/"),
-    ("Prints", "/prints/"),
     ("Shop", "/shop/"),
 ]
 
 TILES = [
     ("Cards", "/cards/", "\U0001F0CF", "c-yellow"),
-    ("Stickers", "/stickers/", "\u2B50", "c-pink"),
-    ("Prints", "/prints/", "\U0001F5BC\uFE0F", "c-lime"),
+    ("Stickers", "/shop/#stickers", "\u2B50", "c-pink"),
+    ("Prints", "/shop/#prints", "\U0001F5BC\uFE0F", "c-lime"),
     ("Collections", "/collections/", "\u25A6", "c-purple"),
     ("Shop", "/shop/", "\U0001F6CD️", "c-sky"),
     ("News", "/news/", "\U0001F4F0", "c-red"),
@@ -575,7 +573,7 @@ def build_pages():
       <p class="lead">POPART.love is part of the studio <a href="https://bitpopart.com" target="_blank" rel="noopener"><strong>bitpopart.com</strong></a>.</p>
       <div class="hero-actions">
         <a class="btn" href="/cards/">Collect the cards</a>
-        <a class="btn yellow" href="/stickers/">See the stickers</a>
+        <a class="btn yellow" href="/shop/#stickers">See the stickers</a>
         <a class="btn blue" href="/shop/">Visit the shop</a>
       </div>
     </div>
@@ -600,8 +598,8 @@ def build_pages():
 <section class="section"><div class="container">
   <div class="section-head"><div><h2>Stickers and prints</h2><p>Thick-outline pop art you can stick on a laptop or hang on a wall.</p></div></div>
   <div class="split">
-    <div class="panel pink"><span class="kicker">Stickers</span><h3>Stick it anywhere</h3><p>Bold hearts, planes and suns as stickers.</p><a class="btn" href="/stickers/">See the stickers</a></div>
-    <div class="panel blue"><span class="kicker">Prints</span><h3>Pop art for your wall</h3><p>Art prints in the Love, Freedom and Joy themes.</p><a class="btn" href="/prints/">See the prints</a></div>
+    <div class="panel pink"><span class="kicker">Stickers</span><h3>Stick it anywhere</h3><p>Bold hearts, planes and suns as stickers.</p><a class="btn" href="/shop/#stickers">See the stickers</a></div>
+    <div class="panel blue"><span class="kicker">Prints</span><h3>Pop art for your wall</h3><p>Art prints in the Love, Freedom and Joy themes.</p><a class="btn" href="/shop/#prints">See the prints</a></div>
   </div>
 </div></section>
 
@@ -842,25 +840,9 @@ def build_pages():
   <div class="body"><div class="tags"><span class="tag {cls}">{name}</span><span class="tag soon">Coming soon</span></div><h3>{escape(title)}</h3><p>{escape(blurb)}</p></div>
 </article>"""
 
-    stickers = page_head("Stickers", "Pop art stickers with thick black outlines. Stick them on a laptop, a bike or a notebook.") + f"""
-<section class="section"><div class="container">
-  <p class="notice" data-catalog-notice><strong>Coming soon.</strong> The stickers below are draft designs with placeholder art. Sizes, prices and ordering will be announced in the news.</p>
-  <h2 style="margin-top:2rem">Sticker designs</h2>
-  <div class="grid g3" data-kind="stickers">{"".join(soon_card(a) for a in ARTWORKS[:3])}</div>
-</div></section>
-<script src="/assets/js/catalog.js" defer></script>"""
-    page("stickers", "Stickers", "POPART.love pop art stickers in the Love, Freedom and Joy themes.", stickers, "/stickers/")
-
+    for old in ("stickers", "prints"):
+        write(f"{old}/index.html", f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{old.title()} | POPART.love</title><meta name="robots" content="noindex"><link rel="canonical" href="https://popart.love/shop/"><meta http-equiv="refresh" content="0; url=/shop/#{old}"><script>location.replace("/shop/#{old}")</script></head><body><p><a href="/shop/#{old}">Go to the {old} in the shop</a></p></body></html>')
     page("poppins", "POPpins", "POPpins: shiny 3D pop art emoji pins with thick outlines, made to pin on a bag, jacket, cap or t-shirt. Coming soon.", pins.page_body(), "/shop/")
-
-    prints = page_head("Prints", "Pop art prints for your wall, in the three themes: Love, Freedom and Joy.") + f"""
-<section class="section"><div class="container">
-  <p class="notice" data-catalog-notice><strong>Coming soon.</strong> The prints below are draft designs with placeholder art. Sizes, prices and ordering will be announced in the news.</p>
-  <h2 style="margin-top:2rem">Print designs</h2>
-  <div class="grid g3" data-kind="prints">{"".join(soon_card(a) for a in ARTWORKS[3:])}</div>
-</div></section>
-<script src="/assets/js/catalog.js" defer></script>"""
-    page("prints", "Prints", "POPART.love pop art prints in the Love, Freedom and Joy themes.", prints, "/prints/")
 
     # ---- Cards
     series_rows = "".join(f"<tr><td><strong>{n}</strong></td><td>{d}</td></tr>" for n, d in SERIES)
@@ -940,6 +922,18 @@ def build_pages():
     <p>Shiny 3D pop art emoji pins to wear on a bag, jacket, cap or t-shirt.</p>
     <a class="btn pink" href="/poppins/">See the POPpins</a>
   </div>
+  <div id="stickers" style="margin-top:2.2rem">
+    <h2>Stickers</h2>
+    <p>Pop art stickers with thick black outlines. Stick them on a laptop, a bike or a notebook.</p>
+    <p class="notice" data-catalog-notice><strong>Coming soon.</strong> The stickers below are draft designs with placeholder art. Sizes, prices and ordering will be announced in the news.</p>
+    <div class="grid g3" data-kind="stickers">{"".join(soon_card(a) for a in ARTWORKS[:3])}</div>
+  </div>
+  <div id="prints" style="margin-top:2.2rem">
+    <h2>Prints</h2>
+    <p>Pop art prints for your wall, in the three themes: Love, Freedom and Joy.</p>
+    <p class="notice" data-catalog-notice><strong>Coming soon.</strong> The prints below are draft designs with placeholder art. Sizes, prices and ordering will be announced in the news.</p>
+    <div class="grid g3" data-kind="prints">{"".join(soon_card(a) for a in ARTWORKS[3:])}</div>
+  </div>
   <div data-shop-wrap hidden>
     <h2 style="margin-top:2rem" id="products">More from the shop</h2>
     <p>Prints, tees, stickers and more, made with POPART designs. Tap a product to see it in the shop.</p>
@@ -982,7 +976,7 @@ def build_pages():
     colls = page_head("Collections", "Cards, stickers and prints, grouped into collections.") + """
 <section class="section"><div class="container">
   <div class="coll" data-collections data-page="1" hidden></div>
-  <p class="notice" id="coll-empty">New collections will be listed here soon. In the meantime, see the <a href="/cards/">cards</a>, <a href="/stickers/">stickers</a> and <a href="/prints/">prints</a>.</p>
+  <p class="notice" id="coll-empty">New collections will be listed here soon. In the meantime, see the <a href="/cards/">cards</a>, <a href="/shop/#stickers">stickers</a> and <a href="/shop/#prints">prints</a>.</p>
   <div class="coll" id="poptoons">
     <h2>POPtoons collections</h2>
     <p>Characters with a story, grouped into collections. Each POPtoon belongs to a POPART card.</p>

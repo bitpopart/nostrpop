@@ -596,3 +596,4 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .grid[data-kind] .card figure img { width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .coll-item.square img { aspect-ratio: 1 / 1; object-fit: contain; object-position: center; background: #fff; }
 .grid[data-kind] { grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
+#stickers, #prints, #products, #digital { scroll-margin-top: 90px; }
