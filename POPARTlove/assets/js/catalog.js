@@ -1,7 +1,8 @@
 /* Stickers and Prints pages: show the items saved in the admin. Without items the draft designs stay. */
 (function () {
   var grids = document.querySelectorAll("[data-kind]");
-  if (!grids.length) return;
+  var latest = document.querySelector("[data-latest]");
+  if (!grids.length && !latest) return;
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
 
   function card(it, kind) {
@@ -36,6 +37,21 @@
     var w = grid.closest("[data-shop-wrap]"); if (w) w.hidden = false;
   }
   window.PopartCatalog = { render: function (kind, list) { grids.forEach(function (g) { if (g.getAttribute("data-kind") === kind) render(g, list); }); } };
+  // Home page: the newest shop products, stickers and prints together. The admin gives every item an id
+  // made of one letter and the time it was added, so the id tells which is newest.
+  if (latest) {
+    var kinds = ["shop", "stickers", "prints"];
+    Promise.all(kinds.map(function (kind) {
+      return fetch("/api/catalog?kind=" + kind).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
+        .then(function (l) { return l.map(function (it, i) { var t = /^[msp][0-9a-z]{7,9}$/.test(it.id) ? parseInt(it.id.slice(1), 36) : 0; return { it: it, kind: kind, t: t, i: i }; }); });
+    })).then(function (r) {
+      var all = [].concat(r[0], r[1], r[2]).sort(function (a, b) { return b.t - a.t || a.i - b.i; }).slice(0, Number(latest.getAttribute("data-latest")) || 4);
+      if (!all.length) return;
+      latest.innerHTML = "";
+      all.forEach(function (x) { latest.appendChild(card(x.it, x.kind)); });
+      var text = document.getElementById("latest-text"); if (text) text.textContent = "The latest products in the shop.";
+    });
+  }
   grids.forEach(function (grid) {
     var kind = grid.getAttribute("data-kind");
     fetch("/api/catalog?kind=" + kind).then(function (r) { if (!r.ok) throw new Error("no"); return r.json(); }).then(function (l) { render(grid, l); }).catch(function () { if (window.POPART_DEMO_CATALOG) render(grid, window.POPART_DEMO_CATALOG[kind] || []); });

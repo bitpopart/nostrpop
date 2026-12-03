@@ -681,15 +681,15 @@ def build_pages():
 </div></section>
 
 <section class="section"><div class="container">
-  <div class="section-head"><div><h2>Shop</h2><p>Cards, sleeves, magnetic cardholders and framed originals.</p></div><a class="link-more" href="/shop/">Open shop &rarr;</a></div>
-  <div class="grid g4">{shop_cards(limit=4)}</div>
+  <div class="section-head"><div><h2>Shop</h2><p id="latest-text">Cards, sleeves, magnetic cardholders and framed originals.</p></div><a class="link-more" href="/shop/">Open shop &rarr;</a></div>
+  <div class="grid g4" data-latest="4">{shop_cards(limit=4)}</div>
 </div></section>
 
 <section class="section"><div class="container">
   <div class="section-head"><div><h2>News</h2><p>What is new in the studio.</p></div><a class="link-more" href="/studio/#news">All news &rarr;</a></div>
   <div class="grid g2" data-news="4">{news_cards()}</div>
 </div></section>
-"""
+<script src="/assets/js/catalog.js" defer></script>"""
     page("", "", "POPART.love: new pop art in a thick-outline graffiti style. Collectible cards, stickers, prints and a shop. Love, Freedom and Joy.", home)
 
     # ---- Verify
