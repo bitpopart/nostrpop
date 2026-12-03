@@ -10,7 +10,18 @@
   window.PopartCollections = { render: render };
   if (window.POPART_DEMO_COLLECTIONS) { render(window.POPART_DEMO_COLLECTIONS); return; }
   if (!window.fetch) return;
-  fetch("/api/collections").then(function (r) { return r.ok ? r.json() : []; }).then(render).catch(function () {});
+  fetch("/api/collections").then(function (r) { return r.ok ? r.json() : []; }).then(fillToons).then(render).catch(function () {});
+
+  // Once POPtoons collections have been imported, show any that are still missing from the saved list.
+  function fillToons(list) {
+    return fetch("/assets/poptoons-collections.json").then(function (r) { return r.ok ? r.json() : []; }).then(function (toons) {
+      function saved(t) { return list.some(function (c) { return c.id === t.id || (c.slug || c.id) === t.id; }); }
+      if (!toons.some(saved)) return list;
+      return list.concat(toons.filter(function (t) { return !saved(t); }).map(function (t) {
+        return { id: t.id, slug: t.id, name: t.name, text: t.text, cards: t.cards || [], _src: t.thumb, _hdrSrc: t.hdr };
+      }));
+    }).catch(function () { return list; });
+  }
 
   var demo = !!window.POPART_DEMO_BASE;
   function url(c) { return "/collections/" + (c.slug || c.id); }
@@ -29,7 +40,7 @@
     var t = thumb(c);
     if (t) { var im = document.createElement("img"); im.src = t; im.alt = ""; im.loading = "lazy"; b.appendChild(im); }
     var info = el("span", "coll-info"); info.appendChild(el("strong", "", c.name));
-    var n = count(c); info.appendChild(el("small", "", n + (n === 1 ? " item" : " items")));
+    var n = count(c); if (n || !c._hdrSrc) info.appendChild(el("small", "", n + (n === 1 ? " item" : " items")));
     if (c.text) info.appendChild(el("em", "", c.text));
     b.appendChild(info);
     return b;
@@ -133,7 +144,8 @@
             var h1 = ph && ph.querySelector("h1"); if (h1) h1.textContent = c.name;
             if (lead) { lead.textContent = c.text || ""; lead.hidden = !c.text; }
             document.title = c.name + " | POPART.love";
-            if (c.hdr && ph) { ph.classList.add("has-img"); ph.style.setProperty("--head-img", 'url("/api/event-image?id=h-' + encodeURIComponent(c.id) + "&v=" + (c.himv || 0) + '")'); }
+            var head = c._hdrSrc || (c.hdr ? "/api/event-image?id=h-" + encodeURIComponent(c.id) + "&v=" + (c.himv || 0) : "");
+            if (head && ph) { ph.classList.add("has-img"); ph.style.setProperty("--head-img", 'url("' + head + '")'); }
             showDetail(list, true);
             var back = el("p", "coll-back"); var a = el("a", "btn ghost", "All collections"); a.href = "/collections/"; back.appendChild(a); box.appendChild(back);
           } else {
