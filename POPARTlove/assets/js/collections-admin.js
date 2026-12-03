@@ -94,7 +94,26 @@
     var box = el("div", "ev-list"); root.appendChild(box);
 
     function changed() { listeners.forEach(function (f) { f(); }); }
-    function mark() { dirty = true; say(msg, "You have unsaved changes. Press Save collections.", false); changed(); }
+    // every add, edit and delete is saved straight away; the button only appears when a save failed
+    var version = 0, running = null, loaded = false;
+    saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
+    function doSave() {
+      if (!loaded) { say(msg, "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
+      if (running) return running;
+      var v = version; say(msg, "Saving...", false);
+      running = api.save(list).then(function (saved) {
+        running = null;
+        if (v !== version) return doSave();
+        list = saved; dirty = false; saveBtn.hidden = true; draw(); say(msg, "Saved. The site shows the changes within a minute."); changed();
+      }, function (err) {
+        running = null; saveBtn.hidden = false;
+        say(msg, "Could not save the collections" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
+        throw err;
+      });
+      return running;
+    }
+    saveBtn.addEventListener("click", function () { doSave().catch(function () {}); });
+    function mark() { dirty = true; version++; changed(); }
     function showPreview(src) { preview.hidden = !src; if (src) preview.src = src; drop.hidden = !src; }
     function showHPreview(src) { hprev.hidden = !src; if (src) hprev.src = src; hdrop.hidden = !src; }
     function reset() { editing = null; pending = null; pendingH = null; showHPreview(""); form.reset(); [checks, sChecks, pChecks, fChecks, mChecks].forEach(function (m) { Object.keys(m).forEach(function (k) { m[k].checked = false; }); }); preview.hidden = true; drop.hidden = true; cancel.hidden = true; add.textContent = "Add collection"; h3.textContent = "Add a collection"; }
@@ -165,14 +184,8 @@
       });
     }
 
-    function doSave() {
-      say(msg, "Saving...", false);
-      return api.save(list).then(function (saved) { list = saved; dirty = false; draw(); changed(); say(msg, "Saved " + list.length + (list.length === 1 ? " collection." : " collections.") + " The site shows them within a minute."); })
-        .catch(function (e) { var hint = e && /HTTP 40[45]/.test(e.message) ? " This usually means the site's worker on Cloudflare has not been updated to the latest version yet." : ""; say(msg, "Could not save the collections (" + (e && e.message ? e.message : "unknown error") + ")." + hint + " Your changes are still here, press Save collections to try again.", true); throw e; });
-    }
-    saveBtn.addEventListener("click", function () { doSave().catch(function () {}); });
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-    api.load().then(function (l) { list = l; draw(); changed(); }).catch(function () { list = []; draw(); say(msg, "Could not load the collections.", true); });
+    api.load().then(function (l) { list = l; loaded = true; draw(); changed(); }).catch(function () { list = []; draw(); say(msg, "Could not load the collections.", true); });
 
     return {
       list: function () { return list; },
@@ -182,7 +195,7 @@
         var c = list.filter(function (x) { return x.id === id; })[0]; if (!c) return;
         var i = c.cards.indexOf(file);
         if (on && i < 0) c.cards.push(file); else if (!on && i > -1) c.cards.splice(i, 1);
-        dirty = true; say(msg, "You have unsaved changes. Press Save collections.", false); draw();
+        dirty = true; version++; draw();
       },
       importMany: function (items) {
         var added = 0;
@@ -193,7 +206,7 @@
           list.push(c); added++;
         });
         if (!added) return Promise.resolve(0);
-        dirty = true; draw(); changed();
+        dirty = true; version++; draw(); changed();
         return doSave().then(function () { return added; });
       },
       hasRef: function (id, kind, item) { var c = list.filter(function (x) { return x.id === id; })[0]; return !!c && (c[kind] || []).indexOf(item) > -1; },
@@ -201,7 +214,7 @@
         var c = list.filter(function (x) { return x.id === id; })[0]; if (!c) return;
         var arr = c[kind] = c[kind] || [], i = arr.indexOf(item);
         if (on && i < 0) arr.push(item); else if (!on && i > -1) arr.splice(i, 1);
-        dirty = true; say(msg, "You have unsaved changes. Press Save collections.", false); draw();
+        dirty = true; version++; draw();
       },
       refresh: function () { buildPicks(); },
       onChange: function (f) { listeners.push(f); },

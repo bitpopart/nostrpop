@@ -57,7 +57,26 @@
 
     var box = el("div", "ev-list"); root.appendChild(box);
 
-    function mark(d) { dirty = d; if (d) say(msg, "You have unsaved changes. Press Save events.", false); }
+    // every add, edit and delete is saved straight away; the button only appears when a save failed
+    var version = 0, running = null, loaded = false;
+    saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
+    function doSave() {
+      if (!loaded) { say(msg, "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
+      if (running) return running;
+      var v = version; say(msg, "Saving...", false);
+      running = api.save(list).then(function (saved) {
+        running = null;
+        if (v !== version) return doSave();
+        list = saved; dirty = false; saveBtn.hidden = true; draw(); say(msg, "Saved. The PopUp page shows the changes within a minute.");
+      }, function (err) {
+        running = null; saveBtn.hidden = false;
+        say(msg, "Could not save the events" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
+        throw err;
+      });
+      return running;
+    }
+    saveBtn.addEventListener("click", function () { doSave().catch(function () {}); });
+    function mark(d) { dirty = d; if (d) { version++; doSave().catch(function () {}); } }
     var pending = null; // { b64 } | { clear: true } | null
     function resetForm() {
       editing = null; pending = null; form.reset(); preview.hidden = true; drop.hidden = true; cancel.hidden = true;
@@ -122,15 +141,9 @@
       });
     }
 
-    saveBtn.addEventListener("click", function () {
-      say(msg, "Saving...", false);
-      api.save(list).then(function (saved) {
-        list = saved; dirty = false; draw(); say(msg, "Saved. The PopUp page shows the changes within a minute.");
-      }).catch(function () { say(msg, "Could not save. Check the dates and links, or try signing again.", true); });
-    });
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
-    api.load().then(function (l) { list = l; draw(); }).catch(function () { list = []; draw(); say(msg, "Could not load the events.", true); });
+    api.load().then(function (l) { list = l; loaded = true; draw(); }).catch(function () { list = []; draw(); say(msg, "Could not load the events.", true); });
   }
   window.PopartEventsAdmin = { mount: mount };
 })();

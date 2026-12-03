@@ -54,7 +54,26 @@
     actions.appendChild(add); actions.appendChild(cancel); form.appendChild(actions); root.appendChild(form);
     var box = el("div", "ev-list"); root.appendChild(box);
 
-    function mark() { dirty = true; say(msg, "You have unsaved changes. Press Save news.", false); }
+    // every add, edit and delete is saved straight away; the button only appears when a save failed
+    var version = 0, running = null, loaded = false;
+    saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
+    function doSave() {
+      if (!loaded) { say(msg, "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
+      if (running) return running;
+      var v = version; say(msg, "Saving...", false);
+      running = api.save(list).then(function (saved) {
+        running = null;
+        if (v !== version) return doSave();
+        list = saved; dirty = false; saveBtn.hidden = true; draw(); say(msg, "Saved. The News page and the home page show the changes within a minute.");
+      }, function (err) {
+        running = null; saveBtn.hidden = false;
+        say(msg, "Could not save the news" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
+        throw err;
+      });
+      return running;
+    }
+    saveBtn.addEventListener("click", function () { doSave().catch(function () {}); });
+    function mark() { dirty = true; version++; doSave().catch(function () {}); }
     function showPreview(src) { preview.hidden = !src; if (src) preview.src = src; drop.hidden = !src; }
     function reset() { editing = null; pending = null; form.reset(); date.value = today(); preview.hidden = true; drop.hidden = true; cancel.hidden = true; add.textContent = "Add news"; h3.textContent = "Add a news item"; }
     file.addEventListener("change", function () {
@@ -79,7 +98,7 @@
       box.innerHTML = "";
       list.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
       box.appendChild(el("h3", "", "News items (" + list.length + ")"));
-      if (!list.length) box.appendChild(el("p", "notice", "No news added yet. The starter news shows on the site until you save your first item."));
+      if (!list.length) box.appendChild(el("p", "notice", "No news added yet. The starter news shows on the site until you add your first item."));
       list.forEach(function (n) {
         var row = el("div", "ev-row"), src = imgSrc(n);
         if (src) { var th = document.createElement("img"); th.src = src; th.alt = ""; th.className = "ev-thumb"; row.appendChild(th); }
@@ -101,13 +120,8 @@
       });
     }
 
-    saveBtn.addEventListener("click", function () {
-      say(msg, "Saving...", false);
-      api.save(list).then(function (saved) { list = saved; dirty = false; draw(); say(msg, "Saved. The News page and the home page show the changes within a minute."); })
-        .catch(function () { say(msg, "Could not save. Try signing again.", true); });
-    });
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-    api.load().then(function (l) { list = l; draw(); }).catch(function () { list = []; draw(); say(msg, "Could not load the news.", true); });
+    api.load().then(function (l) { list = l; loaded = true; draw(); }).catch(function () { list = []; draw(); say(msg, "Could not load the news.", true); });
   }
   window.PopartNewsAdmin = { mount: mount };
 })();

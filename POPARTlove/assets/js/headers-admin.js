@@ -45,13 +45,13 @@
         showPrev();
         file.addEventListener("change", function () {
           if (!file.files[0]) return;
-          shrink(file.files[0]).then(function (b) { st.b64 = b; st.img = true; showPrev(); say(msg, "Picture ready for " + pg.name + ". Press Save headers.", false); })
+          shrink(file.files[0]).then(function (b) { st.b64 = b; st.img = true; showPrev(); doSave(); })
             .catch(function (e) { say(msg, e.message === "big" ? "That picture is too big, use a smaller one." : "That file is not a picture.", true); });
         });
         var rm = el("button", "btn ghost", "Remove picture"); rm.type = "button";
-        rm.addEventListener("click", function () { st.b64 = null; st.img = false; file.value = ""; showPrev(); });
+        rm.addEventListener("click", function () { st.b64 = null; st.img = false; file.value = ""; showPrev(); doSave(); });
         var rs = el("button", "btn ghost", "Back to original"); rs.type = "button";
-        rs.addEventListener("click", function () { title.value = pg.title; text.value = pg.text; st.b64 = null; st.img = false; file.value = ""; showPrev(); });
+        rs.addEventListener("click", function () { title.value = pg.title; text.value = pg.text; st.b64 = null; st.img = false; file.value = ""; showPrev(); doSave(); });
         row.appendChild(field("Title", title)); row.appendChild(field("Line under the title", text));
         row.appendChild(field("Header picture (wide, optional)", file)); row.appendChild(prev);
         var acts = el("div", "form-actions"); acts.appendChild(rm); acts.appendChild(rs); row.appendChild(acts);
@@ -61,20 +61,29 @@
       });
     }
 
-    saveBtn.addEventListener("click", async function () {
-      saveBtn.disabled = true; say(msg, "Saving...", false);
+    // changes are saved straight away; the button only appears when a save failed
+    var again = false, busy = false;
+    saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
+    async function doSave() {
+      if (busy) { again = true; return; }
+      busy = true; say(msg, "Saving...", false);
       try {
-        var out = {};
-        for (var i = 0; i < rows.length; i++) {
-          var st = rows[i], v = st.read();
-          if (st.b64) { await api.putImage(st.key, st.b64); st.imv = Date.now(); st.b64 = null; }
-          if (v.title || v.text || st.img) out[st.key] = { title: v.title, text: v.text, img: st.img, imv: st.imv };
-        }
-        await api.save(out);
-        say(msg, "Saved. The pages show the new headers within a minute.", false);
-      } catch (e) { say(msg, "Could not save (" + (e && e.message ? e.message : "error") + ").", true); }
-      saveBtn.disabled = false;
-    });
+        do {
+          again = false;
+          var out = {};
+          for (var i = 0; i < rows.length; i++) {
+            var st = rows[i], v = st.read(), b = st.b64;
+            if (b) { await api.putImage(st.key, b); st.imv = Date.now(); if (st.b64 === b) st.b64 = null; }
+            if (v.title || v.text || st.img) out[st.key] = { title: v.title, text: v.text, img: st.img, imv: st.imv };
+          }
+          await api.save(out);
+        } while (again);
+        saveBtn.hidden = true; say(msg, "Saved. The pages show the new headers within a minute.", false);
+      } catch (e) { saveBtn.hidden = false; say(msg, "Could not save (" + (e && e.message ? e.message : "error") + ").", true); }
+      busy = false;
+    }
+    saveBtn.addEventListener("click", doSave);
+    list.addEventListener("change", function (e) { if (e.target.type !== "file") doSave(); });
 
     Promise.all([api.pages(), api.load()]).then(function (r) { build(r[0], r[1] || {}); })
       .catch(function () { say(msg, "Could not load the pages.", true); });

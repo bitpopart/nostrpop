@@ -77,7 +77,26 @@
     actions.appendChild(add); actions.appendChild(cancel); form.appendChild(actions); root.appendChild(form);
     var box = el("div", "ev-list"); root.appendChild(box);
 
-    function mark() { dirty = true; say(msg, "You have unsaved changes. Press Save " + noun + ".", false); }
+    // every add, edit and delete is saved straight away; the button only appears when a save failed
+    var version = 0, running = null, loaded = false;
+    saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
+    function doSave() {
+      if (!loaded) { say(msg, "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
+      if (running) return running;
+      var v = version; say(msg, "Saving...", false);
+      running = api.save(list).then(function (saved) {
+        running = null;
+        if (v !== version) return doSave();
+        list = saved; dirty = false; saveBtn.hidden = true; draw(); say(msg, "Saved. The page shows the changes within a minute."); if (api.saved) api.saved(saved);
+      }, function (err) {
+        running = null; saveBtn.hidden = false;
+        say(msg, "Could not save the " + noun + "" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
+        throw err;
+      });
+      return running;
+    }
+    saveBtn.addEventListener("click", function () { doSave().catch(function () {}); });
+    function mark() { dirty = true; version++; doSave().catch(function () {}); }
     function resetForm() { editing = null; pending = null; pendingFile = null; dlInfo.textContent = ""; form.reset(); preview.hidden = true; drop.hidden = true; cancel.hidden = true; add.textContent = "Add " + one; h3.textContent = "Add a " + one; sel = {}; renderChips(); }
     function showPreview(src) { preview.hidden = !src; if (src) preview.src = src; drop.hidden = !src; }
     file.addEventListener("change", function () {
@@ -135,7 +154,7 @@
     function draw() {
       box.innerHTML = "";
       box.appendChild(el("h3", "", label + " (" + list.length + ")"));
-      if (!list.length) box.appendChild(el("p", "notice", free ? "Nothing here yet. Add your first free download." : "Nothing here yet. The draft designs show on the page until you add and save your first " + one + "."));
+      if (!list.length) box.appendChild(el("p", "notice", free ? "Nothing here yet. Add your first free download." : "Nothing here yet. The draft designs show on the page until you add your first " + one + "."));
       list.forEach(function (it) {
         var row = el("div", "ev-row"), src = imgSrc(it);
         if (src) { var th = document.createElement("img"); th.src = src; th.alt = ""; th.className = "ev-thumb"; row.appendChild(th); }
@@ -177,7 +196,7 @@
             api.codes(it.id, Number(n.value), Number(u.value)).then(function (codes) {
               out.value = codes.map(function (x) { return x.slice(0, 4) + "-" + x.slice(4, 8) + "-" + x.slice(8); }).join("\n"); out.hidden = false; out.select();
               say(cm, codes.length + " code(s) made. Copy them now and send one to each buyer. They are not shown again.", false);
-            }).catch(function () { say(cm, "Could not make codes. Save the item with its file first, then try again.", true); });
+            }).catch(function () { say(cm, "Could not make codes. Wait until the item is saved, then try again.", true); });
           });
           row.appendChild(btns); row.appendChild(panel); box.appendChild(row); return;
         }
@@ -185,14 +204,9 @@
       });
     }
 
-    saveBtn.addEventListener("click", function () {
-      say(msg, "Saving...", false);
-      api.save(list).then(function (saved) { list = saved; dirty = false; draw(); say(msg, "Saved. The page shows the changes within a minute."); if (api.saved) api.saved(saved); })
-        .catch(function () { say(msg, "Could not save. Check the link, or try signing again.", true); });
-    });
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
     renderChips();
-    api.load().then(function (l) { list = l; draw(); }).catch(function () { list = []; draw(); say(msg, "Could not load the list.", true); });
+    api.load().then(function (l) { list = l; loaded = true; draw(); }).catch(function () { list = []; draw(); say(msg, "Could not load the list.", true); });
     return { refresh: renderChips };
   }
   window.PopartCatalogAdmin = { mount: mount };

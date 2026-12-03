@@ -29,9 +29,10 @@
   function fresh(url) { return fetch(url + (url.indexOf("?") > -1 ? "&" : "?") + "_=" + Date.now(), { cache: "no-store" }); }
 
   async function render() {
+    var readOk = true;
     var results = await Promise.all([
       fetch("/assets/cards.json").then(function (r) { return r.json(); }),
-      fresh("/api/stock").then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; })
+      fresh("/api/stock").then(function (r) { if (!r.ok) readOk = false; return r.ok ? r.json() : {}; }).catch(function () { readOk = false; return {}; })
     ]);
     var baseCards = results[0];
     var saved = [];
@@ -43,8 +44,8 @@
     var registry = {};
     try {
       var rr = await fetch("/api/registry", { headers: { authorization: await authHeader("GET", "/api/registry", "") } });
-      if (rr.ok) registry = await rr.json();
-    } catch (e) {}
+      if (rr.ok) registry = await rr.json(); else readOk = false;
+    } catch (e) { readOk = false; }
     document.title = "Admin | POPART.love";
     var head = document.querySelector(".page-head");
     if (head) head.innerHTML = '<div class="container"><h1>Admin</h1><p>Cards, shop products, news, PopUp events, stickers, prints and free downloads.</p></div>';
@@ -91,7 +92,7 @@
     root.appendChild(headBox);
     window.PopartHeadersAdmin.mount(headBox, {
       pages: function () { return fetch("/assets/page-headers.json", { cache: "no-store" }).then(function (r) { return r.json(); }); },
-      load: function () { return fresh("/api/headers").then(function (r) { return r.ok ? r.json() : {}; }); },
+      load: function () { return fresh("/api/headers").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); },
       putImage: function (key, b64) { return signedPut("/api/event-image?id=g-" + encodeURIComponent(key), b64); },
       save: function (map) { return signedPut("/api/headers", JSON.stringify(map)); }
     });
@@ -131,7 +132,7 @@
           if (!res.ok) throw new Error("no");
           return (await res.json()).codes;
         },
-        load: function () { return fresh("/api/catalog?kind=" + kind).then(function (r) { return r.ok ? r.json() : []; }); },
+        load: function () { return fresh("/api/catalog?kind=" + kind).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); },
         save: async function (list) {
           var out = [];
           for (var i = 0; i < list.length; i++) {
@@ -145,11 +146,27 @@
         }
       });
     });
+    var lastCards = saved.filter(function (e) { return !e.removed; });
     var cardsCtl = window.PopartCardsAdmin.mount(cardsBox, {
       base: baseCards,
-      load: function () { return fresh("/api/cards").then(function (r) { return r.ok ? r.json() : []; }); },
+      load: function () { return fresh("/api/cards").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); },
       collections: function () { return coll; },
-      saved: async function () { try { if (coll.isDirty()) await coll.save(); } catch (e) {} render(); },
+      saved: async function (items) {
+        try { if (coll.isDirty()) await coll.save(); } catch (e) {}
+        // a deleted or hidden card only has to leave the table; a new or changed card rebuilds the page
+        var before = {}; lastCards.forEach(function (e) { before[e.file] = JSON.stringify(e); });
+        var now = items.filter(function (e) { return !e.removed; });
+        var rebuild = now.some(function (e) { return before[e.file] !== JSON.stringify(e); });
+        var gone = {}; items.forEach(function (e) { if (e.removed) gone[e.file] = 1; });
+        Object.keys(before).forEach(function (f) { if (!now.some(function (e) { return e.file === f; })) gone[f] = 1; });
+        lastCards = now.map(function (e) { return Object.assign({}, e); });
+        if (!rebuild) {
+          tbody.querySelectorAll("tr").forEach(function (tr) { if (gone[tr.getAttribute("data-card")]) tr.remove(); });
+          for (var i = cards.length - 1; i >= 0; i--) if (gone[cards[i].file]) cards.splice(i, 1);
+          return;
+        }
+        var y = window.scrollY; await render(); setTimeout(function () { window.scrollTo(0, y); }, 800);
+      },
       save: async function (list) {
         var out = [];
         for (var i = 0; i < list.length; i++) {
@@ -172,7 +189,7 @@
       prints: function () { return printList; },
       cards: function () { return cards; },
       thumbOf: thumbOf,
-      load: function () { return fresh("/api/collections").then(function (r) { return r.ok ? r.json() : []; }); },
+      load: function () { return fresh("/api/collections").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); },
       save: async function (list) {
         var out = [];
         for (var i = 0; i < list.length; i++) {
@@ -222,7 +239,7 @@
         all.forEach(function (c) {
           var l = document.createElement("label"); l.className = "coll-chip";
           var cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = coll.has(c.id, file);
-          cb.addEventListener("change", function () { coll.toggle(c.id, file, cb.checked); });
+          cb.addEventListener("change", function () { coll.toggle(c.id, file, cb.checked); coll.save().catch(function () {}); });
           l.appendChild(cb); l.appendChild(document.createTextNode(" " + c.name)); cell.appendChild(l);
         });
       });
@@ -232,7 +249,7 @@
     cardsCtl.refresh();
     fillCollCells();
     window.PopartNewsAdmin.mount(newsBox, {
-      load: function () { return fresh("/api/news").then(function (r) { return r.ok ? r.json() : []; }); },
+      load: function () { return fresh("/api/news").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); },
       save: async function (list) {
         var out = [];
         for (var i = 0; i < list.length; i++) {
@@ -245,7 +262,7 @@
       }
     });
     window.PopartEventsAdmin.mount(evBox, {
-      load: function () { return fresh("/api/events").then(function (r) { return r.ok ? r.json() : []; }); },
+      load: function () { return fresh("/api/events").then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); }); },
       save: async function (list) {
         var out = [];
         for (var i = 0; i < list.length; i++) {
@@ -268,7 +285,12 @@
       bt.addEventListener("click", function () { j[1].scrollIntoView({ behavior: "smooth", block: "start" }); });
       jbar.appendChild(bt);
     });
-    document.getElementById("admin-save").addEventListener("click", async function () {
+    var stockBtn = document.getElementById("admin-save"), stockBusy = false, stockAgain = false;
+    stockBtn.textContent = "Try saving again"; stockBtn.hidden = true;
+    async function saveStock() {
+      if (!readOk) { say(saveMsg, "The saved stock could not be read, so nothing was saved. Reload the admin and try again.", true); return; }
+      if (stockBusy) { stockAgain = true; return; }
+      stockBusy = true; stockAgain = false; say(saveMsg, "Saving...");
       var data = {};
       tbody.querySelectorAll("tr").forEach(function (tr) {
         var v = tr.querySelector("input[type=number]").value.trim();
@@ -280,13 +302,18 @@
       var body = JSON.stringify(data);
       try {
         var res = await fetch("/api/stock", { method: "PUT", headers: { "content-type": "application/json", authorization: await authHeader("PUT", "/api/stock", body) }, body: body });
+        stockBtn.hidden = res.ok;
         if (res.ok) {
-          if (coll.isDirty()) { try { await coll.save(); } catch (e) { say(saveMsg, "Stock saved, but the collections could not be saved.", true); return; } }
+          if (coll.isDirty()) { try { await coll.save(); } catch (e) { say(saveMsg, "Stock saved, but the collections could not be saved.", true); stockBusy = false; return; } }
           say(saveMsg, "Saved. The site shows the changes within a minute.");
         }
         else say(saveMsg, "Could not save. Check the numbers and that the shop link starts with https:// and sold serials look like 1-5, 7, and the price is a number like 5 or 7.50.", true);
-      } catch (e) { say(saveMsg, "Signing was cancelled or failed.", true); }
-    });
+      } catch (e) { stockBtn.hidden = false; say(saveMsg, "Signing was cancelled or failed.", true); }
+      stockBusy = false;
+      if (stockAgain) saveStock();
+    }
+    stockBtn.addEventListener("click", saveStock);
+    tbody.addEventListener("change", function (e) { if (!e.target.closest(".coll-cell")) saveStock(); });
   }
 
   var started = false, known = false;

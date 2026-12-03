@@ -76,7 +76,26 @@
     actions.appendChild(add); actions.appendChild(cancel); form.appendChild(actions); root.appendChild(form);
     var box = el("div", "ev-list"); root.appendChild(box);
 
-    function mark() { dirty = true; say(msg, "You have unsaved changes. Press Save cards.", false); }
+    // every add, edit and delete is saved straight away; the button only appears when a save failed
+    var version = 0, running = null, loaded = false;
+    saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
+    function doSave() {
+      if (!loaded) { say(msg, "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
+      if (running) return running;
+      var v = version; say(msg, "Saving...", false);
+      running = api.save(extra).then(function (saved) {
+        running = null;
+        if (v !== version) return doSave();
+        extra = saved; dirty = false; saveBtn.hidden = true; draw(); say(msg, "Saved. The Cards page shows the changes within a minute."); say(fmsg, "Saved.", false); if (api.saved) api.saved(saved);
+      }, function (err) {
+        running = null; saveBtn.hidden = false;
+        say(msg, "Could not save the cards" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
+        throw err;
+      });
+      return running;
+    }
+    saveBtn.addEventListener("click", function () { doSave().catch(function () {}); });
+    function mark() { dirty = true; version++; doSave().catch(function () { say(fmsg, msg.textContent, true); }); }
     function reset() { editing = null; pf = pb = null; form.reset(); fileId.disabled = false; pvF.hidden = pvB.hidden = true; cancel.hidden = true; add.textContent = "Add card"; h3.textContent = "Add a card"; sel = {}; renderChips(); }
     function pick(inp, pv, which) {
       inp.addEventListener("change", function () {
@@ -117,7 +136,6 @@
       var cc = api.collections ? api.collections() : null;
       if (cc) cc.list().forEach(function (c) { var want = !!sel[c.id]; if (cc.has(c.id, id) !== want) cc.toggle(c.id, id, want); });
       reset(); mark(); draw();
-      saveBtn.click();
     });
 
     function deleteButton(c) {
@@ -167,15 +185,9 @@
       });
     }
 
-    saveBtn.addEventListener("click", function () {
-      function note(t, bad) { say(msg, t, bad); say(fmsg, t, bad); }
-      note("Saving...", false);
-      api.save(extra).then(function (saved) { extra = saved; dirty = false; draw(); note("Saved. The Cards page shows the changes within a minute."); if (api.saved) api.saved(); })
-        .catch(function (err) { note("Could not save the card" + (err && err.message ? " (" + err.message + ")" : "") + ". Try signing in again, or check that the worker is deployed.", true); });
-    });
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
     renderChips();
-    api.load().then(function (l) { extra = l; draw(); }).catch(function () { extra = []; draw(); say(msg, "Could not load the saved changes.", true); });
+    api.load().then(function (l) { extra = l; loaded = true; draw(); }).catch(function () { extra = []; draw(); say(msg, "Could not load the saved changes.", true); });
     return { refresh: renderChips };
   }
   window.PopartCardsAdmin = { mount: mount };
