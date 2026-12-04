@@ -1,11 +1,11 @@
 {
- "latest": "1.0.8",
+ "latest": "1.0.9",
  "versions": {
-  "1.0.8": {
-   "version": "1.0.8",
+  "1.0.9": {
+   "version": "1.0.9",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Fix: after joining Wi-Fi the box no longer replays old zaps or blocks the buttons while the clock is set.",
+   "notes": "Hold BOOT on a home page to open Settings. Zap receipts are logged in the device log. One more relay (ditto).",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5224000,
-     "sha256": "2ea063f8d1851cc52526c1220237bba3abf3a96081ad5ffe54389681cdf77d6d"
+     "size": 5224432,
+     "sha256": "461271cfde70fac52534634495f317a75b8c5b0081a879c4b043ab688c368e81"
     }
    ]
   }
