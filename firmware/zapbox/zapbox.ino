@@ -65,7 +65,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 4
-#define FW_VERSION "1.0.7"
+#define FW_VERSION "1.0.8"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -308,7 +308,7 @@ static bool seenBefore(uint64_t k) {
 
 static void sendReq(size_t i) {
   char req[220];
-  uint32_t since = lastEventTs ? lastEventTs + 1 : (bootTs ? bootTs : (uint32_t)time(nullptr));
+  uint32_t since = lastEventTs ? lastEventTs + 1 : bootTs;
   snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"since\":%lu}]", myHex, (unsigned long)since);
   ws[i].sendTXT(req);
 }
@@ -322,7 +322,7 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
   const char *id = ev["id"];
   if (!id || seenBefore(hex16_key(id))) return;
   uint32_t created = ev["created_at"] | 0;
-  if (bootTs && created + 120 < bootTs) return;  // ignore replays from before we started
+  if (!bootTs || created + 120 < bootTs) return;  // ignore replays from before we started
 
   const char *bolt11 = nullptr, *desc = nullptr;
   bool forMe = false;
@@ -463,12 +463,18 @@ static void enter(State s) {
   px_full();
 }
 
+// The relays are only contacted once the clock is set. Without a clock the box cannot tell new zaps from old ones,
+// and the relays would replay the whole history. The clock is asked for here and checked in relaysTick().
+static bool timeAsked = false;
 static void startRelays() {
-  if (relaysStarted) return;
-  relaysStarted = true;
+  if (timeAsked) return;
+  timeAsked = true;
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
-  for (int i = 0; i < 40 && time(nullptr) < 1700000000; i++) delay(250);
-  bootTs = (time(nullptr) > 1700000000) ? (uint32_t)time(nullptr) : 0;
+}
+static void relaysTick() {
+  if (!timeAsked || relaysStarted || time(nullptr) < 1700000000) return;
+  relaysStarted = true;
+  bootTs = (uint32_t)time(nullptr);
   for (size_t i = 0; i < NUM_RELAYS; i++) {
     ws[i].onEvent([i](WStype_t t, uint8_t *p, size_t l) { onWs(i, t, p, l); });
     ws[i].beginSSL(RELAYS[i], 443, "/");
@@ -647,7 +653,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.7 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.8 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -713,12 +719,13 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.7 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.8 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
   portalLoop();
   webLoop();
+  relaysTick();
   if (webChanged) { webChanged = false; npub_to_hex(settings.npub, myHex); settingsSave(); applySettings(); if (!screenAsleep) setBrightnessSafe(state == S_ZAP ? ACTIVE_BRIGHTNESS : settings.bright); px_full(); }
   if (webWantTest) { webWantTest = false; testZap(); }
   if (webWantWifi) { webWantWifi = false; delay(300); enterWifiSetup(); }
@@ -783,7 +790,7 @@ void loop() {
   if ((state == S_HOME || state == S_TRYZAP || state == S_MENU) && qTail != qHead) startZap();
 
   // Wi-Fi watchdog once running
-  if (relaysStarted && state != S_SETUP && WiFi.status() != WL_CONNECTED && now - lastWifiTry > 15000) {
+  if ((relaysStarted || timeAsked) && state != S_SETUP && WiFi.status() != WL_CONNECTED && now - lastWifiTry > 15000) {
     lastWifiTry = now;
     WiFi.disconnect();
     WiFi.begin(settings.ssid, settings.pass);
