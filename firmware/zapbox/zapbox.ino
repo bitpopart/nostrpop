@@ -65,7 +65,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 4
-#define FW_VERSION "1.0.8"
+#define FW_VERSION "1.0.9"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -320,9 +320,11 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
   JsonObject ev = doc[2];
   if (!ev || (int)ev["kind"] != 9735) return;
   const char *id = ev["id"];
-  if (!id || seenBefore(hex16_key(id))) return;
+  if (!id) return;
+  if (seenBefore(hex16_key(id))) return;
+  Serial.printf("zap receipt from relay %u\n", (unsigned)i);
   uint32_t created = ev["created_at"] | 0;
-  if (!bootTs || created + 120 < bootTs) return;  // ignore replays from before we started
+  if (!bootTs || created + 120 < bootTs) { Serial.printf("zap receipt ignored: older than the start of the box (%lu)\n", (unsigned long)created); return; }
 
   const char *bolt11 = nullptr, *desc = nullptr;
   bool forMe = false;
@@ -335,7 +337,7 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
     else if (!strcmp(k, "description")) desc = v;
     else if (!strcmp(k, "p") && !strcmp(v, myHex)) forMe = true;
   }
-  if (!forMe) return;
+  if (!forMe) { Serial.println("zap receipt ignored: not tagged with your npub"); return; }
 
   uint64_t msat = bolt11_msat(bolt11);
   char note[80] = {0};
@@ -359,7 +361,7 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
   strncpy(z.note, note, sizeof z.note - 1);
   z.note[sizeof z.note - 1] = 0;
   pushZap(z);
-  Serial.printf("zap via relay %u: %llu sats '%s'\n", (unsigned)i, (unsigned long long)z.sats, z.note);
+  Serial.printf("zap via relay %u: %llu sats, bolt11 %s, request %s, note '%s'\n", (unsigned)i, (unsigned long long)z.sats, bolt11 ? "yes" : "NO", desc ? "yes" : "NO", z.note);
 }
 
 static void onWs(size_t i, WStype_t type, uint8_t *payload, size_t length) {
@@ -653,7 +655,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.8 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.9 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -719,7 +721,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.8 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.9 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
@@ -744,10 +746,21 @@ void loop() {
     else if (held > 30) onKey(false);
   }
   keyWas = key;
-  if (digitalRead(PIN_BOOT) == LOW && millis() - lastBoot > 400) {
+  static uint32_t bootDown = 0;
+  static bool bootWas = false, bootLongDone = false;
+  bool bootKey = digitalRead(PIN_BOOT) == LOW;
+  if (bootKey && !bootWas) { bootDown = millis(); bootLongDone = false; }
+  if (bootKey && !bootLongDone && millis() - bootDown > 900) {  // hold BOOT: settings from any home page
+    bootLongDone = true;
+    lastActivity = millis();
+    if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); }
+    else if (state == S_HOME) enter(S_MENU);
+  }
+  if (!bootKey && bootWas && !bootLongDone && millis() - bootDown > 30 && millis() - lastBoot > 300) {
     lastBoot = millis();
     onBoot();
   }
+  bootWas = bootKey;
 
   // state logic
   uint32_t now = millis();

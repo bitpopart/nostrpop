@@ -18,6 +18,7 @@ static const char *RELAYS[] = {
   "relay.damus.io",
   "nos.lol",
   "relay.primal.net",
+  "relay.ditto.pub",
 };
 
 // ---- Character shown by default, an index into the 72 Zapicons (0 = Bit Eyes, 22 = Cat Ears, 45 = Bunny, 46 = Bear).
