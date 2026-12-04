@@ -536,6 +536,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
+  Serial.printf("\nZapBox 1.0.2 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -559,7 +560,13 @@ void setup() {
   PMU.enableALDO3();
   delay(100);
 
-  if (!gfx->begin()) Serial.println("display init failed");
+  bool gfxOk = gfx->begin();
+  if (!gfxOk) {
+    Serial.println("display init failed, retrying after a power cycle of the display rail");
+    PMU.disableALDO3(); delay(200); PMU.enableALDO3(); delay(200);
+    gfxOk = gfx->begin();
+  }
+  Serial.printf("pmu aldo3 %d %d mV, vbus %d mV, display %s\n", (int)PMU.isEnableALDO3(), (int)PMU.getALDO3Voltage(), (int)PMU.getVbusVoltage(), gfxOk ? "ok" : "FAILED");
   delay(20);
   gfx->fillScreen(0);
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
@@ -588,6 +595,11 @@ void setup() {
 }
 
 void loop() {
+  static uint32_t lastBeat = 0;
+  if (millis() - lastBeat > 2000) {
+    lastBeat = millis();
+    Serial.printf("[%lu s] ZapBox 1.0.2 alive, state %d, heap %u, wifi %d\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status());
+  }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
   portalLoop();
 

@@ -57,6 +57,13 @@ pre{margin:12px 0 0;padding:10px;background:#000;border:1px solid var(--line);bo
 </div>
 
 <div class="card">
+<h2>Device log</h2>
+<div>If the screen stays black, restart the board here and read what it reports. Copy the text and send it along.</div>
+<button class="go" id="mon">Restart and show device log</button> <button class="go" id="monstop" disabled>Stop</button> <button class="go" id="moncopy">Copy log</button>
+<pre id="devlog">Not started</pre>
+</div>
+
+<div class="card">
 <h2>Stuck?</h2>
 <ol><li>Unplug the cable, plug it back in and press Connect again.</li><li>If it still does not answer: hold BOOT, tap RESET, then let go of BOOT.</li><li>Close other tabs or programs that use the same USB port (Arduino IDE serial monitor, other flashers).</li></ol>
 <pre id="log">USB log</pre>
@@ -135,6 +142,39 @@ $('install').onclick=async()=>{
     status('Failed: '+e.message,'bad');log(e.stack||e.message);await closeAll(false);
   }
   busy=false;$('connect').disabled=false;$('install').disabled=true;
+};
+let mport=null,mreader=null,mrun=false;
+const dl=(t)=>{const e=$('devlog');e.textContent=(e.textContent+t).slice(-20000);e.scrollTop=e.scrollHeight};
+async function monStop(){
+  mrun=false;
+  try{if(mreader)await limit(mreader.cancel(),2000,'cancel')}catch(e){}
+  try{if(mport)await limit(mport.close(),3000,'close')}catch(e){}
+  mreader=null;mport=null;$('monstop').disabled=true;$('mon').disabled=false;
+}
+$('monstop').onclick=monStop;
+$('moncopy').onclick=async()=>{try{await navigator.clipboard.writeText($('devlog').textContent);$('moncopy').textContent='Copied'}catch(e){$('moncopy').textContent='Select the text and copy it'}setTimeout(()=>$('moncopy').textContent='Copy log',2500)};
+$('mon').onclick=async()=>{
+  if(busy)return;
+  await closeAll(false);
+  try{mport=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]})}catch(e){return}
+  $('devlog').textContent='';$('mon').disabled=true;$('monstop').disabled=false;
+  try{
+    await mport.open({baudRate:115200});
+    await mport.setSignals({dataTerminalReady:false,requestToSend:true});
+    await new Promise(r=>setTimeout(r,120));
+    await mport.setSignals({dataTerminalReady:false,requestToSend:false});
+    dl('[board restarted, waiting for output]\n');
+    mrun=true;const dec=new TextDecoder();
+    while(mrun&&mport.readable){
+      mreader=mport.readable.getReader();
+      try{for(;;){const {value,done}=await mreader.read();if(done)break;dl(dec.decode(value,{stream:true}))}}
+      catch(e){dl('\n[read error: '+e.message+']\n')}
+      finally{mreader.releaseLock()}
+      break;
+    }
+    dl('\n[log closed]\n');
+  }catch(e){dl('Could not open the board: '+e.message+'\n')}
+  await monStop();
 };
 </script>
 </body>
