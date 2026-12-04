@@ -8,12 +8,18 @@ import { useSeoMeta } from '@unhead/react';
  *
  * The page itself is a self-contained static site at /zapbox-app/index.html
  * (public/zapbox-app/). It runs in a same-origin, auto-height iframe, exactly
- * like /zapper. The USB flasher lives at /zapbox-app/flash/ and is opened as a
- * top-level page from the preview (Web Serial: Chrome, Edge or Opera on a
- * computer). The firmware source is in firmware/zapbox/, the compiled files in
+ * like /zapper. The USB flasher (/zapbox-app/flash/) is shown the same way at
+ * /zapbox/flash, so the site menu stays visible; opening the static flasher URL
+ * directly redirects there (Web Serial: Chrome, Edge or Opera on a computer). The firmware source is in firmware/zapbox/, the compiled files in
  * public/zapbox-app/firmware/<version>/ with their SHA-256 in versions.json.
  */
-export default function ZapBox() {
+export default function ZapBox({
+  src = '/zapbox-app/',
+  heading = 'ZapBox: a Nostr zap box',
+}: {
+  src?: string;
+  heading?: string;
+} = {}) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(900);
 
@@ -73,10 +79,11 @@ export default function ZapBox() {
 
   return (
     <div className="w-full" style={{ backgroundColor: '#050506' }}>
-      <h1 className="sr-only">ZapBox: a Nostr zap box</h1>
+      <h1 className="sr-only">{heading}</h1>
       <iframe
         ref={frameRef}
-        src="/zapbox-app/"
+        src={src}
+        allow="serial; usb"
         title="ZapBox — a Nostr zap box"
         className="w-full border-0 block"
         style={{ height }}

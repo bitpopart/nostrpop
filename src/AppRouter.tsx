@@ -193,6 +193,7 @@ export function AppRouter() {
         <Route path="/zapper" element={<Layout><Zapper /></Layout>} />
         {/* ZapBox — the Nostr zap box: screen preview and USB firmware flasher, inline under the site menu/footer */}
         <Route path="/zapbox" element={<Layout><ZapBox /></Layout>} />
+        <Route path="/zapbox/flash" element={<Layout><ZapBox src="/zapbox-app/flash/" heading="ZapBox firmware installer" /></Layout>} />
         {/* TriBe — black and white brand page with USB device flasher, inline under the site menu/footer */}
         <Route path="/tribe" element={<Layout><Tribe /></Layout>} />
         {/* Zapwall — Stream Road live channels & zap walls, inline under the site menu/footer */}
