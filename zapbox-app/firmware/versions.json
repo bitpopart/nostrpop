@@ -1,11 +1,11 @@
 {
- "latest": "1.0.1",
+ "latest": "1.0.2",
  "versions": {
-  "1.0.1": {
-   "version": "1.0.1",
+  "1.0.2": {
+   "version": "1.0.2",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Fixes a black screen after restart: display rail is power-cycled at start, and the image now declares 16 MB flash.",
+   "notes": "Adds startup messages and a status line for the device log in the flasher; display rail power-cycle at start.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5169440,
-     "sha256": "33bb380b62d78f6619dc8f249c01aea04c0d0ae3880d96246781fe8c9e0beaeb"
+     "size": 5169984,
+     "sha256": "490103d63a2e905ecbd3e44fd662cd8148eb21f0e4fb6c8cf866c089f47f7990"
     }
    ]
   }
