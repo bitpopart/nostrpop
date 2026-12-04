@@ -1,11 +1,11 @@
 {
- "latest": "1.0.3",
+ "latest": "1.0.4",
  "versions": {
-  "1.0.3": {
-   "version": "1.0.3",
+  "1.0.4": {
+   "version": "1.0.4",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Fixes the black screen: the display was created with height 0. Adds the Waveshare panel start commands.",
+   "notes": "Display bus at 40 MHz (80 MHz corrupted pictures), remembers Wi-Fi after setup, frame timing in the device log.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5170528,
-     "sha256": "6f9fa3db417f6b06364e627830468ad2f9010f6cd2aeb7179c37e64a53f54927"
+     "size": 5170768,
+     "sha256": "93873c211ecfae0f1b95cb181293e140c08562aed6902d68bc010bf371bde62b"
     }
    ]
   }

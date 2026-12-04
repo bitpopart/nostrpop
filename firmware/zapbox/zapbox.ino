@@ -108,8 +108,10 @@ struct Settings {
 };
 static Settings settings;
 
+static bool wifiSaved = false;  // true once the setup page stored a network name
 static void settingsLoad() {
   prefs.begin("zapbox", false);
+  wifiSaved = prefs.getString("ssid", "").length() > 0;
   strlcpy(settings.ssid, prefs.getString("ssid", WIFI_SSID).c_str(), sizeof settings.ssid);
   strlcpy(settings.pass, prefs.getString("pass", WIFI_PASS).c_str(), sizeof settings.pass);
   strlcpy(settings.npub, prefs.getString("npub", NPUB).c_str(), sizeof settings.npub);
@@ -559,7 +561,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.3 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.4 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -583,11 +585,11 @@ void setup() {
   PMU.enableALDO3();
   delay(100);
 
-  bool gfxOk = gfx->begin();
+  bool gfxOk = gfx->begin(40000000);
   if (!gfxOk) {
     Serial.println("display init failed, retrying after a power cycle of the display rail");
     PMU.disableALDO3(); delay(200); PMU.enableALDO3(); delay(200);
-    gfxOk = gfx->begin();
+    gfxOk = gfx->begin(40000000);
   }
   Serial.printf("panel %dx%d, pmu aldo3 %d %d mV, vbus %d mV, display %s\n", (int)gfx->width(), (int)gfx->height(), (int)PMU.isEnableALDO3(), (int)PMU.getALDO3Voltage(), (int)PMU.getVbusVoltage(), gfxOk ? "ok" : "FAILED");
   delay(20);
@@ -617,11 +619,13 @@ void setup() {
   enter(S_BOOT);
 }
 
+static uint32_t drawSumMs = 0, drawN = 0, drawMaxMs = 0;
 void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.3 alive, state %d, heap %u, wifi %d\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status());
+    Serial.printf("[%lu s] ZapBox 1.0.4 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
   portalLoop();
@@ -648,7 +652,8 @@ void loop() {
   switch (state) {
     case S_BOOT:
       if (now - stateSince > 2200) {
-        if (settings.onboarded) beginJoin();
+        // once a Wi-Fi network has been saved, always join it again, also when the first run screens were not finished
+        if (settings.onboarded || wifiSaved) beginJoin();
         else { enter(S_SETUP); portalStart(apName); }
       }
       break;
@@ -698,7 +703,11 @@ void loop() {
   // draw at a steady pace
   if (!screenAsleep && now - lastFrame >= FRAME_MS) {
     lastFrame = now;
+    uint32_t t0 = millis();
     drawFrame();
+    uint32_t dt = millis() - t0;
+    drawSumMs += dt; drawN++;
+    if (dt > drawMaxMs) drawMaxMs = dt;
     frame++;
   }
   delay(2);
