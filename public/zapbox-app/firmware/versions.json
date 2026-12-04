@@ -1,11 +1,11 @@
 {
- "latest": "1.0.19",
+ "latest": "1.0.20",
  "versions": {
-  "1.0.19": {
-   "version": "1.0.19",
+  "1.0.20": {
+   "version": "1.0.20",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "The QR screen shows the lightning address again for wallets, tap it to switch to the zap page QR for the camera. The row under your finger lights up on the Pay me screen and in Settings, and the chosen amount is shown while the invoice loads. Taps are easier to hit, a finger may move a little.",
+   "notes": "Touch fix: a held finger is no longer mistaken for several taps, so choosing an amount on Pay me no longer cancels itself. A touch on a dimmed screen now works at once. The Device log shows every touch with its raw and screen position.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5259504,
-     "sha256": "841a1ce5d92b4064e5fe1fadc01c2dfc9c6b1d5ecbdb51d18fa51c592f232ca4"
+     "size": 5259696,
+     "sha256": "2357a6ec48dbd2305e2ba04eea884c4fc8be339b4cfe1c055b150d19504ae9c2"
     }
    ]
   }

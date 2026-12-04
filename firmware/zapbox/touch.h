@@ -34,33 +34,37 @@ static void touchBegin() {
   Serial.printf("touch CST9220 %s\n", tpOk ? "found" : "NOT found");
 }
 
-// Reads the first finger. Returns true while a finger is down. Coordinates are mapped to the 480x480
-// screen: the panel reports them swapped, with the second axis mirrored (same as the Waveshare examples).
-static bool touchRead(int &sx, int &sy) {
-  if (!tpOk) return false;
+// Reads the first finger. Returns 1 while a finger is down (x and y are set), 0 when the chip reports that the
+// finger lifted, and -1 when there is no new frame yet. The chip only has a new frame every few milliseconds, and
+// "nothing new" must not be mistaken for "finger lifted". Coordinates are mapped to the 480x480 screen: the panel
+// reports them swapped, with the second axis mirrored (same as the Waveshare examples).
+static int touchRead(int &sx, int &sy, int &rawX, int &rawY) {
+  if (!tpOk) return -1;
   uint8_t b[15] = {0};
   Wire.beginTransmission(TP_ADDR);
   Wire.write((uint8_t)0xD0);
   Wire.write((uint8_t)0x00);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom((uint8_t)TP_ADDR, (uint8_t)sizeof b) != sizeof b) return false;
+  if (Wire.endTransmission(false) != 0) return -1;
+  if (Wire.requestFrom((uint8_t)TP_ADDR, (uint8_t)sizeof b) != sizeof b) return -1;
   for (size_t i = 0; i < sizeof b; i++) b[i] = Wire.read();
   Wire.beginTransmission(TP_ADDR);  // acknowledge the frame
   Wire.write((uint8_t)0xD0);
   Wire.write((uint8_t)0x00);
   Wire.write((uint8_t)TP_ACK);
   Wire.endTransmission();
-  if (b[0] == TP_ACK || b[6] != TP_ACK || b[0] == 0x00) return false;
+  if (b[0] == TP_ACK || b[6] != TP_ACK) return -1;  // no new frame
   uint8_t n = b[5] & 0x7F;
-  if (n == 0 || n > 2) return false;
-  if ((b[0] & 0x0F) != 0x06) return false;  // 6 = finger down
-  int rawX = (b[1] << 4) | (b[3] >> 4);
-  int rawY = (b[2] << 4) | (b[3] & 0x0F);
+  if (b[0] == 0x00 || n == 0 || n > 2) return 0;
+  if ((b[0] & 0x0F) != 0x06) return 0;  // anything but 6 (finger down) means the finger is up
+  rawX = (b[1] << 4) | (b[3] >> 4);
+  rawY = (b[2] << 4) | (b[3] & 0x0F);
   sx = rawY;
   sy = 479 - rawX;
-  if (sx < 0) sx = 0; if (sx > 479) sx = 479;
-  if (sy < 0) sy = 0; if (sy > 479) sy = 479;
-  return true;
+  if (sx < 0) sx = 0;
+  if (sx > 479) sx = 479;
+  if (sy < 0) sy = 0;
+  if (sy > 479) sy = 479;
+  return 1;
 }
 
 static bool touchHeld = false;  // a finger is on the screen right now
@@ -68,28 +72,35 @@ static int touchX = 0, touchY = 0;  // where it is
 
 // Call from loop(). Returns a gesture once, when the finger is lifted.
 static TouchGesture touchPoll() {
-  static uint32_t lastPoll = 0, t0 = 0;
+  static uint32_t lastPoll = 0, t0 = 0, lastSeen = 0, quietUntil = 0;
   static bool down = false;
-  static int x0 = 0, y0 = 0, lx = 0, ly = 0, miss = 0;
+  static int x0 = 0, y0 = 0, lx = 0, ly = 0;
   uint32_t now = millis();
   if (now - lastPoll < TP_POLL_MS) return TG_NONE;
   lastPoll = now;
-  int x, y;
-  if (touchRead(x, y)) {
-    miss = 0;
-    if (!down) { down = true; t0 = now; x0 = x; y0 = y; }
+  int x = 0, y = 0, rx = 0, ry = 0;
+  int r = touchRead(x, y, rx, ry);
+  if (r == 1) {
+    if (!down) {
+      if (now < quietUntil) return TG_NONE;  // right after a touch, ignore echoes of the same finger
+      down = true; t0 = now; x0 = x; y0 = y;
+      Serial.printf("touch down: raw %d,%d -> screen %d,%d\n", rx, ry, x, y);
+    }
     lx = x; ly = y;
+    lastSeen = now;
     touchX = x; touchY = y;
     touchHeld = true;
     return TG_NONE;
   }
   if (!down) { touchHeld = false; return TG_NONE; }
-  if (++miss < 3) return TG_NONE;  // ignore single dropped frames
+  // lifted: the chip says so, or no finger frame has come for a while
+  if (!(r == 0 || now - lastSeen > 120)) return TG_NONE;
   down = false;
   touchHeld = false;
+  quietUntil = now + 150;
   int dx = lx - x0, dy = ly - y0;
   int adx = abs(dx), ady = abs(dy);
-  uint32_t dur = now - t0;
+  uint32_t dur = lastSeen - t0;
   Serial.printf("touch gesture: from %d,%d to %d,%d in %u ms\n", x0, y0, lx, ly, (unsigned)dur);
   if (adx >= TP_SWIPE_MIN && adx >= TP_SWIPE_RATIO * ady && dur <= TP_SWIPE_MAX_MS) return dx < 0 ? TG_SWIPE_LEFT : TG_SWIPE_RIGHT;
   if (ady >= TP_SWIPE_MIN && ady >= TP_SWIPE_RATIO * adx && dur <= TP_SWIPE_MAX_MS) return dy > 0 ? TG_SWIPE_DOWN : TG_SWIPE_UP;

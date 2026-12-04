@@ -68,7 +68,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 6
-#define FW_VERSION "1.0.19"
+#define FW_VERSION "1.0.20"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -541,13 +541,15 @@ static uint8_t dimLevel() {
   int b = settings.bright / 5;
   return (uint8_t)(b < 6 ? 6 : (b > 40 ? 40 : b));
 }
-// brings the screen back from dim or off, returns true if it was dim or off
+// brings the screen back from dim or off. Returns true only when it was off (black): that touch or key press is
+// used up by waking. A dimmed screen is still readable, so the touch counts as a normal one.
 static bool wakeScreen() {
-  bool was = screenAsleep || screenDim;
+  bool wasOff = screenAsleep, wasDim = screenDim;
   screenAsleep = false;
   screenDim = false;
-  if (was) { setBrightnessSafe(settings.bright); px_full(); }
-  return was;
+  if (wasOff || wasDim) setBrightnessSafe(settings.bright);
+  if (wasOff) px_full();
+  return wasOff;
 }
 
 struct QrCtx { QRCode qr; uint8_t buf[330]; };
@@ -614,6 +616,7 @@ static void relaysHold(bool hold) {
 }
 static int payStage = 0;  // 0 choose an amount, 1 getting the invoice, 2 invoice on screen, 3 failed
 static bool payQrDrawn = false;
+static uint32_t payStageAt = 0;  // when the pay stage last changed
 static const uint32_t PAY_AMOUNTS[4] = {21, 100, 1000, 5000};
 static void payClose() {
   payCancel = true;
@@ -708,6 +711,7 @@ static void payChoose(uint32_t sats) {
   relaysHold(true);
   if (!payBegin(settings.addr, sats)) { strlcpy(payErr, "Busy, try again", sizeof payErr); payStage = 3; }
   else payStage = 1;
+  payStageAt = millis();
   px_full();
 }
 static void payBack() {  // from the waiting, invoice and error screens back to the amounts
@@ -902,7 +906,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.19 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.20 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -971,7 +975,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.19 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.20 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -1011,6 +1015,7 @@ void loop() {
     }
     if (tg == TG_TAP) {
       int tx = touchTapX, ty = touchTapY;
+      Serial.printf("tap %d,%d in state %d page %d\n", tx, ty, (int)state, (int)page);
       switch (state) {
         case S_HOME:
           if (ty < 72 && tx > 170 && tx < 310) enter(S_MENU);  // the menu sign
@@ -1030,7 +1035,7 @@ void loop() {
             int row = ty >= 52 ? (ty - 52) / 40 : -1;
             if (row >= 0 && row < 4) payChoose(PAY_AMOUNTS[row]);
             else if (row == 4) enter(S_HOME);
-          } else payBack();
+          } else if (millis() - payStageAt > 1000) payBack();  // a touch right after choosing must not cancel it
           break;
         case S_CHARACTER:
           if (tx < 120) settings.icon = (settings.icon + PX_CHAR_N - 1) % PX_CHAR_N;
