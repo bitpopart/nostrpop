@@ -22,7 +22,7 @@ The source is `enclosure/zapbox_enclosure.scad`. Change `shape` and `part` at th
 Easiest: open https://bitpopart.com/zapbox and press "Install the firmware over USB" (Chrome, Edge or Opera on a computer). To build it yourself:
 
 1. Arduino IDE, ESP32 core 3.x. Board "ESP32C6 Dev Module", USB CDC On Boot enabled, Flash 16MB, Partition Scheme "Custom" (it uses `partitions.csv` from the sketch folder: a 6 MB app, because the full-screen animations are large).
-2. Install libraries: GFX Library for Arduino, Adafruit GFX Library (for the text fonts), XPowersLib, WebSockets (Markus Sattler), ArduinoJson 7. The QR code library (Richard Moore, MIT) is already copied into the sketch as `rm_qrcode.c/.h`.
+2. Install libraries: GFX Library for Arduino (version 1.5.x, the display constructor changed between versions), Adafruit GFX Library (for the text fonts), XPowersLib, WebSockets (Markus Sattler), ArduinoJson 7. The QR code library (Richard Moore, MIT) is already copied into the sketch as `rm_qrcode.c/.h`.
 3. Open `firmware/zapbox/zapbox.ino` and upload. Nothing needs editing: `config.h` only holds defaults.
 4. Hold BOOT while plugging in USB if the port does not appear.
 
