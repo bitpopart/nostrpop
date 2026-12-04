@@ -1,11 +1,11 @@
 {
- "latest": "1.0.6",
+ "latest": "1.0.7",
  "versions": {
-  "1.0.6": {
-   "version": "1.0.6",
+  "1.0.7": {
+   "version": "1.0.7",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Screens drawn in even-aligned blocks as the AMOLED panel requires: faces, glow, text, icons and confetti.",
+   "notes": "Settings: list on the box, QR code that opens a settings page on your phone (same Wi-Fi), brightness, volume, screen sleep.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5178832,
-     "sha256": "aa7d1455e949000f02d1608f442c8e64b1152de641ebef49aaf4ac016bdeed85"
+     "size": 5224016,
+     "sha256": "59ecfccc1c1c9cc8a7fac430f0585fb5dfb988a1b39a2cd27ac0dad8a03d1b29"
     }
    ]
   }
