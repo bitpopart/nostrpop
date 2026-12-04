@@ -19,6 +19,40 @@
 enum TouchGesture { TG_NONE = 0, TG_SWIPE_LEFT, TG_SWIPE_RIGHT, TG_SWIPE_DOWN, TG_SWIPE_UP, TG_TAP };
 
 static int touchTapX = 0, touchTapY = 0;  // where the last tap happened
+static int touchTapRawX = 0, touchTapRawY = 0;  // the raw chip values of that tap (used by the touch setup)
+
+// Maps raw chip values to screen pixels: screen x comes from raw axis ax, screen y from the other axis ay,
+// each as scale * raw + offset. The defaults are the Waveshare mapping; "Touch setup" in Settings measures it.
+struct TouchCal {
+  uint8_t valid;  // 1 once measured
+  uint8_t ax, ay; // 0 = rawX, 1 = rawY
+  float xa, xb, ya, yb;
+};
+static TouchCal tcal = {0, 1, 0, 1.0f, 0.0f, -1.0f, 479.0f};
+
+static int touchClamp(float v) { return v < 0 ? 0 : (v > 479 ? 479 : (int)(v + 0.5f)); }
+static void touchMap(int rx, int ry, int &sx, int &sy) {
+  float r[2] = {(float)rx, (float)ry};
+  sx = touchClamp(tcal.xa * r[tcal.ax] + tcal.xb);
+  sy = touchClamp(tcal.ya * r[tcal.ay] + tcal.yb);
+}
+
+// Three taps on targets at A (56,56), B (424,56) and C (56,424) give the mapping. Returns false when the taps
+// do not make sense (for example the same spot three times).
+static bool touchCalibrate(const int raw[3][2]) {
+  int dBx = raw[1][0] - raw[0][0], dBy = raw[1][1] - raw[0][1];  // A to B: screen x grows
+  int dCx = raw[2][0] - raw[0][0], dCy = raw[2][1] - raw[0][1];  // A to C: screen y grows
+  uint8_t ax = abs(dBy) > abs(dBx) ? 1 : 0;
+  uint8_t ay = abs(dCy) > abs(dCx) ? 1 : 0;
+  int dx = ax ? dBy : dBx, dy = ay ? dCy : dCx;
+  if (ax == ay || abs(dx) < 120 || abs(dy) < 120) return false;
+  TouchCal c;
+  c.valid = 1; c.ax = ax; c.ay = ay;
+  c.xa = 368.0f / dx; c.xb = 56.0f - c.xa * raw[0][ax];
+  c.ya = 368.0f / dy; c.yb = 56.0f - c.ya * raw[0][ay];
+  tcal = c;
+  return true;
+}
 
 static bool tpOk = false;
 
@@ -58,12 +92,7 @@ static int touchRead(int &sx, int &sy, int &rawX, int &rawY) {
   if ((b[0] & 0x0F) != 0x06) return 0;  // anything but 6 (finger down) means the finger is up
   rawX = (b[1] << 4) | (b[3] >> 4);
   rawY = (b[2] << 4) | (b[3] & 0x0F);
-  sx = rawY;
-  sy = 479 - rawX;
-  if (sx < 0) sx = 0;
-  if (sx > 479) sx = 479;
-  if (sy < 0) sy = 0;
-  if (sy > 479) sy = 479;
+  touchMap(rawX, rawY, sx, sy);
   return 1;
 }
 
@@ -74,7 +103,7 @@ static int touchX = 0, touchY = 0;  // where it is
 static TouchGesture touchPoll() {
   static uint32_t lastPoll = 0, t0 = 0, lastSeen = 0, quietUntil = 0;
   static bool down = false;
-  static int x0 = 0, y0 = 0, lx = 0, ly = 0;
+  static int x0 = 0, y0 = 0, lx = 0, ly = 0, rx0 = 0, ry0 = 0;
   uint32_t now = millis();
   if (now - lastPoll < TP_POLL_MS) return TG_NONE;
   lastPoll = now;
@@ -83,7 +112,7 @@ static TouchGesture touchPoll() {
   if (r == 1) {
     if (!down) {
       if (now < quietUntil) return TG_NONE;  // right after a touch, ignore echoes of the same finger
-      down = true; t0 = now; x0 = x; y0 = y;
+      down = true; t0 = now; x0 = x; y0 = y; rx0 = rx; ry0 = ry;
       Serial.printf("touch down: raw %d,%d -> screen %d,%d\n", rx, ry, x, y);
     }
     lx = x; ly = y;
@@ -104,6 +133,6 @@ static TouchGesture touchPoll() {
   Serial.printf("touch gesture: from %d,%d to %d,%d in %u ms\n", x0, y0, lx, ly, (unsigned)dur);
   if (adx >= TP_SWIPE_MIN && adx >= TP_SWIPE_RATIO * ady && dur <= TP_SWIPE_MAX_MS) return dx < 0 ? TG_SWIPE_LEFT : TG_SWIPE_RIGHT;
   if (ady >= TP_SWIPE_MIN && ady >= TP_SWIPE_RATIO * adx && dur <= TP_SWIPE_MAX_MS) return dy > 0 ? TG_SWIPE_DOWN : TG_SWIPE_UP;
-  if (adx < TP_TAP_MAX && ady < TP_TAP_MAX) { touchTapX = x0; touchTapY = y0; return TG_TAP; }
+  if (adx < TP_TAP_MAX && ady < TP_TAP_MAX) { touchTapX = x0; touchTapY = y0; touchTapRawX = rx0; touchTapRawY = ry0; return TG_TAP; }
   return TG_NONE;
 }

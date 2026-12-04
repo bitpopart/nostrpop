@@ -901,6 +901,21 @@ static void ui_menu(const char *const *labels, const char *const *values, int n,
   ui_list("Settings", labels, values, n, sel, "Tap a row, swipe to close");
 }
 
+// Touch setup: one orange target at a time (top left, top right, bottom left)
+static void ui_touchcal(int step, const char *msg) {
+  px_clear();
+  static const int TX[3] = {5, 51, 5}, TY[3] = {5, 5, 51};
+  for (int i = 0; i < 3; i++) if (i < step) px_rect(TX[i], TY[i], 4, 4, C_DIM);
+  if (step < 3) px_rect(TX[step], TY[step], 4, 4, C_ORANGE);
+  px_text_c(22, "Touch setup", TS_MID, C_ORANGE);
+  px_text_c(28, "Tap the orange square", TS_SMALL, C_LED);
+  char b[16];
+  snprintf(b, sizeof b, "%d of 3", step + 1);
+  px_text_c(32, b, TS_SMALL, C_MUTED);
+  if (msg && msg[0]) px_text_c(38, msg, TS_SMALL, C_RED);
+  px_text_c(57, "Button: cancel", TS_SMALL, C_MUTED);
+}
+
 // Pay me: a message screen, and the text around the invoice QR code (the code itself is drawn by payqr.h)
 static void ui_pay_msg(const char *l1, const char *l2, uint8_t col, const char *foot) {
   px_clear();

@@ -68,7 +68,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 6
-#define FW_VERSION "1.0.20"
+#define FW_VERSION "1.0.21"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -131,6 +131,8 @@ static void settingsLoad() {
   settings.vol = prefs.getUChar("vol", VOLUME);
   settings.sleepMin = prefs.getUChar("slp", SCREEN_SLEEP_MIN);
   settings.dimTen = prefs.getUChar("dim", 6);
+  TouchCal tc;
+  if (prefs.getBytesLength("tcal") == sizeof tc && prefs.getBytes("tcal", &tc, sizeof tc) == sizeof tc && tc.valid == 1 && tc.ax <= 1 && tc.ay <= 1 && tc.ax != tc.ay) tcal = tc;
 }
 static void settingsSave() {
   prefs.putString("ssid", settings.ssid);
@@ -146,7 +148,7 @@ static void settingsSave() {
 }
 
 // ------------------------------------------------------------------ state
-enum State { S_BOOT, S_SETUP, S_CONNECTING, S_ACCOUNT, S_CHARACTER, S_TRYZAP, S_HOME, S_ZAP, S_MENU, S_PAY };
+enum State { S_BOOT, S_SETUP, S_CONNECTING, S_ACCOUNT, S_CHARACTER, S_TRYZAP, S_HOME, S_ZAP, S_MENU, S_PAY, S_TOUCHCAL };
 static State state = S_BOOT;
 static State returnState = S_HOME;
 static uint8_t menuSel = 0;
@@ -720,6 +722,9 @@ static void payBack() {  // from the waiting, invoice and error screens back to 
   px_full();
 }
 
+static int calStep = 0;  // touch setup: which of the three targets is shown
+static int calRaw[3][2];
+static char calMsg[40];
 static void enterWifiSetup() {
   webStop();
   WiFi.disconnect();
@@ -727,8 +732,8 @@ static void enterWifiSetup() {
   portalStart(apName);
 }
 
-static const int MENU_N = 9;
-static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Dim screen", "Screen off", "Phone settings", "Wi-Fi setup", "Factory reset", "Back"};
+static const int MENU_N = 10;
+static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Dim screen", "Screen off", "Phone settings", "Wi-Fi setup", "Touch setup", "Factory reset", "Back"};
 static const uint8_t BRI_STEPS[] = {20, 40, 70, 110, 160, 255};
 static const uint8_t VOL_STEPS[] = {0, 25, 50, 70, 100};
 static const uint8_t SLP_STEPS[] = {0, 5, 15, 30, 60};
@@ -750,8 +755,9 @@ static void drawMenu() {
   if (settings.sleepMin) snprintf(vals[4], sizeof vals[4], "%d min", settings.sleepMin); else strcpy(vals[4], "Never");
   strcpy(vals[5], "QR code");
   strcpy(vals[6], "Change");
-  strcpy(vals[7], millis() < resetArmedUntil ? "Tap again" : "Erase all");
-  strcpy(vals[8], "Home");
+  strcpy(vals[7], tcal.valid ? "Measured" : "Default");
+  strcpy(vals[8], millis() < resetArmedUntil ? "Tap again" : "Erase all");
+  strcpy(vals[9], "Home");
   for (int i = 0; i < MENU_N; i++) vp[i] = vals[i];
   ui_menu(MENU_LABELS, vp, MENU_N, menuSel);
 }
@@ -816,6 +822,7 @@ static void drawFrame() {
         ui_home_phone(qrModule, &qrc, n, ip, st, 5, HOME_PAGES);
       }
       break;
+    case S_TOUCHCAL: ui_touchcal(calStep, calMsg); break;
     case S_ZAP: ui_zap(settings.icon, curZap.sats, curZap.note, frame, frame / 2); break;
     case S_MENU: drawMenu(); break;
     case S_PAY:
@@ -853,6 +860,7 @@ static void onKey(bool longPress) {
       break;
     case S_ACCOUNT: enter(S_CHARACTER); break;
     case S_PAY: enter(S_HOME); break;
+    case S_TOUCHCAL: enter(S_MENU); break;
     case S_MENU:
       if (longPress) { settingsSave(); page = 5; enter(S_HOME); }
       else { menuSel = (menuSel + 1) % MENU_N; resetArmedUntil = 0; }
@@ -876,11 +884,12 @@ static void menuActivate() {
     case 4: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
     case 5: page = 5; enter(S_HOME); break;
     case 6: enterWifiSetup(); break;
-    case 7:
+    case 7: calStep = 0; calMsg[0] = 0; enter(S_TOUCHCAL); break;
+    case 8:
       if (millis() < resetArmedUntil) factoryReset();
       else resetArmedUntil = millis() + 4000;
       break;
-    case 8: settingsSave(); enter(S_HOME); break;
+    case 9: settingsSave(); enter(S_HOME); break;
   }
 }
 
@@ -906,7 +915,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.20 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.21 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -975,7 +984,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.20 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.21 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -1026,6 +1035,18 @@ void loop() {
             int row = (ty - 116) / 48;
             if (ty >= 116 && row >= 0 && row < 4) { payOpen(); payChoose(PAY_AMOUNTS[row]); }
           }
+          break;
+        case S_TOUCHCAL:
+          calRaw[calStep][0] = touchTapRawX; calRaw[calStep][1] = touchTapRawY;
+          Serial.printf("touch setup: target %d raw %d,%d\n", calStep, touchTapRawX, touchTapRawY);
+          if (++calStep >= 3) {
+            if (touchCalibrate(calRaw)) {
+              prefs.putBytes("tcal", &tcal, sizeof tcal);
+              Serial.printf("touch setup: x from raw%c *%.3f %+.1f, y from raw%c *%.3f %+.1f\n", tcal.ax ? 'Y' : 'X', tcal.xa, tcal.xb, tcal.ay ? 'Y' : 'X', tcal.ya, tcal.yb);
+              strcpy(calMsg, "Saved");
+              enter(S_MENU);
+            } else { calStep = 0; strcpy(calMsg, "Not clear, try again"); px_full(); }
+          } else px_full();
           break;
         case S_MENU:
           if (ty >= 52 && (ty - 52) / 40 < MENU_N) { menuSel = (ty - 52) / 40; menuActivate(); }
