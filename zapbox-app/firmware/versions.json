@@ -1,11 +1,11 @@
 {
- "latest": "1.0.13",
+ "latest": "1.0.14",
  "versions": {
-  "1.0.13": {
-   "version": "1.0.13",
+  "1.0.14": {
+   "version": "1.0.14",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Menu sign (hamburger) at the top of every home screen. Swipe down or tap the sign to open Settings, swipe up to close it. Swipe left and right changes screens.",
+   "notes": "Touch for most of the device: swipe up or down opens and closes Settings, tap a Settings row to change it (new Back row), tap the page dots to jump, tap the face to send a test zap, tap to browse and choose a character, tap through setup screens.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5228752,
-     "sha256": "9af2a553e1bf7adb1047a11dda65fbe2875bc4258d3a532b86f8f198d5f3a5a4"
+     "size": 5229216,
+     "sha256": "377496705671ddf7209fb7cf95fc466490033ca0cbe901d24b1875db3ae935eb"
     }
    ]
   }
