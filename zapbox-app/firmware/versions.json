@@ -1,11 +1,11 @@
 {
- "latest": "1.0.20",
+ "latest": "1.0.21",
  "versions": {
-  "1.0.20": {
-   "version": "1.0.20",
+  "1.0.21": {
+   "version": "1.0.21",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Touch fix: a held finger is no longer mistaken for several taps, so choosing an amount on Pay me no longer cancels itself. A touch on a dimmed screen now works at once. The Device log shows every touch with its raw and screen position.",
+   "notes": "Touch setup: Settings has a new Touch setup row. Tap three orange squares and the box measures how the touch panel maps to the screen, so every tap and swipe lands where the finger is. Use it if amounts on Pay me or rows in Settings react in the wrong place.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5259696,
-     "sha256": "2357a6ec48dbd2305e2ba04eea884c4fc8be339b4cfe1c055b150d19504ae9c2"
+     "size": 5261328,
+     "sha256": "3a687f4da94742657dbf02ec5ad6d7b599bb77682511f546d827d2ce04ef7216"
     }
    ]
   }
