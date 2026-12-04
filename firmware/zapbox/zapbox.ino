@@ -66,7 +66,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 5
-#define FW_VERSION "1.0.13"
+#define FW_VERSION "1.0.14"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -600,8 +600,8 @@ static void enterWifiSetup() {
   portalStart(apName);
 }
 
-static const int MENU_N = 7;
-static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Screen sleep", "Phone settings", "Wi-Fi setup", "Factory reset"};
+static const int MENU_N = 8;
+static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Screen sleep", "Phone settings", "Wi-Fi setup", "Factory reset", "Back"};
 static const uint8_t BRI_STEPS[] = {20, 40, 70, 110, 160, 255};
 static const uint8_t VOL_STEPS[] = {0, 25, 50, 70, 100};
 static const uint8_t SLP_STEPS[] = {0, 5, 15, 30, 60};
@@ -619,7 +619,8 @@ static void drawMenu() {
   if (settings.sleepMin) snprintf(vals[3], sizeof vals[3], "%d min", settings.sleepMin); else strcpy(vals[3], "Never");
   strcpy(vals[4], "QR code");
   strcpy(vals[5], "Change");
-  strcpy(vals[6], millis() < resetArmedUntil ? "BOOT again" : "Erase all");
+  strcpy(vals[6], millis() < resetArmedUntil ? "Tap again" : "Erase all");
+  strcpy(vals[7], "Home");
   for (int i = 0; i < MENU_N; i++) vp[i] = vals[i];
   ui_menu(MENU_LABELS, vp, MENU_N, menuSel);
 }
@@ -713,6 +714,22 @@ static void onKey(bool longPress) {
   }
 }
 
+static void menuActivate() {
+  switch (menuSel) {
+    case 0: charFromMenu = true; enter(S_CHARACTER); break;
+    case 1: settings.bright = nextStep(BRI_STEPS, settings.bright); setBrightnessSafe(settings.bright); settingsSave(); break;
+    case 2: settings.vol = nextStep(VOL_STEPS, settings.vol); applySettings(); settingsSave(); startSound(settings.icon); break;
+    case 3: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
+    case 4: page = 4; enter(S_HOME); break;
+    case 5: enterWifiSetup(); break;
+    case 6:
+      if (millis() < resetArmedUntil) factoryReset();
+      else resetArmedUntil = millis() + 4000;
+      break;
+    case 7: settingsSave(); enter(S_HOME); break;
+  }
+}
+
 static void onBoot() {
   lastActivity = millis();
   if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); return; }
@@ -726,20 +743,7 @@ static void onBoot() {
     case S_HOME:
       if (page == 4) enter(S_MENU); else testZap();
       break;
-    case S_MENU:
-      switch (menuSel) {
-        case 0: charFromMenu = true; enter(S_CHARACTER); break;
-        case 1: settings.bright = nextStep(BRI_STEPS, settings.bright); setBrightnessSafe(settings.bright); settingsSave(); break;
-        case 2: settings.vol = nextStep(VOL_STEPS, settings.vol); applySettings(); settingsSave(); startSound(settings.icon); break;
-        case 3: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
-        case 4: page = 4; enter(S_HOME); break;
-        case 5: enterWifiSetup(); break;
-        case 6:
-          if (millis() < resetArmedUntil) factoryReset();
-          else resetArmedUntil = millis() + 4000;
-          break;
-      }
-      break;
+    case S_MENU: menuActivate();       break;
     default: break;
   }
 }
@@ -748,7 +752,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.13 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.14 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -816,7 +820,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.13 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.14 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -847,9 +851,33 @@ void loop() {
       if (state == S_HOME) { page = (page + HOME_PAGES + dir) % HOME_PAGES; px_full(); }
       else if (state == S_CHARACTER) settings.icon = (settings.icon + PX_CHAR_N + dir) % PX_CHAR_N;
     }
-    // swipe down, or a tap on the menu sign, opens Settings. Swipe up closes it again.
-    if (state == S_HOME && (tg == TG_SWIPE_DOWN || (tg == TG_TAP && touchTapY < 72 && touchTapX > 170 && touchTapX < 310))) enter(S_MENU);
-    else if (state == S_MENU && tg == TG_SWIPE_UP) { settingsSave(); enter(S_HOME); }
+    // vertical swipes toggle Settings: up or down opens it from a home screen, and closes it again
+    if (tg == TG_SWIPE_DOWN || tg == TG_SWIPE_UP) {
+      if (state == S_HOME) enter(S_MENU);
+      else if (state == S_MENU) { settingsSave(); enter(S_HOME); }
+    }
+    if (tg == TG_TAP) {
+      int tx = touchTapX, ty = touchTapY;
+      switch (state) {
+        case S_HOME:
+          if (ty < 72 && tx > 170 && tx < 310) enter(S_MENU);  // the menu sign
+          else if (ty >= 416 && tx >= 152 && tx < 312) { page = (tx - 152) / 32; px_full(); }  // page dots
+          else if (ty > 72 && ty < 416 && page == 0) testZap();
+          break;
+        case S_MENU:
+          if (ty >= 52 && (ty - 52) / 48 < MENU_N) { menuSel = (ty - 52) / 48; menuActivate(); }
+          break;
+        case S_CHARACTER:
+          if (tx < 120) settings.icon = (settings.icon + PX_CHAR_N - 1) % PX_CHAR_N;
+          else if (tx > 360) settings.icon = (settings.icon + 1) % PX_CHAR_N;
+          else onBoot();  // the middle chooses
+          break;
+        case S_TRYZAP: if (ty < 360) onBoot(); else onKey(false); break;
+        case S_ACCOUNT:
+        case S_CONNECTING: onKey(false); break;
+        default: break;
+      }
+    }
   }
 
   // buttons

@@ -773,7 +773,7 @@ static void ui_connecting(const char *ssid, int state, int relaysUp, int relaysT
     px_text_c(31, t, TS_SMALL, C_MUTED);
   } else {
     px_text_c(31, "Check the password", TS_SMALL, C_MUTED);
-    px_text_c(36, "KEY: set up again", TS_SMALL, C_ORANGE);
+    px_text_c(36, "Tap or KEY: set up again", TS_SMALL, C_ORANGE);
   }
   px_dots(steps, step, 58);
 }
@@ -800,7 +800,7 @@ static void ui_account(const char *hex64, const char *npub, const char *addr, in
   px_text_c(32, "Pay me at", TS_SMALL, C_MUTED);
   px_trunc(addr, 30, t);
   px_text_c(36, t, TS_SMALL, C_LED);
-  px_text_c(46, "KEY: next", TS_SMALL, C_ORANGE);
+  px_text_c(46, "Tap or KEY: next", TS_SMALL, C_ORANGE);
   px_dots(steps, step, 58);
 }
 
@@ -812,8 +812,8 @@ static void ui_character(int icon, int f, int step, int steps) {
   char t[24];
   snprintf(t, sizeof t, "%d / %d", icon + 1, PX_CHAR_N);
   px_text_c(43, t, TS_SMALL, C_ORANGE);
-  px_text_c(48, "KEY: next, hold: back", TS_SMALL, C_MUTED);
-  px_text_c(52, "BOOT: choose", TS_SMALL, C_ORANGE);
+  px_text_c(48, "Tap the sides to browse", TS_SMALL, C_MUTED);
+  px_text_c(52, "Tap the middle to choose", TS_SMALL, C_ORANGE);
   px_dots(steps, step, 58);
 }
 
@@ -821,9 +821,9 @@ static void ui_tryzap(int f, int step, int steps) {
   px_clear();
   px_face(240, 108, 120, (f / 6) & 1 ? PXC_TRYZAP : PXC_TRYZAP_B);
   px_text_c(26, "Try a zap", TS_BIG, C_LED);
-  px_text_c(35, "Press BOOT to send", TS_SMALL, C_MUTED);
+  px_text_c(35, "Tap to send", TS_SMALL, C_MUTED);
   px_text_c(39, "a test zap", TS_SMALL, C_ORANGE);
-  px_text_c(47, "KEY: skip", TS_SMALL, C_MUTED);
+  px_text_c(47, "Tap here to skip", TS_SMALL, C_MUTED);
   px_dots(steps, step, 58);
 }
 
@@ -892,8 +892,7 @@ static void ui_menu(const char *const *labels, const char *const *values, int n,
     px_txt(40, y + 1, labels[i], TS_SMALL, i == sel ? C_LED : C_MUTED, TA_LEFT);
     px_txt(440, y + 1, values[i], TS_SMALL, i == sel ? C_ORANGE : C_MUTED, TA_RIGHT);
   }
-  px_text_c(52, "KEY: next   BOOT: change", TS_SMALL, C_MUTED);
-  px_text_c(56, "swipe up or hold KEY: back", TS_SMALL, C_MUTED);
+  px_text_c(57, "Tap a row, swipe to close", TS_SMALL, C_MUTED);
 }
 
 static void ui_home_stats(uint64_t total, uint32_t zaps, uint64_t last, const PxStatus &s, int page, int pages) {
