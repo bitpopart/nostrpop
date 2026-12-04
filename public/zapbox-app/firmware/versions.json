@@ -1,11 +1,11 @@
 {
- "latest": "1.0.12",
+ "latest": "1.0.13",
  "versions": {
-  "1.0.12": {
-   "version": "1.0.12",
+  "1.0.13": {
+   "version": "1.0.13",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Touch swipe: swipe left for the next home screen, swipe right for the previous one. Also changes the character in the character picker. Touching a sleeping screen wakes it.",
+   "notes": "Menu sign (hamburger) at the top of every home screen. Swipe down or tap the sign to open Settings, swipe up to close it. Swipe left and right changes screens.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5228512,
-     "sha256": "b58c7d94c1228ca39cb7001a1dcae58f8b5b4dbcd21829aa36439429e9ecbf40"
+     "size": 5228752,
+     "sha256": "9af2a553e1bf7adb1047a11dda65fbe2875bc4258d3a532b86f8f198d5f3a5a4"
     }
    ]
   }

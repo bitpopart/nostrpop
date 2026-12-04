@@ -16,7 +16,9 @@
 #define TP_SWIPE_MAX_MS 1200 // slower movements are not swipes
 #define TP_TAP_MAX 24        // pixels, below this a touch counts as a tap
 
-enum TouchGesture { TG_NONE = 0, TG_SWIPE_LEFT, TG_SWIPE_RIGHT, TG_TAP };
+enum TouchGesture { TG_NONE = 0, TG_SWIPE_LEFT, TG_SWIPE_RIGHT, TG_SWIPE_DOWN, TG_SWIPE_UP, TG_TAP };
+
+static int touchTapX = 0, touchTapY = 0;  // where the last tap happened
 
 static bool tpOk = false;
 
@@ -88,6 +90,7 @@ static TouchGesture touchPoll() {
   uint32_t dur = now - t0;
   Serial.printf("touch gesture: from %d,%d to %d,%d in %u ms\n", x0, y0, lx, ly, (unsigned)dur);
   if (adx >= TP_SWIPE_MIN && adx >= TP_SWIPE_RATIO * ady && dur <= TP_SWIPE_MAX_MS) return dx < 0 ? TG_SWIPE_LEFT : TG_SWIPE_RIGHT;
-  if (adx < TP_TAP_MAX && ady < TP_TAP_MAX) return TG_TAP;
+  if (ady >= TP_SWIPE_MIN && ady >= TP_SWIPE_RATIO * adx && dur <= TP_SWIPE_MAX_MS) return dy > 0 ? TG_SWIPE_DOWN : TG_SWIPE_UP;
+  if (adx < TP_TAP_MAX && ady < TP_TAP_MAX) { touchTapX = x0; touchTapY = y0; return TG_TAP; }
   return TG_NONE;
 }

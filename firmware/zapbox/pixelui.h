@@ -726,6 +726,9 @@ static void px_status(int wifiBars, int relaysUp, int relaysTotal, int batPct, b
   px_ico(IC_BATTERY, 432, 32, 50, bc, batPct, 0);
   snprintf(b, sizeof b, "%s%d%%", charging ? "+" : "", batPct);
   px_txt(398, 3, b, TS_SMALL, C_MUTED, TA_RIGHT);
+  px_rect(28, 2, 5, 1, C_LED);  // menu sign (hamburger), opens Settings
+  px_rect(28, 4, 5, 1, C_LED);
+  px_rect(28, 6, 5, 1, C_LED);
   px_rect(0, 8, PX_N, 1, C_DIM);
 }
 
@@ -890,7 +893,7 @@ static void ui_menu(const char *const *labels, const char *const *values, int n,
     px_txt(440, y + 1, values[i], TS_SMALL, i == sel ? C_ORANGE : C_MUTED, TA_RIGHT);
   }
   px_text_c(52, "KEY: next   BOOT: change", TS_SMALL, C_MUTED);
-  px_text_c(56, "hold KEY: back", TS_SMALL, C_MUTED);
+  px_text_c(56, "swipe up or hold KEY: back", TS_SMALL, C_MUTED);
 }
 
 static void ui_home_stats(uint64_t total, uint32_t zaps, uint64_t last, const PxStatus &s, int page, int pages) {
