@@ -1,11 +1,11 @@
 {
- "latest": "1.0.5",
+ "latest": "1.0.6",
  "versions": {
-  "1.0.5": {
-   "version": "1.0.5",
+  "1.0.6": {
+   "version": "1.0.6",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Diagnostic build: shows a display test card for 5 seconds at start.",
+   "notes": "Screens drawn in even-aligned blocks as the AMOLED panel requires: faces, glow, text, icons and confetti.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5171808,
-     "sha256": "b6bbe35a7e1047b728ee614e33e8c9199edf7622531b7822c0c36331f24f2b07"
+     "size": 5178832,
+     "sha256": "aa7d1455e949000f02d1608f442c8e64b1152de641ebef49aaf4ac016bdeed85"
     }
    ]
   }

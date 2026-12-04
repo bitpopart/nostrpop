@@ -41,6 +41,7 @@
 #include "nostr_utils.h"
 #include "es8311_mini.h"
 #include "pixelui.h"
+#include "hwdraw.h"
 
 // ------------------------------------------------------------------ pins (from the Waveshare pin map)
 #define PIN_SDA 8
@@ -365,46 +366,48 @@ static void onWs(size_t i, WStype_t type, uint8_t *payload, size_t length) {
 
 
 // ================================================================== screens and flow
-static void fillCb(int x, int y, int w, int h, uint16_t c) { gfx->fillRect(x, y, w, h, c); }
-
-// The two functional icons (signal bars, battery) are vector shapes built from three drawing calls.
-static void cvRR(int x, int y, int w, int h, int r, uint16_t c) { if (w > 0 && h > 0) gfx->fillRoundRect(x, y, w, h, r < 0 ? 0 : r, c); }
-static void cvCirc(int x, int y, int r, uint16_t c) { gfx->fillCircle(x, y, r, c); }
-static void cvTri(int x0, int y0, int x1, int y1, int x2, int y2, uint16_t c) { gfx->fillTriangle(x0, y0, x1, y1, x2, y2, c); }
-static void iconDraw(const PxIcon &ic) {
-  static const PxCanvas cv = {cvRR, cvCirc, cvTri};
-  px_icon_render(ic, cv);
-}
-// The Zapicons are drawn as horizontal runs of opaque pixels, so the dots behind them stay visible.
-static void runDraw(int x, int y, const uint16_t *buf, int w) { gfx->draw16bitRGBBitmap(x, y, (uint16_t *)buf, w, 1); }
-static void faceDraw(const PxFace &f, const PxRect *clip, int nclip) { px_face_render(f, runDraw, clip, nclip); }
-// The round orange to black glow behind every screen, pushed one row at a time for the region asked for.
-static void bgDraw(int phase, int x, int y, int w, int h) {
-  static uint16_t row[480];
-  for (int yy = y; yy < y + h; yy++) {
-    px_glow_row(yy, x, w, phase, row);
-    gfx->draw16bitRGBBitmap(x, yy, row, w, 1);
-  }
-}
-
-// Confetti pieces: small rectangles and discs.
-static void partDraw(const PxPart &p) {
-  if (p.kind) gfx->fillCircle(p.x + p.w / 2, p.y + p.h / 2, p.w / 2, p.col);
-  else gfx->fillRect(p.x, p.y, p.w, p.h, p.col);
-}
+// Every drawing call goes through hwdraw.h, because the panel only takes even-aligned windows.
+static void hwFill(int x, int y, int w, int h, uint16_t c) { gfx->fillRect(x, y, w, h, c); }
+static void hwBlit(int x, int y, const uint16_t *buf, int w, int h) { gfx->draw16bitRGBBitmap(x, y, (uint16_t *)buf, w, h); }
+static void fillCb(int x, int y, int w, int h, uint16_t c) { hw_fill(x, y, w, h, c); }
+static void iconDraw(const PxIcon &ic) { hw_icon(ic); }
+static void faceDraw(const PxFace &f, const PxRect *clip, int nclip) { hw_face(f, clip, nclip); }
+static void bgDraw(int phase, int x, int y, int w, int h) { hw_bg(phase, x, y, w, h); }
+static void partDraw(const PxPart &p) { hw_part(p); }
 
 // Text is drawn with real fonts at full resolution on top of the dot grid. size 0 big, 1 small, 2 mid.
+// The letters go into a one bit picture first, which is then sent as even-aligned blocks with the dots and glow around them.
 static void textDraw(const PxText &t, PxRect *r) {
   static const GFXfont *fonts[3] = {&FreeSansBold24pt7b, &FreeSansBold12pt7b, &FreeSansBold18pt7b};
   gfx->setFont(fonts[t.size]);
-  gfx->setTextColor(PX_PAL[t.col]);
   int16_t bx, by;
   uint16_t bw, bh;
   gfx->getTextBounds(t.s, 0, 0, &bx, &by, &bw, &bh);
   int x = t.align == TA_CENTER ? t.x - (int)bw / 2 - bx : (t.align == TA_RIGHT ? t.x - (int)bw - bx : t.x);
-  gfx->setCursor(x, t.y);
-  gfx->print(t.s);
-  *r = PxRect{(int16_t)(x + bx - 2), (int16_t)(t.y + by - 2), (int16_t)(bw + 4), (int16_t)(bh + 4)};
+  int rx0 = (x + bx - 2) & ~1, ry0 = (t.y + by - 2) & ~1;
+  int rx1 = (x + bx + (int)bw + 2 + 1) & ~1, ry1 = (t.y + by + (int)bh + 2 + 1) & ~1;
+  if (rx0 < 0) rx0 = 0;
+  if (ry0 < 0) ry0 = 0;
+  if (rx1 > SCREEN_W) rx1 = SCREEN_W;
+  if (ry1 > SCREEN_H) ry1 = SCREEN_H;
+  int rw = rx1 - rx0, rh = ry1 - ry0;
+  *r = PxRect{(int16_t)rx0, (int16_t)ry0, (int16_t)(rw > 0 ? rw : 0), (int16_t)(rh > 0 ? rh : 0)};
+  if (rw <= 0 || rh <= 0) return;
+  GFXcanvas1 cv(rw, rh);
+  if (!cv.getBuffer()) return;
+  cv.setFont(fonts[t.size]);
+  cv.setTextColor(1);
+  cv.setTextWrap(false);
+  cv.setCursor(x - rx0, t.y - ry0);
+  cv.print(t.s);
+  const uint16_t col = PX_PAL[t.col];
+  static uint16_t tb[8 * SCREEN_W];
+  for (int yy = 0; yy < rh; yy += 8) {
+    int bh2 = rh - yy < 8 ? rh - yy : 8;
+    for (int j = 0; j < bh2; j++)
+      for (int i = 0; i < rw; i++) tb[j * rw + i] = cv.getPixel(i, yy + j) ? col : hw_under(rx0 + i, ry0 + yy + j);
+    hwBlit(rx0, ry0 + yy, tb, rw, bh2);
+  }
 }
 static void setBrightnessSafe(uint8_t b) { gfx->setBrightness(b); }
 
@@ -559,57 +562,10 @@ static void onBoot() {
 }
 
 
-// ------------------------------------------------------------------ display test card (diagnostic build)
-static void testCard() {
-  static uint16_t row[200], blk[200 * 40];
-  for (int i = 0; i < 200; i++) row[i] = gfx->color565(255, (uint8_t)(i * 255 / 199), 0);  // red to yellow
-  for (int y = 0; y < 40; y++) for (int x = 0; x < 200; x++) blk[y * 200 + x] = gfx->color565(0, (uint8_t)(x * 255 / 199), 255);  // green to cyan
-  uint32_t t0 = micros();
-  gfx->fillScreen(0);
-  uint32_t tFill = micros() - t0;
-  // 1 plain fills (the part that works)
-  gfx->fillRect(20, 20, 60, 60, gfx->color565(255, 0, 0));
-  gfx->fillRect(100, 20, 60, 60, gfx->color565(0, 255, 0));
-  gfx->fillRect(180, 20, 60, 60, gfx->color565(0, 0, 255));
-  // 2 one-row bitmaps, 40 of them (how the glow and the faces are drawn)
-  t0 = micros();
-  for (int y = 0; y < 40; y++) gfx->draw16bitRGBBitmap(20, 100 + y, row, 200, 1);
-  uint32_t tRows = micros() - t0;
-  // 3 one bitmap of 200 x 40
-  t0 = micros();
-  gfx->draw16bitRGBBitmap(20, 160, blk, 200, 40);
-  uint32_t tBlk = micros() - t0;
-  // 4 big endian bitmap
-  t0 = micros();
-  gfx->draw16bitBeRGBBitmap(20, 220, blk, 200, 40);
-  uint32_t tBe = micros() - t0;
-  // 5 single pixels
-  t0 = micros();
-  for (int y = 0; y < 40; y++) for (int x = 0; x < 40; x++) gfx->drawPixel(300 + x, 100 + y, ((x / 5 + y / 5) & 1) ? 0xFFFF : gfx->color565(255, 0, 255));
-  uint32_t tPix = micros() - t0;
-  // 6 text with a font and with the built-in font
-  t0 = micros();
-  gfx->setFont(&FreeSansBold24pt7b);
-  gfx->setTextColor(0xFFFF);
-  gfx->setCursor(20, 330);
-  gfx->print("FONT");
-  gfx->setFont(nullptr);
-  gfx->setTextSize(4);
-  gfx->setCursor(20, 380);
-  gfx->print("BUILTIN");
-  uint32_t tTxt = micros() - t0;
-  // 7 shapes
-  gfx->fillCircle(380, 300, 40, gfx->color565(255, 160, 0));
-  gfx->fillRoundRect(320, 360, 120, 60, 20, gfx->color565(0, 200, 120));
-  Serial.printf("testcard us: fillScreen %u, 40 row bitmaps %u, bitmap 200x40 %u, BE bitmap %u, 1600 pixels %u, text %u\n", (unsigned)tFill, (unsigned)tRows, (unsigned)tBlk, (unsigned)tBe, (unsigned)tPix, (unsigned)tTxt);
-  gfx->setFont(nullptr);
-  gfx->setTextSize(1);
-}
-
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.5 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.6 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -641,11 +597,10 @@ void setup() {
   }
   Serial.printf("panel %dx%d, pmu aldo3 %d %d mV, vbus %d mV, display %s\n", (int)gfx->width(), (int)gfx->height(), (int)PMU.isEnableALDO3(), (int)PMU.getALDO3Voltage(), (int)PMU.getVbusVoltage(), gfxOk ? "ok" : "FAILED");
   delay(20);
+  hw.fill = hwFill;
+  hw.blit = hwBlit;
   gfx->fillScreen(0);
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
-  testCard();
-  delay(5000);
-  gfx->fillScreen(0);
   px_begin(fillCb, textDraw, iconDraw, faceDraw, bgDraw, partDraw);
 
   bool codec = es8311_begin_playback();
@@ -675,7 +630,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.5 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.6 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();

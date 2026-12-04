@@ -513,6 +513,8 @@ static void px_erase(PxRect r, PxRect *erased, int *ne) {
   if (r.x + r.w > PX_N * PX_CELL) r.w = PX_N * PX_CELL - r.x;
   if (r.y + r.h > PX_N * PX_CELL) r.h = PX_N * PX_CELL - r.y;
   if (r.w <= 0 || r.h <= 0) return;
+  // the panel only takes even-aligned windows, so the erased area is widened to even bounds here, before the cells it covers are marked
+  { int x1 = (r.x + r.w + 1) & ~1, y1 = (r.y + r.h + 1) & ~1; r.x &= ~1; r.y &= ~1; r.w = (int16_t)(x1 - r.x); r.h = (int16_t)(y1 - r.y); }
   px_wipe(r.x, r.y, r.w, r.h);
   erased[(*ne)++] = r;
   for (int cy = r.y / PX_CELL; cy <= (r.y + r.h - 1) / PX_CELL; cy++)
@@ -573,9 +575,9 @@ static void px_flush() {
       bool so = (o == C_QRW || o == C_QRK), sn = (n == C_QRW || n == C_QRK);
       int X = x * PX_CELL, Y = y * PX_CELL;
       if ((so && !sn) || (o == 255 && px_bg_old < 0)) px_wipe(X, Y, PX_CELL, PX_CELL);
+      px_shown[y][x] = n;  // set first: the drawing layer reads it for the pixels around the dot
       if (sn) px_fill(X, Y, PX_CELL, PX_CELL, PX_PAL[n]);
       else px_fill(X, Y, PX_LIT, PX_LIT, PX_PAL[n]);
-      px_shown[y][x] = n;
     }
   }
   // 3. draw new items, and old ones that an erase or a redrawn dot may have clipped
