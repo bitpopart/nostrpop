@@ -1,11 +1,11 @@
 {
- "latest": "1.0.4",
+ "latest": "1.0.5",
  "versions": {
-  "1.0.4": {
-   "version": "1.0.4",
+  "1.0.5": {
+   "version": "1.0.5",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Display bus at 40 MHz (80 MHz corrupted pictures), remembers Wi-Fi after setup, frame timing in the device log.",
+   "notes": "Diagnostic build: shows a display test card for 5 seconds at start.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5170768,
-     "sha256": "93873c211ecfae0f1b95cb181293e140c08562aed6902d68bc010bf371bde62b"
+     "size": 5171808,
+     "sha256": "b6bbe35a7e1047b728ee614e33e8c9199edf7622531b7822c0c36331f24f2b07"
     }
    ]
   }
