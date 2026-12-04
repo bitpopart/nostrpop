@@ -65,7 +65,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 4
-#define FW_VERSION "1.0.9"
+#define FW_VERSION "1.0.10"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -308,8 +308,8 @@ static bool seenBefore(uint64_t k) {
 
 static void sendReq(size_t i) {
   char req[220];
-  uint32_t since = lastEventTs ? lastEventTs + 1 : bootTs;
-  snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"since\":%lu}]", myHex, (unsigned long)since);
+  if (lastEventTs) snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"since\":%lu}]", myHex, (unsigned long)(lastEventTs + 1));
+  else snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"limit\":0}]", myHex);
   ws[i].sendTXT(req);
 }
 
@@ -336,6 +336,10 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
     if (!strcmp(k, "bolt11")) bolt11 = v;
     else if (!strcmp(k, "description")) desc = v;
     else if (!strcmp(k, "p") && !strcmp(v, myHex)) forMe = true;
+  }
+  if (!forMe && desc) {  // profile zaps: the zap request inside the receipt names the target too
+    JsonDocument zr;
+    if (!deserializeJson(zr, desc)) for (JsonVariant tv : zr["tags"].as<JsonArray>()) { JsonArray t = tv.as<JsonArray>(); if (t[0] && t[1] && !strcmp(t[0], "p") && !strcmp(t[1], myHex)) forMe = true; }
   }
   if (!forMe) { Serial.println("zap receipt ignored: not tagged with your npub"); return; }
 
@@ -473,15 +477,19 @@ static void startRelays() {
   timeAsked = true;
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
 }
+static uint8_t relayNext = 0;
+static uint32_t relayAt = 0;
 static void relaysTick() {
-  if (!timeAsked || relaysStarted || time(nullptr) < 1700000000) return;
-  relaysStarted = true;
-  bootTs = (uint32_t)time(nullptr);
-  for (size_t i = 0; i < NUM_RELAYS; i++) {
+  if (!timeAsked || time(nullptr) < 1700000000) return;
+  if (!relaysStarted) { relaysStarted = true; bootTs = (uint32_t)time(nullptr); relayAt = 0; }
+  // one TLS handshake at a time, four seconds apart, so the memory is not used up by connecting all relays at once
+  if (relayNext < NUM_RELAYS && millis() >= relayAt) {
+    size_t i = relayNext++;
+    relayAt = millis() + 4000;
     ws[i].onEvent([i](WStype_t t, uint8_t *p, size_t l) { onWs(i, t, p, l); });
     ws[i].beginSSL(RELAYS[i], 443, "/");
-    ws[i].setReconnectInterval(5000);
-    ws[i].enableHeartbeat(25000, 8000, 2);
+    ws[i].setReconnectInterval(8000);
+    ws[i].enableHeartbeat(20000, 5000, 2);
   }
 }
 
@@ -655,7 +663,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.9 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.10 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -721,10 +729,10 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.9 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.10 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
-  for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
+  for (size_t i = 0; i < relayNext; i++) ws[i].loop();
   portalLoop();
   webLoop();
   relaysTick();
