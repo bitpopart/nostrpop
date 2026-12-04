@@ -558,10 +558,58 @@ static void onBoot() {
   }
 }
 
+
+// ------------------------------------------------------------------ display test card (diagnostic build)
+static void testCard() {
+  static uint16_t row[200], blk[200 * 40];
+  for (int i = 0; i < 200; i++) row[i] = gfx->color565(255, (uint8_t)(i * 255 / 199), 0);  // red to yellow
+  for (int y = 0; y < 40; y++) for (int x = 0; x < 200; x++) blk[y * 200 + x] = gfx->color565(0, (uint8_t)(x * 255 / 199), 255);  // green to cyan
+  uint32_t t0 = micros();
+  gfx->fillScreen(0);
+  uint32_t tFill = micros() - t0;
+  // 1 plain fills (the part that works)
+  gfx->fillRect(20, 20, 60, 60, gfx->color565(255, 0, 0));
+  gfx->fillRect(100, 20, 60, 60, gfx->color565(0, 255, 0));
+  gfx->fillRect(180, 20, 60, 60, gfx->color565(0, 0, 255));
+  // 2 one-row bitmaps, 40 of them (how the glow and the faces are drawn)
+  t0 = micros();
+  for (int y = 0; y < 40; y++) gfx->draw16bitRGBBitmap(20, 100 + y, row, 200, 1);
+  uint32_t tRows = micros() - t0;
+  // 3 one bitmap of 200 x 40
+  t0 = micros();
+  gfx->draw16bitRGBBitmap(20, 160, blk, 200, 40);
+  uint32_t tBlk = micros() - t0;
+  // 4 big endian bitmap
+  t0 = micros();
+  gfx->draw16bitBeRGBBitmap(20, 220, blk, 200, 40);
+  uint32_t tBe = micros() - t0;
+  // 5 single pixels
+  t0 = micros();
+  for (int y = 0; y < 40; y++) for (int x = 0; x < 40; x++) gfx->drawPixel(300 + x, 100 + y, ((x / 5 + y / 5) & 1) ? 0xFFFF : gfx->color565(255, 0, 255));
+  uint32_t tPix = micros() - t0;
+  // 6 text with a font and with the built-in font
+  t0 = micros();
+  gfx->setFont(&FreeSansBold24pt7b);
+  gfx->setTextColor(0xFFFF);
+  gfx->setCursor(20, 330);
+  gfx->print("FONT");
+  gfx->setFont(nullptr);
+  gfx->setTextSize(4);
+  gfx->setCursor(20, 380);
+  gfx->print("BUILTIN");
+  uint32_t tTxt = micros() - t0;
+  // 7 shapes
+  gfx->fillCircle(380, 300, 40, gfx->color565(255, 160, 0));
+  gfx->fillRoundRect(320, 360, 120, 60, 20, gfx->color565(0, 200, 120));
+  Serial.printf("testcard us: fillScreen %u, 40 row bitmaps %u, bitmap 200x40 %u, BE bitmap %u, 1600 pixels %u, text %u\n", (unsigned)tFill, (unsigned)tRows, (unsigned)tBlk, (unsigned)tBe, (unsigned)tPix, (unsigned)tTxt);
+  gfx->setFont(nullptr);
+  gfx->setTextSize(1);
+}
+
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.4 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.5 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -595,6 +643,9 @@ void setup() {
   delay(20);
   gfx->fillScreen(0);
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
+  testCard();
+  delay(5000);
+  gfx->fillScreen(0);
   px_begin(fillCb, textDraw, iconDraw, faceDraw, bgDraw, partDraw);
 
   bool codec = es8311_begin_playback();
@@ -624,7 +675,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.4 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.5 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
