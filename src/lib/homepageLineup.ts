@@ -54,7 +54,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'popartlove', name: 'POPart Love', category: 'art', blurb: 'Pop art with love. Go see the art.', url: 'https://www.popart.love', target: 'new', enabled: true, order: 1 },
   { id: 'zapper', name: 'Zapper', category: 'zap', blurb: 'Mini desk zapper. Lights up when sats land.', url: '/zapper', target: 'same', enabled: true, order: 2 },
   { id: 'zapwall', name: 'ZAPWALL', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: '', target: 'same', enabled: true, order: 3 },
-  { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: '', target: 'same', enabled: true, order: 4 },
+  { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: 'https://bitpopart.com/zapbox', target: 'same', enabled: true, order: 4 },
   { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 5 },
   { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 6 },
   { id: 'powout', name: 'POWout', category: 'build', blurb: 'Pocket power with a Bitcoin attitude.', url: '', target: 'same', enabled: true, order: 7 },
@@ -91,6 +91,8 @@ export function resolveLineup(saved?: Partial<LineupSettings> | null): LineupSet
   // Swap the untouched earlier Just-B texts for the current default
   const OLD_JUSTB = ['21 B-characters. Blind boxes and card game.', '3D collectibles. 21 B make a 3D collection.'];
   const refreshed = savedItems.map((i) => {
+    // ZapBox had no link yet: fill it in unless the admin set one
+    if (i.id === 'zapbox') return i.url ? i : { ...i, url: 'https://bitpopart.com/zapbox' };
     if (i.id !== 'justb') return i;
     return {
       ...i,
