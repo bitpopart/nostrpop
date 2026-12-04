@@ -631,3 +631,13 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .toon-card dt { font-size: .75rem; color: var(--sub); text-transform: uppercase; }
 .toon-card dd { display: block; font-weight: 700; }
 @media (max-width: 720px) { .toon-info { grid-template-columns: 1fr; } }
+
+/* Shop quick tabs */
+.shop-tabs { position: sticky; top: 64px; z-index: 5; display: flex; gap: .5rem; overflow-x: auto; padding: .6rem 0; margin: 0 0 1rem; background: var(--bg, #f5f3ee); -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.shop-tabs::-webkit-scrollbar { display: none; }
+.shop-tab { flex: 0 0 auto; font: inherit; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: .85rem; padding: .55rem 1rem; border: 2px solid #111; border-radius: 999px; background: #fff; color: #111; cursor: pointer; }
+.shop-tab:hover { background: #ffe14d; }
+.shop-tab[aria-pressed="true"] { background: #111; color: #fff; }
+.shop-tab:focus-visible { outline: 3px solid #1e88ff; outline-offset: 2px; }
+.shop-tab[hidden] { display: none; }
+.shop-off { display: none !important; }

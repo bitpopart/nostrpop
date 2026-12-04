@@ -971,28 +971,39 @@ def build_pages():
         for t in tee_list)
     shop = page_head("Shop", "Everything to collect, protect and show off your POPART cards.") + f"""
 <section class="section"><div class="container">
+  <nav class="shop-tabs" id="shop-tabs" aria-label="Shop sections">
+    <button type="button" class="shop-tab" data-tab="all" aria-pressed="true">All</button>
+    <button type="button" class="shop-tab" data-tab="cards" aria-pressed="false">Cards</button>
+    <button type="button" class="shop-tab" data-tab="stickers" aria-pressed="false">Stickers</button>
+    <button type="button" class="shop-tab" data-tab="prints" aria-pressed="false">Prints</button>
+    <button type="button" class="shop-tab" data-tab="tshirts" aria-pressed="false">T-shirts</button>
+    <button type="button" class="shop-tab" data-tab="merch" aria-pressed="false" hidden>Merch</button>
+    <button type="button" class="shop-tab" data-tab="poppins" aria-pressed="false">POPpins</button>
+    <button type="button" class="shop-tab" data-tab="downloads" aria-pressed="false">Downloads</button>
+  </nav>
   <p class="notice"><strong>Cards are sold online and at events.</strong> Use the Online button on a card to buy it in the shop, or find a card at a pop-up event, see <a href="/studio/#popup">PopUp</a> for the next one. You can pay with Bitcoin, of course. Join the newsletter in the footer to hear first.</p>
   <div class="panel free-promo" style="margin-top:1.4rem" id="pay" hidden>
     <h2>Pay with card</h2>
     <p>Buttons that say <strong>Pay with card</strong> open a secure Stripe checkout. Pay with a credit card, debit card, Apple Pay, Google Pay or iDEAL, depending on your country. Stripe handles your payment details, we never see them.</p>
   </div>
-  <div id="stickers" style="margin-top:2.2rem">
+  <div id="stickers" data-cat="stickers" style="margin-top:2.2rem">
     <h2>Stickers</h2>
     <p>Pop art stickers with thick black outlines. Stick them on a laptop, a bike or a notebook.</p>
     <p class="notice" data-catalog-notice><strong>Coming soon.</strong> The stickers below are draft designs with placeholder art. Sizes, prices and ordering will be announced in the news.</p>
     <div class="grid g3" data-kind="stickers">{"".join(soon_card(a) for a in ARTWORKS[:3])}</div>
   </div>
-  <div id="prints" style="margin-top:2.2rem">
+  <div id="prints" data-cat="prints" style="margin-top:2.2rem">
     <h2>Prints</h2>
     <p>Pop art prints for your wall, in the three themes: Love, Freedom and Joy.</p>
     <p class="notice" data-catalog-notice><strong>Coming soon.</strong> The prints below are draft designs with placeholder art. Sizes, prices and ordering will be announced in the news.</p>
     <div class="grid g3" data-kind="prints">{"".join(soon_card(a) for a in ARTWORKS[3:])}</div>
   </div>
-  <div data-shop-wrap hidden>
+  <div data-shop-wrap data-cat="merch" hidden>
     <h2 style="margin-top:2rem" id="products">More from the shop</h2>
     <p>Prints, tees, stickers and more, made with POPART designs. Tap a product to see it in the shop.</p>
     <div class="grid g3" data-kind="shop"></div>
   </div>
+  <div data-cat="downloads">
   <h2 style="margin-top:2rem" id="digital">Digital downloads</h2>
   <p>Print them at home. Free files download straight away. For paid files, buy with the Buy button and use the download code you get from the artist.</p>
   <div class="grid g3" id="digital-grid"><p class="notice" style="grid-column:1/-1">Digital sticker and print files will be listed here.</p></div>
@@ -1004,21 +1015,31 @@ def build_pages():
     </form>
     <p class="form-msg" id="dl-result" role="status"></p>
   </div>
+  </div>
+  <div data-cat="cards">
   <h2 style="margin-top:2rem">All cards</h2>
   {tribe_cards(in_shop=True)}
+  </div>
+  <div data-cat="downloads">
   <h2 style="margin-top:2.4rem" id="free">Free downloads</h2>
   <p>Wallpapers, coloring pages, printables and more. Free for everyone who loves pop art. Free to use for yourself, please do not sell the files or claim them as your own.</p>
   <div class="tags" id="free-filters" role="group" aria-label="Categories"></div>
   <div class="grid g3" id="free-grid" style="margin-top:1.2rem;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))"><p class="notice" style="grid-column:1/-1"><strong>Coming soon.</strong> Free downloads will land here.</p></div>
+  </div>
+  <div data-cat="poppins">
   <h2 style="margin-top:2.4rem" id="poppins">POPpins</h2>
   <p>Shiny 3D pop art emoji pins to wear on a bag, jacket, cap or t-shirt.</p>
   <p class="notice"><strong>Coming soon.</strong> The first batch is still in the making.</p>
   <div class="pin-grid" style="margin-top:1.2rem">{pins.pin_cards()}</div>
   <p style="margin-top:1.4rem"><a class="btn pink" href="/poppins/">More about the POPpins</a></p>
+  </div>
+  <div data-cat="tshirts">
   <h2 style="margin-top:2.4rem" id="tees">POPtoons Tees</h2>
   <p>Every POPtoon gets its own white T-shirt, with the toon and its favourite line on the chest. {len(tee_list)} toons, {len(tee_list)} tees. Tap a tee to meet the toon.</p>
   <div class="grid g4">{tee_cards}</div>
+  </div>
 </div></section>
+<script src="/assets/js/shop-tabs.js" defer></script>
 <script src="/assets/js/catalog.js" defer></script>
 <script src="/assets/js/free.js" defer></script>
 <script src="/assets/js/dl.js" defer></script>"""

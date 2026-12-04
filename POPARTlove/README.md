@@ -155,3 +155,7 @@ Admin, "Page headers": every page (News, Studio, PopUp, Cards, Shop, Stickers, P
 ## Stickers and Prints
 
 They are no longer menu items or separate pages. The Shop page has Stickers (`#stickers`) and Prints (`#prints`) sections. `/stickers/` and `/prints/` are small redirect pages to `/shop/#stickers` and `/shop/#prints`. Admin still manages them under Stickers and Prints.
+
+## Shop tabs
+
+The Shop page starts with quick tabs: All, Cards, Stickers, Prints, T-shirts, Merch (only when saved products exist), POPpins and Downloads. Each group of the page has `data-cat`, `assets/js/shop-tabs.js` shows only the chosen group. Links such as `/shop/#stickers`, `#prints`, `#tees`, `#poppins`, `#free` and `#digital` open the matching tab.
