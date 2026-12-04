@@ -64,8 +64,8 @@
 #define SAMPLE_RATE 16000
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
-#define HOME_PAGES 4
-#define FW_VERSION "1.0.10"
+#define HOME_PAGES 5
+#define FW_VERSION "1.0.11"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -148,6 +148,7 @@ static bool charFromMenu = false;
 static uint32_t resetArmedUntil = 0;
 static char myHex[65];
 static bool relayUp[NUM_RELAYS];
+static uint8_t relayNext = 0;
 static uint32_t lastEventTs = 0;
 static uint32_t bootTs = 0;
 static uint64_t totalSats = 0;
@@ -169,7 +170,35 @@ static uint32_t moodUntil = 0;
 struct Zap {
   uint64_t sats;
   char note[80];
+  char pk[65];
 };
+
+// The last zaps with their senders. The sender is the key inside the zap request; the name comes from that key's
+// profile (kind 0), asked from the relays when a zap arrives, and is remembered in a small cache.
+struct ZapLog { uint64_t sats; uint32_t ts; char name[24]; char note[40]; char pk[65]; };
+#define ZLOG_N 6
+static ZapLog zlog[ZLOG_N];
+static int zlogN = 0;  // newest first
+struct NameCache { char pk[65]; char name[24]; };
+static NameCache nameCache[12];
+static int nameCacheN = 0;
+static void zlogLoad() {
+  zlogN = prefs.getUChar("zln", 0);
+  if (zlogN > ZLOG_N || prefs.getBytesLength("zlog") != sizeof zlog) zlogN = 0;
+  else prefs.getBytes("zlog", zlog, sizeof zlog);
+}
+static void zlogSave() { prefs.putBytes("zlog", zlog, sizeof zlog); prefs.putUChar("zln", (uint8_t)zlogN); }
+static const char *nameFor(const char *pk) {
+  for (int k = 0; k < 12 && k < nameCacheN; k++) if (!strcmp(nameCache[k].pk, pk)) return nameCache[k].name;
+  return nullptr;
+}
+static void shortKey(const char *pk, char *out, size_t cap) { snprintf(out, cap, "nostr:%.6s", pk); }
+static void zlogFillNames() {
+  for (int k = 0; k < zlogN; k++) {
+    const char *n = zlog[k].pk[0] ? nameFor(zlog[k].pk) : nullptr;
+    if (n) strlcpy(zlog[k].name, n, sizeof zlog[k].name);
+  }
+}
 static Zap zapQueue[8];
 static uint8_t qHead = 0, qTail = 0;
 static Zap curZap;
@@ -318,7 +347,24 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
   JsonDocument doc;
   if (deserializeJson(doc, payload, length)) return;
   JsonObject ev = doc[2];
-  if (!ev || (int)ev["kind"] != 9735) return;
+  if (!ev) return;
+  if ((int)ev["kind"] == 0) {  // a sender profile we asked for
+    const char *pk = ev["pubkey"] | "";
+    JsonDocument prof;
+    if (strlen(pk) != 64 || deserializeJson(prof, (const char *)(ev["content"] | ""))) return;
+    char nm[24];
+    ascii_only(prof["display_name"] | (prof["name"] | ""), nm, sizeof nm);
+    if (!nm[0]) ascii_only(prof["name"] | "", nm, sizeof nm);
+    if (!nm[0]) return;
+    NameCache &c = nameCache[nameCacheN % 12];
+    nameCacheN++;
+    strlcpy(c.pk, pk, sizeof c.pk);
+    strlcpy(c.name, nm, sizeof c.name);
+    zlogFillNames();
+    zlogSave();
+    return;
+  }
+  if ((int)ev["kind"] != 9735) return;
   const char *id = ev["id"];
   if (!id) return;
   if (seenBefore(hex16_key(id))) return;
@@ -345,10 +391,12 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
 
   uint64_t msat = bolt11_msat(bolt11);
   char note[80] = {0};
+  char senderPk[65] = {0};
   if (desc) {
     JsonDocument req;
     if (!deserializeJson(req, desc)) {
       ascii_only(req["content"] | "", note, sizeof note);
+      strlcpy(senderPk, req["pubkey"] | "", sizeof senderPk);
       if (!msat) {
         for (JsonVariant tv : req["tags"].as<JsonArray>()) {
           JsonArray tag = tv.as<JsonArray>();
@@ -364,6 +412,24 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
   if (z.sats == 0 && msat > 0) z.sats = 1;
   strncpy(z.note, note, sizeof z.note - 1);
   z.note[sizeof z.note - 1] = 0;
+  strlcpy(z.pk, senderPk, sizeof z.pk);
+  // add to the list of recent zaps and ask the relays who the sender is
+  for (int k = ZLOG_N - 1; k > 0; k--) zlog[k] = zlog[k - 1];
+  zlog[0] = ZapLog{};
+  zlog[0].sats = z.sats;
+  zlog[0].ts = (uint32_t)time(nullptr);
+  strlcpy(zlog[0].note, note, sizeof zlog[0].note);
+  strlcpy(zlog[0].pk, senderPk, sizeof zlog[0].pk);
+  if (zlogN < ZLOG_N) zlogN++;
+  const char *known = senderPk[0] ? nameFor(senderPk) : nullptr;
+  if (known) strlcpy(zlog[0].name, known, sizeof zlog[0].name);
+  else if (senderPk[0]) {
+    static uint8_t reqId = 0;
+    char preq[160];
+    snprintf(preq, sizeof preq, "[\"REQ\",\"p%u\",{\"kinds\":[0],\"authors\":[\"%s\"],\"limit\":1}]", (unsigned)(reqId++ & 3), senderPk);
+    for (size_t r = 0; r < relayNext; r++) if (relayUp[r]) ws[r].sendTXT(preq);
+  }
+  zlogSave();
   pushZap(z);
   Serial.printf("zap via relay %u: %llu sats, bolt11 %s, request %s, note '%s'\n", (unsigned)i, (unsigned long long)z.sats, bolt11 ? "yes" : "NO", desc ? "yes" : "NO", z.note);
 }
@@ -477,7 +543,6 @@ static void startRelays() {
   timeAsked = true;
   configTime(0, 0, "pool.ntp.org", "time.cloudflare.com");
 }
-static uint8_t relayNext = 0;
 static uint32_t relayAt = 0;
 static void relaysTick() {
   if (!timeAsked || time(nullptr) < 1700000000) return;
@@ -579,7 +644,26 @@ static void drawFrame() {
         int n = qrBuild(settings.addr, 5, ECC_MEDIUM);
         ui_home_qr(settings.addr, qrModule, &qrc, n, frame / 2, st, 1, HOME_PAGES);
       } else if (page == 2) ui_home_stats(totalSats, zapCount, lastSats, st, 2, HOME_PAGES);
-      else {
+      else if (page == 3) {
+        static char nm[ZLOG_N][28], am[ZLOG_N][20];
+        const char *np[ZLOG_N], *ap[ZLOG_N], *tp[ZLOG_N];
+        uint32_t nowT = (uint32_t)time(nullptr);
+        for (int k = 0; k < zlogN; k++) {
+          if (zlog[k].name[0]) strlcpy(nm[k], zlog[k].name, sizeof nm[k]);
+          else if (zlog[k].pk[0]) shortKey(zlog[k].pk, nm[k], sizeof nm[k]);
+          else strcpy(nm[k], "Anonymous");
+          uint32_t ago = nowT > zlog[k].ts ? nowT - zlog[k].ts : 0;
+          char t[8];
+          if (nowT < 1700000000) t[0] = 0;
+          else if (ago < 60) strcpy(t, "now");
+          else if (ago < 3600) snprintf(t, sizeof t, "%um", (unsigned)(ago / 60));
+          else if (ago < 86400) snprintf(t, sizeof t, "%uh", (unsigned)(ago / 3600));
+          else snprintf(t, sizeof t, "%ud", (unsigned)(ago / 86400));
+          snprintf(am[k], sizeof am[k], "+%lu  %s", (unsigned long)zlog[k].sats, t);
+          np[k] = nm[k]; ap[k] = am[k]; tp[k] = zlog[k].note;
+        }
+        ui_recent(np, ap, tp, zlogN, st, 3, HOME_PAGES);
+      } else {
         bool on = WiFi.status() == WL_CONNECTED;
         char ip[24] = "", u[40] = "";
         int n = 0;
@@ -588,7 +672,7 @@ static void drawFrame() {
           snprintf(u, sizeof u, "http://%s/", ip);
           n = qrBuild(u, 3, ECC_LOW);
         }
-        ui_home_phone(qrModule, &qrc, n, ip, st, 3, HOME_PAGES);
+        ui_home_phone(qrModule, &qrc, n, ip, st, 4, HOME_PAGES);
       }
       break;
     case S_ZAP: ui_zap(settings.icon, curZap.sats, curZap.note, frame, frame / 2); break;
@@ -615,7 +699,7 @@ static void onKey(bool longPress) {
       break;
     case S_ACCOUNT: enter(S_CHARACTER); break;
     case S_MENU:
-      if (longPress) { settingsSave(); page = 3; enter(S_HOME); }
+      if (longPress) { settingsSave(); page = 4; enter(S_HOME); }
       else { menuSel = (menuSel + 1) % MENU_N; resetArmedUntil = 0; }
       break;
     case S_CHARACTER: settings.icon = longPress ? (settings.icon + PX_CHAR_N - 1) % PX_CHAR_N : (settings.icon + 1) % PX_CHAR_N; break;
@@ -639,7 +723,7 @@ static void onBoot() {
       break;
     case S_TRYZAP: settings.onboarded = true; settingsSave(); testZap(); break;
     case S_HOME:
-      if (page == 3) enter(S_MENU); else testZap();
+      if (page == 4) enter(S_MENU); else testZap();
       break;
     case S_MENU:
       switch (menuSel) {
@@ -647,7 +731,7 @@ static void onBoot() {
         case 1: settings.bright = nextStep(BRI_STEPS, settings.bright); setBrightnessSafe(settings.bright); settingsSave(); break;
         case 2: settings.vol = nextStep(VOL_STEPS, settings.vol); applySettings(); settingsSave(); startSound(settings.icon); break;
         case 3: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
-        case 4: page = 3; enter(S_HOME); break;
+        case 4: page = 4; enter(S_HOME); break;
         case 5: enterWifiSetup(); break;
         case 6:
           if (millis() < resetArmedUntil) factoryReset();
@@ -663,7 +747,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.10 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.11 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -708,6 +792,7 @@ void setup() {
   xTaskCreate(audioTask, "audio", 6144, nullptr, 2, nullptr);
 
   settingsLoad();
+  zlogLoad();
   applySettings();
   totalSats = prefs.getULong64("sats", 0);
   zapCount = prefs.getUInt("zaps", 0);
@@ -729,7 +814,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.10 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.11 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();

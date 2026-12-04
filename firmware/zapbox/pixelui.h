@@ -846,6 +846,23 @@ static void ui_home_qr(const char *addr, PxQrFn qr, void *ctx, int qrN, int f, c
   px_dots(pages, page, 58);
 }
 
+// home page 4: the last zaps with who sent them. names, amts and notes are n rows of text, newest first.
+static void ui_recent(const char *const *names, const char *const *amts, const char *const *notes, int n, const PxStatus &s, int page, int pages) {
+  px_clear();
+  px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
+  if (n <= 0) {
+    px_text_c(24, "No zaps yet", TS_MID, C_LED);
+    px_text_c(29, "Zaps and their senders show up here", TS_SMALL, C_MUTED);
+  }
+  for (int i = 0; i < n && i < 6; i++) {
+    int y = 11 + i * 7;
+    px_txt(40, y, names[i], TS_SMALL, C_LED, TA_LEFT);
+    px_txt(440, y, amts[i], TS_SMALL, C_ORANGE, TA_RIGHT);
+    if (notes[i][0]) px_txt(40, y + 3, notes[i], TS_SMALL, C_MUTED, TA_LEFT);
+  }
+  px_dots(pages, page, 58);
+}
+
 // home page 4: a QR code that opens the ZapBox settings page on a phone on the same Wi-Fi
 static void ui_home_phone(PxQrFn qr, void *ctx, int qrN, const char *ip, const PxStatus &s, int page, int pages) {
   px_clear();
