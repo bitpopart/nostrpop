@@ -1,11 +1,11 @@
 {
- "latest": "1.0.15",
+ "latest": "1.0.16",
  "versions": {
-  "1.0.15": {
-   "version": "1.0.15",
+  "1.0.16": {
+   "version": "1.0.16",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Catches up on zaps missed while offline or powered off. The time of the newest zap is kept on the box and the relays are asked for everything newer. Missed zaps are counted, added to the recent list with their real time, and shown as one summary zap.",
+   "notes": "Pay me: tap the QR screen, pick an amount, the box gets an invoice from your lightning address, shows it as a QR code and plays the zap when it is paid. The QR on the box now opens a zap page (bitpopart.com/zapbox-app/zap/) that sends a Nostr zap with any Lightning wallet.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5229920,
-     "sha256": "2908e63f46b661ace80c5e3e3df0528649c4dae15ef7a44068be0b8db0336274"
+     "size": 5258480,
+     "sha256": "ad3e4894963f0fcba797c47c954dec466241f5b5f4b3ea87fd641456f20907f1"
     }
    ]
   }

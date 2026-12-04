@@ -842,10 +842,10 @@ static void ui_home_qr(const char *addr, PxQrFn qr, void *ctx, int qrN, int f, c
   (void)f;
   px_clear();
   px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
-  px_qr((PX_N - (qrN + 4)) / 2, 10, qrN, qr, ctx);
-  char t[56];
-  px_trunc(addr, 30, t);
-  px_text_c(52, t, TS_SMALL, C_ORANGE);
+  int qy = qrN + 4 <= 41 ? 10 : 9;
+  px_qr((PX_N - (qrN + 4)) / 2, qy, qrN, qr, ctx);
+  if (qy + qrN + 4 <= 51) px_text_c(52, "Scan to zap, tap: invoice", TS_SMALL, C_ORANGE);  // the bigger codes leave no room for text
+  (void)addr;
   px_dots(pages, page, 58);
 }
 
@@ -883,16 +883,36 @@ static void ui_home_phone(PxQrFn qr, void *ctx, int qrN, const char *ip, const P
 }
 
 // settings list on the box: labels left, values right, the selected row on a dark bar
-static void ui_menu(const char *const *labels, const char *const *values, int n, int sel) {
+// a list of rows that can be tapped, rows are 48 pixels high
+static void ui_list(const char *title, const char *const *labels, const char *const *values, int n, int sel, const char *foot) {
   px_clear();
-  px_text_c(1, "Settings", TS_MID, C_ORANGE);
+  px_text_c(1, title, TS_MID, C_ORANGE);
   for (int i = 0; i < n; i++) {
     int y = 7 + i * 6;
     if (i == sel) px_rect(3, y, 54, 5, C_DIM);
     px_txt(40, y + 1, labels[i], TS_SMALL, i == sel ? C_LED : C_MUTED, TA_LEFT);
-    px_txt(440, y + 1, values[i], TS_SMALL, i == sel ? C_ORANGE : C_MUTED, TA_RIGHT);
+    if (values && values[i][0]) px_txt(440, y + 1, values[i], TS_SMALL, i == sel ? C_ORANGE : C_MUTED, TA_RIGHT);
   }
-  px_text_c(57, "Tap a row, swipe to close", TS_SMALL, C_MUTED);
+  px_text_c(57, foot, TS_SMALL, C_MUTED);
+}
+static void ui_menu(const char *const *labels, const char *const *values, int n, int sel) {
+  ui_list("Settings", labels, values, n, sel, "Tap a row, swipe to close");
+}
+
+// Pay me: a message screen, and the text around the invoice QR code (the code itself is drawn by payqr.h)
+static void ui_pay_msg(const char *l1, const char *l2, uint8_t col, const char *foot) {
+  px_clear();
+  px_text_c(1, "Pay me", TS_MID, C_ORANGE);
+  px_text_c(24, l1, TS_MID, col);
+  if (l2[0]) px_text_c(31, l2, TS_SMALL, C_MUTED);
+  px_text_c(57, foot, TS_SMALL, C_MUTED);
+}
+static void ui_pay_qr(uint32_t sats, const char *status, uint8_t col) {
+  px_clear();
+  char t[40];
+  snprintf(t, sizeof t, "Pay %lu sats with any wallet", (unsigned long)sats);
+  px_text_c(1, t, TS_SMALL, C_ORANGE);
+  px_text_c(57, status, TS_SMALL, col);
 }
 
 static void ui_home_stats(uint64_t total, uint32_t zaps, uint64_t last, const PxStatus &s, int page, int pages) {

@@ -43,6 +43,8 @@
 #include "pixelui.h"
 #include "hwdraw.h"
 #include "touch.h"
+#include "lnpay.h"
+#include "payqr.h"
 
 // ------------------------------------------------------------------ pins (from the Waveshare pin map)
 #define PIN_SDA 8
@@ -66,7 +68,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 5
-#define FW_VERSION "1.0.15"
+#define FW_VERSION "1.0.16"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -141,7 +143,7 @@ static void settingsSave() {
 }
 
 // ------------------------------------------------------------------ state
-enum State { S_BOOT, S_SETUP, S_CONNECTING, S_ACCOUNT, S_CHARACTER, S_TRYZAP, S_HOME, S_ZAP, S_MENU };
+enum State { S_BOOT, S_SETUP, S_CONNECTING, S_ACCOUNT, S_CHARACTER, S_TRYZAP, S_HOME, S_ZAP, S_MENU, S_PAY };
 static State state = S_BOOT;
 static State returnState = S_HOME;
 static uint8_t menuSel = 0;
@@ -531,9 +533,25 @@ static void textDraw(const PxText &t, PxRect *r) {
 }
 static void setBrightnessSafe(uint8_t b) { gfx->setBrightness(b); }
 
-struct QrCtx { QRCode qr; uint8_t buf[256]; };
+struct QrCtx { QRCode qr; uint8_t buf[330]; };
 static QrCtx qrc;
 static bool qrModule(void *ctx, int x, int y) { return qrcode_getModule(&((QrCtx *)ctx)->qr, x, y); }
+// smallest version that holds the text
+static int qrBuildAuto(const char *text, uint8_t ecc, uint8_t vmin, uint8_t vmax) {
+  // the library does not check the length against the version, so it is checked here (byte mode, level L)
+  static const uint16_t CAP[8] = {17, 32, 53, 78, 106, 134, 154, 192};
+  size_t len = strlen(text);
+  for (uint8_t v = vmin; v <= vmax && v <= 8; v++)
+    if (len <= CAP[v - 1] * (ecc == ECC_LOW ? 10 : 7) / 10 && qrcode_initText(&qrc.qr, qrc.buf, v, ecc, text) == 0) return qrc.qr.size;
+  return 0;
+}
+// the page the QR code on the box opens, it only carries the address and npub when they differ from the defaults
+static void zapPageUrl(char *out, size_t cap) {
+  snprintf(out, cap, "https://bitpopart.com/zapbox-app/zap/");
+  bool a = strcmp(settings.addr, LIGHTNING_ADDRESS) != 0, n = strcmp(settings.npub, NPUB) != 0;
+  size_t l = strlen(out);
+  if (a || n) snprintf(out + l, cap - l, "?%s%s%s%s%s", a ? "a=" : "", a ? settings.addr : "", (a && n) ? "&" : "", n ? "n=" : "", n ? settings.npub : "");
+}
 static int qrBuild(const char *text, uint8_t version, uint8_t ecc) {
   qrcode_initText(&qrc.qr, qrc.buf, version, ecc, text);
   return qrc.qr.size;
@@ -560,7 +578,33 @@ static PxStatus statusNow() {
   return s;
 }
 
+// While an invoice is open, two relay connections are closed, so the box has memory for the HTTPS requests
+static bool relayHeld[8];
+static void relaysHold(bool hold) {
+  if (hold) {
+    int freed = 0;
+    for (int i = (int)relayNext - 1; i >= 0 && freed < 2; i--) {
+      if (!relayUp[i]) continue;
+      ws[i].setReconnectInterval(0xFFFFFFFFUL);
+      ws[i].disconnect();
+      relayUp[i] = false;
+      if (i < 8) relayHeld[i] = true;
+      freed++;
+    }
+  } else {
+    for (int i = 0; i < 8; i++) if (relayHeld[i]) { ws[i].setReconnectInterval(8000); relayHeld[i] = false; }
+  }
+}
+static int payStage = 0;  // 0 choose an amount, 1 getting the invoice, 2 invoice on screen, 3 failed
+static bool payQrDrawn = false;
+static const uint32_t PAY_AMOUNTS[4] = {21, 100, 1000, 5000};
+static void payClose() {
+  payCancel = true;
+  relaysHold(false);
+}
+
 static void enter(State s) {
+  if (state == S_PAY && s != S_PAY) payClose();
   state = s;
   stateSince = millis();
   frame = 0;
@@ -629,11 +673,29 @@ static void startZap() {
   if (state == S_HOME) returnState = S_HOME;
   else if (state == S_TRYZAP) returnState = S_HOME;
   else if (state == S_MENU) returnState = S_MENU;
+  else if (state == S_PAY) returnState = S_HOME;
   screenAsleep = false;
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
   startSound(settings.icon);
   lastActivity = millis();
   enter(S_ZAP);
+}
+
+static void payOpen() {
+  payStage = 0;
+  enter(S_PAY);
+}
+static void payChoose(uint32_t sats) {
+  for (int i = 0; i < 30 && payBusy; i++) delay(100);  // an earlier request is still finishing
+  relaysHold(true);
+  if (!payBegin(settings.addr, sats)) { strlcpy(payErr, "Busy, try again", sizeof payErr); payStage = 3; }
+  else payStage = 1;
+  px_full();
+}
+static void payBack() {  // from the waiting, invoice and error screens back to the amounts
+  payCancel = true;
+  payStage = 0;
+  px_full();
 }
 
 static void enterWifiSetup() {
@@ -686,7 +748,10 @@ static void drawFrame() {
     case S_HOME:
       if (page == 0) ui_home_face(settings.icon, (millis() < moodUntil) ? 1 : mood, frame, st, 0, HOME_PAGES);
       else if (page == 1) {
-        int n = qrBuild(settings.addr, 5, ECC_MEDIUM);
+        static char zu[180];
+        if (!zu[0]) zapPageUrl(zu, sizeof zu);
+        int n = qrBuildAuto(zu, ECC_LOW, 5, 8);
+        if (!n) n = qrBuild(settings.addr, 5, ECC_MEDIUM);
         ui_home_qr(settings.addr, qrModule, &qrc, n, frame / 2, st, 1, HOME_PAGES);
       } else if (page == 2) ui_home_stats(totalSats, zapCount, lastSats, st, 2, HOME_PAGES);
       else if (page == 3) {
@@ -722,6 +787,15 @@ static void drawFrame() {
       break;
     case S_ZAP: ui_zap(settings.icon, curZap.sats, curZap.note, frame, frame / 2); break;
     case S_MENU: drawMenu(); break;
+    case S_PAY:
+      if (payStage == 0) {
+        static const char *const L[5] = {"21 sats", "100 sats", "1,000 sats", "5,000 sats", "Cancel"};
+        static const char *const V[5] = {"", "", "", "", ""};
+        ui_list("Pay me", L, V, 5, -1, "Tap an amount");
+      } else if (payStage == 1) ui_pay_msg("Getting invoice", "Please wait", C_LED, "Tap to cancel");
+      else if (payStage == 2) ui_pay_qr(paySats, payCanVerify ? "Waiting for payment, tap to cancel" : "Tap to close when paid", payCanVerify ? C_LED : C_ORANGE);
+      else ui_pay_msg(payErr, "Check the address and Wi-Fi", C_RED, "Tap to go back");
+      break;
   }
   px_flush();
 }
@@ -743,6 +817,7 @@ static void onKey(bool longPress) {
       if (connState == 2) enterWifiSetup();
       break;
     case S_ACCOUNT: enter(S_CHARACTER); break;
+    case S_PAY: enter(S_HOME); break;
     case S_MENU:
       if (longPress) { settingsSave(); page = 4; enter(S_HOME); }
       else { menuSel = (menuSel + 1) % MENU_N; resetArmedUntil = 0; }
@@ -795,7 +870,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.15 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.16 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -864,7 +939,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.15 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.16 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -899,6 +974,7 @@ void loop() {
     if (tg == TG_SWIPE_DOWN || tg == TG_SWIPE_UP) {
       if (state == S_HOME) enter(S_MENU);
       else if (state == S_MENU) { settingsSave(); enter(S_HOME); }
+      else if (state == S_PAY) enter(S_HOME);
     }
     if (tg == TG_TAP) {
       int tx = touchTapX, ty = touchTapY;
@@ -907,9 +983,17 @@ void loop() {
           if (ty < 72 && tx > 170 && tx < 310) enter(S_MENU);  // the menu sign
           else if (ty >= 416 && tx >= 152 && tx < 312) { page = (tx - 152) / 32; px_full(); }  // page dots
           else if (ty > 72 && ty < 416 && page == 0) testZap();
+          else if (ty > 72 && ty < 416 && page == 1) payOpen();
           break;
         case S_MENU:
           if (ty >= 52 && (ty - 52) / 48 < MENU_N) { menuSel = (ty - 52) / 48; menuActivate(); }
+          break;
+        case S_PAY:
+          if (payStage == 0) {
+            int row = ty >= 52 ? (ty - 52) / 48 : -1;
+            if (row >= 0 && row < 4) payChoose(PAY_AMOUNTS[row]);
+            else if (row == 4) enter(S_HOME);
+          } else payBack();
           break;
         case S_CHARACTER:
           if (tx < 120) settings.icon = (settings.icon + PX_CHAR_N - 1) % PX_CHAR_N;
@@ -990,6 +1074,20 @@ void loop() {
       break;
     default: break;
   }
+  if (state == S_PAY && (payStage == 1 || payStage == 2)) {
+    if (payRes == 3) {  // the invoice was paid
+      payRes = 0;
+      Zap z;
+      z.catchup = false;
+      z.pk[0] = 0;
+      z.sats = paySats;
+      strcpy(z.note, "Paid by invoice");
+      pushZap(z);
+    } else if (payStage == 1 && payRes == 1) {
+      if (payqr_build(payInvoice)) { payStage = 2; payQrDrawn = false; px_full(); }
+      else { strlcpy(payErr, "Invoice too large", sizeof payErr); payCancel = true; payStage = 3; px_full(); }
+    } else if (payStage == 1 && payRes == 2) { payStage = 3; px_full(); }
+  }
   if (missedCount && millis() - missedAt > 3000) {  // all missed zaps have arrived: show one summary
     Zap z;
     z.catchup = true;
@@ -998,7 +1096,7 @@ void loop() {
     snprintf(z.note, sizeof z.note, missedCount == 1 ? "1 zap while offline" : "%u zaps while offline", (unsigned)missedCount);
     if (pushZap(z)) { lastSats = missedSats; missedCount = 0; missedSats = 0; }
   }
-  if ((state == S_HOME || state == S_TRYZAP || state == S_MENU) && qTail != qHead) startZap();
+  if ((state == S_HOME || state == S_TRYZAP || state == S_MENU || state == S_PAY) && qTail != qHead) startZap();
 
   // Wi-Fi watchdog once running
   if ((relaysStarted || timeAsked) && state != S_SETUP && WiFi.status() != WL_CONNECTED && now - lastWifiTry > 15000) {
@@ -1018,6 +1116,7 @@ void loop() {
     lastFrame = now;
     uint32_t t0 = millis();
     drawFrame();
+    if (state == S_PAY && payStage == 2 && !payQrDrawn) { payqr_draw(&payQr); payQrDrawn = true; }
     uint32_t dt = millis() - t0;
     drawSumMs += dt; drawN++;
     if (dt > drawMaxMs) drawMaxMs = dt;
