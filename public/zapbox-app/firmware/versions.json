@@ -1,0 +1,36 @@
+{
+ "latest": "1.0.0",
+ "versions": {
+  "1.0.0": {
+   "version": "1.0.0",
+   "chip": "ESP32-C6",
+   "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
+   "files": [
+    {
+     "name": "bootloader.bin",
+     "offset": 0,
+     "size": 20368,
+     "sha256": "9c2124effaac9985c00ffa3caf64e179fed73d0522a81ab030366386685ecf79"
+    },
+    {
+     "name": "partitions.bin",
+     "offset": 32768,
+     "size": 3072,
+     "sha256": "aaae2888c5a6a348004b5b436f47abb25ae32e72d9003902955a998eda723edd"
+    },
+    {
+     "name": "boot_app0.bin",
+     "offset": 57344,
+     "size": 8192,
+     "sha256": "f94c5d786a7a8fab06ac5d10e33bf37711a6697636dc037559ea19cc410a17f0"
+    },
+    {
+     "name": "firmware.bin",
+     "offset": 65536,
+     "size": 2915248,
+     "sha256": "6055c9a6d074a9b7d82372d777e9d2998804d077fca8d610f24b7dd7bb3b4e35"
+    }
+   ]
+  }
+ }
+}
