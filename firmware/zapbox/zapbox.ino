@@ -66,7 +66,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 5
-#define FW_VERSION "1.0.14"
+#define FW_VERSION "1.0.15"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -150,7 +150,12 @@ static uint32_t resetArmedUntil = 0;
 static char myHex[65];
 static bool relayUp[NUM_RELAYS];
 static uint8_t relayNext = 0;
-static uint32_t lastEventTs = 0;
+static uint32_t lastEventTs = 0;  // newest zap receipt seen, kept over restarts so zaps from an offline period are fetched
+static uint32_t sinceBoot = 0;    // lastEventTs when the relays were started
+static bool relayAsked[8];        // a relay has had its first REQ since the start
+static uint32_t reqSince = 0;
+static uint32_t missedCount = 0, missedAt = 0;
+static uint64_t missedSats = 0;
 static uint32_t bootTs = 0;
 static uint64_t totalSats = 0;
 static uint32_t zapCount = 0;
@@ -172,6 +177,7 @@ struct Zap {
   uint64_t sats;
   char note[80];
   char pk[65];
+  bool catchup;  // summary of zaps that came in while the box was offline, totals are already counted
 };
 
 // The last zaps with their senders. The sender is the key inside the zap request; the name comes from that key's
@@ -338,9 +344,13 @@ static bool seenBefore(uint64_t k) {
 
 static void sendReq(size_t i) {
   char req[220];
-  if (lastEventTs) snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"since\":%lu}]", myHex, (unsigned long)(lastEventTs + 1));
-  else snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"limit\":0}]", myHex);
+  // the first request of a relay goes back to the newest zap known at the start, a reconnect continues from the newest one seen since
+  uint32_t since = (i < 8 && relayAsked[i]) ? lastEventTs : sinceBoot;
+  if (i < 8) relayAsked[i] = true;
+  if (since < reqSince || !reqSince) reqSince = since;
+  snprintf(req, sizeof req, "[\"REQ\",\"zapbox\",{\"kinds\":[9735],\"#p\":[\"%s\"],\"since\":%lu}]", myHex, (unsigned long)(since + 1));
   ws[i].sendTXT(req);
+  Serial.printf("relay %u asked for zaps since %lu\n", (unsigned)i, (unsigned long)(since + 1));
 }
 
 static void handleMessage(size_t i, const char *payload, size_t length) {
@@ -371,7 +381,7 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
   if (seenBefore(hex16_key(id))) return;
   Serial.printf("zap receipt from relay %u\n", (unsigned)i);
   uint32_t created = ev["created_at"] | 0;
-  if (!bootTs || created + 120 < bootTs) { Serial.printf("zap receipt ignored: older than the start of the box (%lu)\n", (unsigned long)created); return; }
+  if (!reqSince || created <= reqSince) { Serial.printf("zap receipt ignored: older than the newest zap on the box (%lu)\n", (unsigned long)created); return; }
 
   const char *bolt11 = nullptr, *desc = nullptr;
   bool forMe = false;
@@ -407,23 +417,29 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
       }
     }
   }
-  if (created > lastEventTs) lastEventTs = created;
+  if (created > lastEventTs) { lastEventTs = created; prefs.putUInt("lastz", lastEventTs); }
+  uint32_t nowTs = (uint32_t)time(nullptr);
+  bool missed = created + 90 < nowTs;  // the zap happened while the box was offline
   Zap z;
+  z.catchup = false;
   z.sats = msat / 1000;
   if (z.sats == 0 && msat > 0) z.sats = 1;
   strncpy(z.note, note, sizeof z.note - 1);
   z.note[sizeof z.note - 1] = 0;
   strlcpy(z.pk, senderPk, sizeof z.pk);
   // add to the list of recent zaps and ask the relays who the sender is
-  for (int k = ZLOG_N - 1; k > 0; k--) zlog[k] = zlog[k - 1];
-  zlog[0] = ZapLog{};
-  zlog[0].sats = z.sats;
-  zlog[0].ts = (uint32_t)time(nullptr);
-  strlcpy(zlog[0].note, note, sizeof zlog[0].note);
-  strlcpy(zlog[0].pk, senderPk, sizeof zlog[0].pk);
+  int pos = 0;  // newest first, by the time the zap was made
+  while (pos < zlogN && zlog[pos].ts >= created) pos++;
+  if (pos >= ZLOG_N) pos = ZLOG_N - 1;
+  for (int k = ZLOG_N - 1; k > pos; k--) zlog[k] = zlog[k - 1];
+  zlog[pos] = ZapLog{};
+  zlog[pos].sats = z.sats;
+  zlog[pos].ts = created;
+  strlcpy(zlog[pos].note, note, sizeof zlog[pos].note);
+  strlcpy(zlog[pos].pk, senderPk, sizeof zlog[pos].pk);
   if (zlogN < ZLOG_N) zlogN++;
   const char *known = senderPk[0] ? nameFor(senderPk) : nullptr;
-  if (known) strlcpy(zlog[0].name, known, sizeof zlog[0].name);
+  if (known) strlcpy(zlog[pos].name, known, sizeof zlog[pos].name);
   else if (senderPk[0]) {
     static uint8_t reqId = 0;
     char preq[160];
@@ -431,7 +447,23 @@ static void handleMessage(size_t i, const char *payload, size_t length) {
     for (size_t r = 0; r < relayNext; r++) if (relayUp[r]) ws[r].sendTXT(preq);
   }
   zlogSave();
-  pushZap(z);
+  if (missed) {  // counted now, shown together as one summary a moment after the last one arrived
+    totalSats += z.sats;
+    zapCount++;
+    prefs.putULong64("sats", totalSats);
+    prefs.putUInt("zaps", zapCount);
+    missedCount++;
+    missedSats += z.sats;
+    missedAt = millis();
+    Serial.printf("missed zap while offline: %llu sats\n", (unsigned long long)z.sats);
+    return;
+  }
+  if (!pushZap(z)) {  // queue full: still count it
+    totalSats += z.sats;
+    zapCount++;
+    prefs.putULong64("sats", totalSats);
+    prefs.putUInt("zaps", zapCount);
+  }
   Serial.printf("zap via relay %u: %llu sats, bolt11 %s, request %s, note '%s'\n", (unsigned)i, (unsigned long long)z.sats, bolt11 ? "yes" : "NO", desc ? "yes" : "NO", z.note);
 }
 
@@ -547,7 +579,14 @@ static void startRelays() {
 static uint32_t relayAt = 0;
 static void relaysTick() {
   if (!timeAsked || time(nullptr) < 1700000000) return;
-  if (!relaysStarted) { relaysStarted = true; bootTs = (uint32_t)time(nullptr); relayAt = 0; }
+  if (!relaysStarted) {
+    relaysStarted = true;
+    bootTs = (uint32_t)time(nullptr);
+    if (!lastEventTs) { lastEventTs = bootTs; prefs.putUInt("lastz", lastEventTs); }  // first start: only zaps from now on
+    sinceBoot = lastEventTs;
+    Serial.printf("newest zap on the box: %lu, now %lu\n", (unsigned long)lastEventTs, (unsigned long)bootTs);
+    relayAt = 0;
+  }
   // one TLS handshake at a time, four seconds apart, so the memory is not used up by connecting all relays at once
   if (relayNext < NUM_RELAYS && millis() >= relayAt) {
     size_t i = relayNext++;
@@ -570,6 +609,8 @@ static void beginJoin() {
 
 static void testZap() {
   Zap z;
+  z.catchup = false;
+  z.pk[0] = 0;
   z.sats = 21;
   strcpy(z.note, "Test zap from the ZapBox");
   pushZap(z);
@@ -578,11 +619,13 @@ static void testZap() {
 static void startZap() {
   curZap = zapQueue[qTail];
   qTail = (qTail + 1) % 8;
-  totalSats += curZap.sats;
-  zapCount++;
-  lastSats = curZap.sats;
-  prefs.putULong64("sats", totalSats);
-  prefs.putUInt("zaps", zapCount);
+  if (!curZap.catchup) {
+    totalSats += curZap.sats;
+    zapCount++;
+    lastSats = curZap.sats;
+    prefs.putULong64("sats", totalSats);
+    prefs.putUInt("zaps", zapCount);
+  }
   if (state == S_HOME) returnState = S_HOME;
   else if (state == S_TRYZAP) returnState = S_HOME;
   else if (state == S_MENU) returnState = S_MENU;
@@ -752,7 +795,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.14 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.15 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -802,6 +845,7 @@ void setup() {
   applySettings();
   totalSats = prefs.getULong64("sats", 0);
   zapCount = prefs.getUInt("zaps", 0);
+  lastEventTs = prefs.getUInt("lastz", 0);
   if (!npub_to_hex(settings.npub, myHex)) {
     strlcpy(settings.npub, NPUB, sizeof settings.npub);
     npub_to_hex(settings.npub, myHex);
@@ -820,7 +864,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.14 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.15 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -945,6 +989,14 @@ void loop() {
       }
       break;
     default: break;
+  }
+  if (missedCount && millis() - missedAt > 3000) {  // all missed zaps have arrived: show one summary
+    Zap z;
+    z.catchup = true;
+    z.sats = missedSats;
+    z.pk[0] = 0;
+    snprintf(z.note, sizeof z.note, missedCount == 1 ? "1 zap while offline" : "%u zaps while offline", (unsigned)missedCount);
+    if (pushZap(z)) { lastSats = missedSats; missedCount = 0; missedSats = 0; }
   }
   if ((state == S_HOME || state == S_TRYZAP || state == S_MENU) && qTail != qHead) startZap();
 
