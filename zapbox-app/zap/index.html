@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zap the ZapBox</title>
+<meta name="description" content="Send a zap with any Lightning wallet. The ZapBox lights up when it arrives.">
+<meta name="theme-color" content="#050506">
+<style>
+:root{--bg:#050506;--panel:#0e0e11;--line:#202026;--or:#f97316;--tx:#dff0ff;--mu:#94928c}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(120% 70% at 50% 0%,#3a1a06 0%,var(--bg) 60%) no-repeat,var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;min-height:100vh;display:flex;justify-content:center;padding:max(18px,env(safe-area-inset-top)) 16px 40px}
+main{width:100%;max-width:460px}
+h1{font:700 34px/1.1 ui-monospace,Menlo,Consolas,monospace;color:var(--or);margin:8px 0 4px;letter-spacing:1px}
+.sub{color:var(--mu);margin:0 0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:14px}
+.lbl{font-size:12px;letter-spacing:.12em;color:var(--or);font-weight:700;margin:0 0 10px}
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.chip{background:#141418;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px 0;font:600 15px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.chip.on{background:var(--or);border-color:var(--or);color:#000}
+input[type=number],input[type=text]{width:100%;background:#141418;color:var(--tx);border:1px solid var(--line);border-radius:12px;padding:12px;font:16px system-ui,sans-serif;margin-top:10px}
+.go{width:100%;margin-top:14px;background:var(--or);color:#000;border:0;border-radius:14px;padding:15px;font:700 17px system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+.go:disabled{opacity:.5}
+.ghost{background:#17171b;color:var(--tx);border:1px solid #34343b;margin-top:10px}
+.note{color:var(--mu);font-size:13px;margin:10px 0 0}
+.err{color:#ff6b6b;font-size:14px;margin:10px 0 0;min-height:1em}
+.warn{color:#ffd166;font-size:13px;margin:10px 0 0}
+#inv{display:none;text-align:center}
+#qr{background:#fff;border-radius:14px;padding:10px;display:inline-block;line-height:0}
+#qr img{width:min(78vw,340px);height:auto;image-rendering:pixelated}
+.status{margin:14px 0 4px;font-weight:700;font-size:18px}
+.paid{color:#4ade80}
+.amount{font:700 28px ui-monospace,Menlo,monospace;color:var(--tx)}
+a{color:var(--or)}
+.foot{color:var(--mu);font-size:12px;text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<main>
+  <h1>ZAP IT</h1>
+  <p class="sub" id="who">Send a zap with any Lightning wallet.</p>
+
+  <section class="card" id="pick">
+    <p class="lbl">AMOUNT IN SATS</p>
+    <div class="chips" id="chips"></div>
+    <input type="number" id="custom" inputmode="numeric" min="1" placeholder="Other amount">
+    <input type="text" id="comment" maxlength="120" placeholder="Message (optional)">
+    <button class="go" id="go">Get invoice</button>
+    <p class="err" id="err"></p>
+    <p class="note" id="mode"></p>
+  </section>
+
+  <section class="card" id="inv">
+    <div class="amount" id="invAmt"></div>
+    <p class="note" style="margin:4px 0 14px">Scan with a Lightning wallet, or tap the button on a phone.</p>
+    <div id="qr"></div>
+    <div class="status" id="status">Waiting for payment</div>
+    <a class="go" id="open" href="#" style="display:block;text-decoration:none">Open in wallet</a>
+    <button class="go ghost" id="copy">Copy invoice</button>
+    <button class="go ghost" id="again">New amount</button>
+  </section>
+
+  <p class="foot">Made for the ZapBox by BitPopArt</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script type="module">
+import { generateSecretKey, finalizeEvent, nip19 } from 'https://esm.sh/nostr-tools@2.10.4';
+import { bech32 } from 'https://esm.sh/@scure/base@1.1.9';
+
+// defaults for BitPopArt, overridden by the QR code of the box: ?a=name@domain&n=npub1...
+const DEF_ADDR = 'bitpopart@walletofsatoshi.com';
+const DEF_NPUB = 'npub1gwa27rpgum8mr9d30msg8cv7kwj2lhav2nvmdwh3wqnsa5vnudxqlta2sz';
+const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.ditto.pub'];
+
+const q = new URLSearchParams(location.search);
+const addr = (q.get('a') || DEF_ADDR).trim();
+const npubIn = (q.get('n') || DEF_NPUB).trim();
+let recipientHex = '';
+try {
+  recipientHex = /^[0-9a-f]{64}$/i.test(npubIn) ? npubIn.toLowerCase() : nip19.decode(npubIn).data;
+} catch (e) { recipientHex = ''; }
+
+const $ = (id) => document.getElementById(id);
+const chipsEl = $('chips');
+let sats = 100;
+for (const v of [21, 100, 1000, 5000]) {
+  const b = document.createElement('button');
+  b.className = 'chip' + (v === sats ? ' on' : '');
+  b.textContent = v.toLocaleString('en');
+  b.onclick = () => { sats = v; $('custom').value = ''; refreshChips(); };
+  chipsEl.appendChild(b);
+}
+function refreshChips() {
+  [...chipsEl.children].forEach((c) => c.classList.toggle('on', Number(c.textContent.replace(/,/g, '')) === sats && !$('custom').value));
+}
+$('custom').oninput = () => { const v = parseInt($('custom').value, 10); if (v > 0) sats = v; refreshChips(); };
+$('who').textContent = 'Zapping ' + addr + '. The ZapBox lights up when it arrives.';
+
+let poll = null;
+function stopPoll() { if (poll) { clearInterval(poll); poll = null; } }
+function fail(msg) { $('err').textContent = msg; $('go').disabled = false; }
+
+async function getJson(url) {
+  const r = await fetch(url, { headers: { accept: 'application/json' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+
+$('go').onclick = async () => {
+  $('err').textContent = '';
+  $('go').disabled = true;
+  try {
+    const at = addr.indexOf('@');
+    if (at < 1) throw new Error('This lightning address looks wrong: ' + addr);
+    const name = addr.slice(0, at), domain = addr.slice(at + 1);
+    const lnurlUrl = `https://${domain}/.well-known/lnurlp/${name}`;
+    let info;
+    try { info = await getJson(lnurlUrl); }
+    catch (e) { throw new Error('Could not reach ' + domain + ' (' + e.message + '). Pay the address ' + addr + ' in your wallet instead.'); }
+    if (info.status === 'ERROR' || !info.callback) throw new Error(info.reason || 'The lightning address did not answer.');
+    const msat = sats * 1000;
+    if (msat < info.minSendable) throw new Error('Minimum is ' + Math.ceil(info.minSendable / 1000) + ' sats.');
+    if (msat > info.maxSendable) throw new Error('Maximum is ' + Math.floor(info.maxSendable / 1000) + ' sats.');
+
+    const comment = $('comment').value.trim();
+    const url = new URL(info.callback);
+    url.searchParams.set('amount', String(msat));
+    let nostrOk = false;
+    if (info.allowsNostr && /^[0-9a-f]{64}$/i.test(info.nostrPubkey || '') && recipientHex) {
+      const lnurl = bech32.encode('lnurl', bech32.toWords(new TextEncoder().encode(lnurlUrl)), 2000);
+      const ev = finalizeEvent({
+        kind: 9734,
+        created_at: Math.floor(Date.now() / 1000),
+        content: comment,
+        tags: [['relays', ...RELAYS], ['amount', String(msat)], ['lnurl', lnurl], ['p', recipientHex]],
+      }, generateSecretKey());
+      url.searchParams.set('nostr', JSON.stringify(ev));
+      nostrOk = true;
+    } else if (comment && info.commentAllowed) {
+      url.searchParams.set('comment', comment.slice(0, info.commentAllowed));
+    }
+    const inv = await getJson(url.toString());
+    if (inv.status === 'ERROR' || !inv.pr) throw new Error(inv.reason || 'No invoice came back.');
+
+    $('invAmt').textContent = sats.toLocaleString('en') + ' sats';
+    const qr = qrcode(0, 'L');
+    qr.addData('LIGHTNING:' + inv.pr.toUpperCase(), 'Alphanumeric');
+    qr.make();
+    $('qr').innerHTML = '<img alt="Lightning invoice" src="' + qr.createDataURL(6, 2) + '">';
+    $('open').href = 'lightning:' + inv.pr;
+    $('copy').onclick = async () => { try { await navigator.clipboard.writeText(inv.pr); $('copy').textContent = 'Copied'; } catch (e) { $('copy').textContent = 'Copy failed'; } };
+    $('status').className = 'status';
+    $('status').textContent = nostrOk ? 'Waiting for payment' : 'Waiting for payment (the ZapBox will not light up for this one)';
+    $('pick').style.display = 'none';
+    $('inv').style.display = 'block';
+    stopPoll();
+    if (inv.verify) {
+      poll = setInterval(async () => {
+        try {
+          const v = await getJson(inv.verify);
+          if (v.settled) { stopPoll(); $('status').className = 'status paid'; $('status').textContent = 'Paid, thank you!'; }
+        } catch (e) { /* keep trying */ }
+      }, 3000);
+    }
+  } catch (e) {
+    fail(e.message || String(e));
+  } finally {
+    $('go').disabled = false;
+  }
+};
+
+$('again').onclick = () => { stopPoll(); $('inv').style.display = 'none'; $('pick').style.display = 'block'; $('copy').textContent = 'Copy invoice'; };
+
+// tell the visitor up front whether this address can make the ZapBox light up
+(async () => {
+  try {
+    const at = addr.indexOf('@');
+    const info = await getJson(`https://${addr.slice(at + 1)}/.well-known/lnurlp/${addr.slice(0, at)}`);
+    $('mode').textContent = info.allowsNostr
+      ? 'This address supports Nostr zaps, so the ZapBox shows the zap with your message.'
+      : 'This address does not publish Nostr zaps. The payment arrives, but the ZapBox will not light up.';
+  } catch (e) { /* shown on submit */ }
+})();
+</script>
+</body>
+</html>
