@@ -64,7 +64,8 @@
 #define SAMPLE_RATE 16000
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
-#define HOME_PAGES 3
+#define HOME_PAGES 4
+#define FW_VERSION "1.0.7"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -106,6 +107,9 @@ struct Settings {
   char addr[80];
   uint8_t icon;
   bool onboarded;
+  uint8_t bright;    // idle brightness 10 to 255
+  uint8_t vol;       // 0 to 100
+  uint8_t sleepMin;  // screen sleep in minutes, 0 = never
 };
 static Settings settings;
 
@@ -119,6 +123,9 @@ static void settingsLoad() {
   strlcpy(settings.addr, prefs.getString("addr", LIGHTNING_ADDRESS).c_str(), sizeof settings.addr);
   settings.icon = prefs.getUChar("icon", ZAPBOX_ICON) % PX_CHAR_N;
   settings.onboarded = prefs.getBool("done", false);
+  settings.bright = prefs.getUChar("bri", IDLE_BRIGHTNESS);
+  settings.vol = prefs.getUChar("vol", VOLUME);
+  settings.sleepMin = prefs.getUChar("slp", SCREEN_SLEEP_MIN);
 }
 static void settingsSave() {
   prefs.putString("ssid", settings.ssid);
@@ -127,12 +134,18 @@ static void settingsSave() {
   prefs.putString("addr", settings.addr);
   prefs.putUChar("icon", settings.icon);
   prefs.putBool("done", settings.onboarded);
+  prefs.putUChar("bri", settings.bright);
+  prefs.putUChar("vol", settings.vol);
+  prefs.putUChar("slp", settings.sleepMin);
 }
 
 // ------------------------------------------------------------------ state
-enum State { S_BOOT, S_SETUP, S_CONNECTING, S_ACCOUNT, S_CHARACTER, S_TRYZAP, S_HOME, S_ZAP };
+enum State { S_BOOT, S_SETUP, S_CONNECTING, S_ACCOUNT, S_CHARACTER, S_TRYZAP, S_HOME, S_ZAP, S_MENU };
 static State state = S_BOOT;
 static State returnState = S_HOME;
+static uint8_t menuSel = 0;
+static bool charFromMenu = false;
+static uint32_t resetArmedUntil = 0;
 static char myHex[65];
 static bool relayUp[NUM_RELAYS];
 static uint32_t lastEventTs = 0;
@@ -172,10 +185,12 @@ static bool pushZap(const Zap &z) {
 }
 
 #include "portal.h"
+#include "websettings.h"
 
 // ================================================================== audio
 static volatile int chimeReq = 0;
 static float masterGain = VOLUME / 100.0f;
+static void applySettings() { masterGain = settings.vol / 100.0f; }
 
 static void i2sSilence(int ms) {
   int16_t buf[128 * 2] = {0};
@@ -488,11 +503,43 @@ static void startZap() {
   prefs.putUInt("zaps", zapCount);
   if (state == S_HOME) returnState = S_HOME;
   else if (state == S_TRYZAP) returnState = S_HOME;
+  else if (state == S_MENU) returnState = S_MENU;
   screenAsleep = false;
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
   startSound(settings.icon);
   lastActivity = millis();
   enter(S_ZAP);
+}
+
+static void enterWifiSetup() {
+  webStop();
+  WiFi.disconnect();
+  enter(S_SETUP);
+  portalStart(apName);
+}
+
+static const int MENU_N = 7;
+static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Screen sleep", "Phone settings", "Wi-Fi setup", "Factory reset"};
+static const uint8_t BRI_STEPS[] = {20, 40, 70, 110, 160, 255};
+static const uint8_t VOL_STEPS[] = {0, 25, 50, 70, 100};
+static const uint8_t SLP_STEPS[] = {0, 5, 15, 30, 60};
+template <size_t N> static uint8_t nextStep(const uint8_t (&a)[N], uint8_t cur) {
+  for (size_t i = 0; i < N; i++) if (a[i] > cur) return a[i];
+  return a[0];
+}
+
+static void drawMenu() {
+  static char vals[MENU_N][24];
+  const char *vp[MENU_N];
+  strlcpy(vals[0], PX_CHAR_NAMES[settings.icon], sizeof vals[0]);
+  snprintf(vals[1], sizeof vals[1], "%d%%", settings.bright * 100 / 255);
+  snprintf(vals[2], sizeof vals[2], settings.vol ? "%d%%" : "Off", settings.vol);
+  if (settings.sleepMin) snprintf(vals[3], sizeof vals[3], "%d min", settings.sleepMin); else strcpy(vals[3], "Never");
+  strcpy(vals[4], "QR code");
+  strcpy(vals[5], "Change");
+  strcpy(vals[6], millis() < resetArmedUntil ? "BOOT again" : "Erase all");
+  for (int i = 0; i < MENU_N; i++) vp[i] = vals[i];
+  ui_menu(MENU_LABELS, vp, MENU_N, menuSel);
 }
 
 static void drawFrame() {
@@ -515,9 +562,21 @@ static void drawFrame() {
       else if (page == 1) {
         int n = qrBuild(settings.addr, 5, ECC_MEDIUM);
         ui_home_qr(settings.addr, qrModule, &qrc, n, frame / 2, st, 1, HOME_PAGES);
-      } else ui_home_stats(totalSats, zapCount, lastSats, st, 2, HOME_PAGES);
+      } else if (page == 2) ui_home_stats(totalSats, zapCount, lastSats, st, 2, HOME_PAGES);
+      else {
+        bool on = WiFi.status() == WL_CONNECTED;
+        char ip[24] = "", u[40] = "";
+        int n = 0;
+        if (on) {
+          strlcpy(ip, WiFi.localIP().toString().c_str(), sizeof ip);
+          snprintf(u, sizeof u, "http://%s/", ip);
+          n = qrBuild(u, 3, ECC_LOW);
+        }
+        ui_home_phone(qrModule, &qrc, n, ip, st, 3, HOME_PAGES);
+      }
       break;
     case S_ZAP: ui_zap(settings.icon, curZap.sats, curZap.note, frame, frame / 2); break;
+    case S_MENU: drawMenu(); break;
   }
   px_flush();
 }
@@ -533,12 +592,16 @@ static void factoryReset() {
 
 static void onKey(bool longPress) {
   lastActivity = millis();
-  if (screenAsleep) { screenAsleep = false; setBrightnessSafe(IDLE_BRIGHTNESS); px_full(); return; }
+  if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); return; }
   switch (state) {
     case S_CONNECTING:
-      if (connState == 2) { WiFi.disconnect(); enter(S_SETUP); portalStart(apName); }
+      if (connState == 2) enterWifiSetup();
       break;
     case S_ACCOUNT: enter(S_CHARACTER); break;
+    case S_MENU:
+      if (longPress) { settingsSave(); page = 3; enter(S_HOME); }
+      else { menuSel = (menuSel + 1) % MENU_N; resetArmedUntil = 0; }
+      break;
     case S_CHARACTER: settings.icon = longPress ? (settings.icon + PX_CHAR_N - 1) % PX_CHAR_N : (settings.icon + 1) % PX_CHAR_N; break;
     case S_TRYZAP: settings.onboarded = true; settingsSave(); enter(S_HOME); break;
     case S_HOME:
@@ -551,12 +614,31 @@ static void onKey(bool longPress) {
 
 static void onBoot() {
   lastActivity = millis();
-  if (screenAsleep) { screenAsleep = false; setBrightnessSafe(IDLE_BRIGHTNESS); px_full(); return; }
+  if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); return; }
   switch (state) {
     case S_ACCOUNT: enter(S_CHARACTER); break;
-    case S_CHARACTER: settingsSave(); enter(S_TRYZAP); break;
+    case S_CHARACTER:
+      settingsSave();
+      if (charFromMenu) { charFromMenu = false; enter(S_MENU); } else enter(S_TRYZAP);
+      break;
     case S_TRYZAP: settings.onboarded = true; settingsSave(); testZap(); break;
-    case S_HOME: testZap(); break;
+    case S_HOME:
+      if (page == 3) enter(S_MENU); else testZap();
+      break;
+    case S_MENU:
+      switch (menuSel) {
+        case 0: charFromMenu = true; enter(S_CHARACTER); break;
+        case 1: settings.bright = nextStep(BRI_STEPS, settings.bright); setBrightnessSafe(settings.bright); settingsSave(); break;
+        case 2: settings.vol = nextStep(VOL_STEPS, settings.vol); applySettings(); settingsSave(); startSound(settings.icon); break;
+        case 3: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
+        case 4: page = 3; enter(S_HOME); break;
+        case 5: enterWifiSetup(); break;
+        case 6:
+          if (millis() < resetArmedUntil) factoryReset();
+          else resetArmedUntil = millis() + 4000;
+          break;
+      }
+      break;
     default: break;
   }
 }
@@ -565,7 +647,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.6 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.7 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -610,6 +692,7 @@ void setup() {
   xTaskCreate(audioTask, "audio", 6144, nullptr, 2, nullptr);
 
   settingsLoad();
+  applySettings();
   totalSats = prefs.getULong64("sats", 0);
   zapCount = prefs.getUInt("zaps", 0);
   if (!npub_to_hex(settings.npub, myHex)) {
@@ -630,11 +713,17 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.6 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.7 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < NUM_RELAYS && relaysStarted; i++) ws[i].loop();
   portalLoop();
+  webLoop();
+  if (webChanged) { webChanged = false; npub_to_hex(settings.npub, myHex); settingsSave(); applySettings(); if (!screenAsleep) setBrightnessSafe(state == S_ZAP ? ACTIVE_BRIGHTNESS : settings.bright); px_full(); }
+  if (webWantTest) { webWantTest = false; testZap(); }
+  if (webWantWifi) { webWantWifi = false; delay(300); enterWifiSetup(); }
+  if (webWantReset) { webWantReset = false; delay(300); factoryReset(); }
+  if (webWantRestart && millis() > webRestartAt) ESP.restart();
 
   // buttons
   static uint32_t keyDown = 0, lastBoot = 0;
@@ -672,10 +761,10 @@ void loop() {
       }
       break;
     case S_CONNECTING:
-      if (connState == 0 && WiFi.status() == WL_CONNECTED) { connState = 1; stateSince = now; startRelays(); }
+      if (connState == 0 && WiFi.status() == WL_CONNECTED) { connState = 1; stateSince = now; webStart(); startRelays(); }
       else if (connState == 0 && now - stateSince > 25000) connState = 2;
       else if (connState == 1 && now - stateSince > 2500) {
-        setBrightnessSafe(settings.onboarded ? IDLE_BRIGHTNESS : ACTIVE_BRIGHTNESS);
+        setBrightnessSafe(settings.onboarded ? settings.bright : ACTIVE_BRIGHTNESS);
         enter(settings.onboarded ? S_HOME : S_ACCOUNT);
         lastActivity = now;
       }
@@ -685,23 +774,23 @@ void loop() {
         if (qTail != qHead) { startZap(); break; }
         mood = 0;
         moodUntil = now + 8000;
-        setBrightnessSafe(IDLE_BRIGHTNESS);
+        setBrightnessSafe(settings.bright);
         enter(returnState);
       }
       break;
     default: break;
   }
-  if ((state == S_HOME || state == S_TRYZAP) && qTail != qHead) startZap();
+  if ((state == S_HOME || state == S_TRYZAP || state == S_MENU) && qTail != qHead) startZap();
 
   // Wi-Fi watchdog once running
-  if (relaysStarted && WiFi.status() != WL_CONNECTED && now - lastWifiTry > 15000) {
+  if (relaysStarted && state != S_SETUP && WiFi.status() != WL_CONNECTED && now - lastWifiTry > 15000) {
     lastWifiTry = now;
     WiFi.disconnect();
     WiFi.begin(settings.ssid, settings.pass);
   }
 
   // let the AMOLED rest when nobody is around
-  if (state == S_HOME && SCREEN_SLEEP_MIN > 0 && !screenAsleep && now - lastActivity > (uint32_t)SCREEN_SLEEP_MIN * 60000UL) {
+  if (state == S_HOME && settings.sleepMin > 0 && !screenAsleep && now - lastActivity > (uint32_t)settings.sleepMin * 60000UL) {
     screenAsleep = true;
     setBrightnessSafe(0);
   }

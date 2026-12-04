@@ -846,6 +846,36 @@ static void ui_home_qr(const char *addr, PxQrFn qr, void *ctx, int qrN, int f, c
   px_dots(pages, page, 58);
 }
 
+// home page 4: a QR code that opens the ZapBox settings page on a phone on the same Wi-Fi
+static void ui_home_phone(PxQrFn qr, void *ctx, int qrN, const char *ip, const PxStatus &s, int page, int pages) {
+  px_clear();
+  px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
+  if (qrN > 0) {
+    px_qr((PX_N - (qrN + 4)) / 2, 7, qrN, qr, ctx);
+    px_text_c(43, "Scan to open settings", TS_SMALL, C_ORANGE);
+    px_text_c(47, ip, TS_MID, C_LED);
+    px_text_c(51, "or zapbox.local", TS_SMALL, C_MUTED);
+  } else {
+    px_text_c(22, "Join Wi-Fi first", TS_MID, C_LED);
+  }
+  px_text_c(55, "BOOT: settings on the box", TS_SMALL, C_MUTED);
+  px_dots(pages, page, 58);
+}
+
+// settings list on the box: labels left, values right, the selected row on a dark bar
+static void ui_menu(const char *const *labels, const char *const *values, int n, int sel) {
+  px_clear();
+  px_text_c(1, "Settings", TS_MID, C_ORANGE);
+  for (int i = 0; i < n; i++) {
+    int y = 7 + i * 6;
+    if (i == sel) px_rect(3, y, 54, 5, C_DIM);
+    px_txt(40, y + 1, labels[i], TS_SMALL, i == sel ? C_LED : C_MUTED, TA_LEFT);
+    px_txt(440, y + 1, values[i], TS_SMALL, i == sel ? C_ORANGE : C_MUTED, TA_RIGHT);
+  }
+  px_text_c(52, "KEY: next   BOOT: change", TS_SMALL, C_MUTED);
+  px_text_c(56, "hold KEY: back", TS_SMALL, C_MUTED);
+}
+
 static void ui_home_stats(uint64_t total, uint32_t zaps, uint64_t last, const PxStatus &s, int page, int pages) {
   px_clear();
   px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
