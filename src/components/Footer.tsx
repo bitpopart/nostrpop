@@ -174,6 +174,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/zapbox" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  ZapBox
+                </Link>
+              </li>
+              <li>
                 <Link to="/zapwall" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
                   Zapwall
                 </Link>

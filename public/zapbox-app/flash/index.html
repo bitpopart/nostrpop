@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>ZapBox via USB</title>
+<meta name="description" content="Install the ZapBox firmware on your Waveshare ESP32-C6 AMOLED board, straight from your browser.">
+<style>
+:root{--bg:#050506;--panel:#0e0e11;--line:#202026;--or:#f97316;--tx:#dff0ff;--mu:#94928c;--ok:#7ee8a0;--bad:#ff6b5b}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(700px 420px at 50% -10%,rgba(249,115,22,.28),transparent 62%),var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:max(18px,env(safe-area-inset-top)) 20px 56px}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.top a{color:var(--mu);text-decoration:none;font-weight:600}.top a:hover{color:#fff}
+h1{display:flex;align-items:center;gap:14px;margin:26px 0 6px;font:700 34px/1 system-ui,sans-serif;letter-spacing:.04em;color:var(--or)}
+h1 svg{height:44px;width:auto}
+.sub{color:var(--mu);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 20px;margin-top:14px}
+.card h2{margin:0 0 6px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--or)}
+button.go{display:block;width:100%;margin-top:12px;padding:14px;border:0;border-radius:10px;background:var(--or);color:#000;font:700 16px system-ui,sans-serif;letter-spacing:.04em;cursor:pointer}
+button.go:disabled{opacity:.45;cursor:default}
+button.alt{background:none;border:1px solid var(--line);color:var(--tx)}
+label.chk{display:flex;gap:10px;align-items:flex-start;margin-top:14px;color:var(--mu);font-size:14px}
+label.chk input{margin-top:4px}
+.bar{height:10px;border-radius:99px;background:#1a1a1f;overflow:hidden;margin-top:14px}.bar i{display:block;height:100%;width:0;background:var(--or);transition:width .2s}
+.st{margin-top:12px;min-height:1.5em}.ok{color:var(--ok)}.bad{color:var(--bad)}
+.hide{display:none}
+ol{margin:8px 0 0;padding-left:20px;color:var(--mu);font-size:14px}ol li{margin:4px 0}
+pre{margin:12px 0 0;padding:10px;background:#000;border:1px solid var(--line);border-radius:8px;max-height:170px;overflow:auto;font:12px/1.4 ui-monospace,Menlo,monospace;color:#9aa}
+.foot{margin-top:26px;color:var(--mu);font-size:13px}.foot a{color:var(--mu)}
+</style>
+</head>
+<body><div class="wrap">
+<div class="top"><a href="/zapbox" target="_top">&lsaquo; ZapBox</a><span id="ver" style="color:var(--mu)"></span></div>
+<h1><svg viewBox="52 60 400 410" aria-hidden="true"><g transform="translate(-26 26)"><rect x="96" y="112" width="320" height="320" rx="72" fill="none" stroke="#fff" stroke-width="28"/></g><rect x="96" y="112" width="320" height="320" rx="72" fill="#050506" stroke="#050506" stroke-width="52"/><rect x="96" y="112" width="320" height="320" rx="72" fill="none" stroke="#fff" stroke-width="28"/><path d="M281 89 L205 244 H253 L233 317 L312 200 H262 Z" fill="#050506" stroke="#050506" stroke-width="36" stroke-linejoin="round"/><path d="M281 89 L205 244 H253 L233 317 L312 200 H262 Z" fill="#fff" stroke="#fff" stroke-width="18" stroke-linejoin="round"/><circle cx="198" cy="316" r="16" fill="#fff"/><circle cx="314" cy="316" r="16" fill="#fff"/><path d="M206 366 Q256 404 306 366" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/></svg>ZAPBOX via USB</h1>
+<p class="sub">Install the newest ZapBox firmware on a Waveshare ESP32-C6-Touch-AMOLED-2.16, straight from this page.</p>
+
+<div id="nosupport" class="card hide"><h2>Browser not supported</h2><p>This browser cannot talk to USB devices. Open this page in Chrome, Edge or Opera on a computer.</p></div>
+
+<div id="main">
+<div class="card">
+<h2>1. Connect</h2>
+<ol><li>Plug the board into your computer with a USB-C data cable.</li><li>Click Connect and choose the board in the list.</li></ol>
+<button class="go" id="connect">Connect ZapBox</button>
+<div class="st" id="chip"></div>
+</div>
+
+<div class="card" id="installCard">
+<h2>2. Install</h2>
+<div>Firmware <b id="fw">…</b>. The board restarts when it is done.</div>
+<label class="chk"><input type="checkbox" id="erase"><span>Erase everything first. This also removes the saved Wi-Fi, Lightning address and settings.</span></label>
+<button class="go" id="install" disabled>Install firmware</button>
+<div class="bar hide" id="bar"><i id="fill"></i></div>
+<div class="st" id="status"></div>
+</div>
+
+<div class="card">
+<h2>Stuck?</h2>
+<ol><li>Unplug the cable, plug it back in and press Connect again.</li><li>If it still does not answer: hold BOOT, tap RESET, then let go of BOOT.</li><li>Close other tabs or programs that use the same USB port (Arduino IDE serial monitor, other flashers).</li></ol>
+<pre id="log">USB log</pre>
+</div>
+</div>
+<p class="foot">Flashing runs in your browser with <a href="https://github.com/espressif/esptool-js" target="_blank" rel="noopener">esptool-js</a>, served from this site. Every file is checked against its SHA-256 before it is written.</p>
+</div>
+
+<script type="module">
+import {ESPLoader, Transport} from './esptool/bundle.js';
+const $=(i)=>document.getElementById(i);
+let port=null,transport=null,loader=null,manifest=null,busy=false;
+const log=(m)=>{const e=$('log');e.textContent=(e.textContent+'\n'+String(m)).split('\n').slice(-120).join('\n');e.scrollTop=e.scrollHeight};
+const status=(m,cls)=>{const e=$('status');e.textContent=m;e.className='st '+(cls||'')};
+const hex=(b)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+const limit=(p,ms,what)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' timed out')),ms))]);
+
+if(!('serial' in navigator)){$('nosupport').classList.remove('hide');$('main').classList.add('hide')}
+
+try{
+  const idx=await (await fetch('../firmware/versions.json',{cache:'no-store'})).json();
+  manifest=idx.versions[idx.latest];
+  $('fw').textContent=manifest.version;$('ver').textContent='firmware '+manifest.version;
+}catch(e){status('Could not load the firmware list: '+e.message,'bad')}
+
+async function closeAll(reset){
+  if(loader&&reset){try{await limit(loader.after('hard_reset'),8000,'reset')}catch(e){log('reset: '+e.message)}}
+  if(transport){try{await limit(transport.disconnect(),3000,'disconnect')}catch(e){}}
+  transport=null;loader=null;
+  if(port&&(port.readable||port.writable)){try{await limit(port.close(),3000,'close')}catch(e){}}
+}
+
+$('connect').onclick=async()=>{
+  if(busy)return;
+  $('chip').textContent='';$('chip').className='st';
+  try{
+    await closeAll(false);
+    port=await navigator.serial.requestPort({filters:[{usbVendorId:0x303a}]});
+  }catch(e){$('chip').textContent='No board chosen.';return}
+  busy=true;$('connect').disabled=true;$('chip').textContent='Connecting…';
+  try{
+    transport=new Transport(port,false);
+    loader=new ESPLoader({transport,baudrate:921600,terminal:{clean(){},writeLine:log,write:log}});
+    const chip=await limit(loader.main(),25000,'The board did not answer');
+    if(!/ESP32-C6/i.test(chip))throw new Error('This is not a ZapBox board: the chip is '+chip+'.');
+    $('chip').textContent='Connected: '+chip;$('chip').className='st ok';
+    $('install').disabled=!manifest;
+  }catch(e){
+    $('chip').textContent='Failed: '+e.message;$('chip').className='st bad';
+    await closeAll(false);$('install').disabled=true;
+  }
+  busy=false;$('connect').disabled=false;
+};
+
+$('install').onclick=async()=>{
+  if(busy||!loader||!manifest)return;
+  busy=true;$('install').disabled=true;$('connect').disabled=true;$('bar').classList.remove('hide');$('fill').style.width='0%';
+  try{
+    status('Downloading…');
+    const files=[];
+    for(const f of manifest.files){
+      const buf=await (await fetch('../firmware/'+manifest.version+'/'+f.name,{cache:'no-store'})).arrayBuffer();
+      if(buf.byteLength!==f.size||hex(await crypto.subtle.digest('SHA-256',buf))!==f.sha256)throw new Error(f.name+' does not match its checksum');
+      files.push({data:new Uint8Array(buf),address:f.offset});
+    }
+    const total=files.reduce((a,b)=>a+b.data.length,0),done=new Array(files.length).fill(0);
+    const erase=$('erase').checked;
+    status(erase?'Erasing and writing…':'Writing 0%');
+    await loader.writeFlash({fileArray:files,flashSize:'keep',flashMode:'keep',flashFreq:'keep',eraseAll:erase,compress:true,
+      reportProgress:(n,written,tot)=>{done[n]=files[n].data.length*written/tot;
+        const p=Math.round(100*done.reduce((a,b)=>a+b,0)/total);$('fill').style.width=p+'%';status('Writing '+p+'%')}});
+    $('fill').style.width='100%';status('Restarting the board…');
+    await closeAll(true);
+    status('Done. ZapBox '+manifest.version+' is installed and starting. Hold the board for the boot screen.','ok');
+  }catch(e){
+    status('Failed: '+e.message,'bad');log(e.stack||e.message);await closeAll(false);
+  }
+  busy=false;$('connect').disabled=false;$('install').disabled=true;
+};
+</script>
+</body>
+</html>
