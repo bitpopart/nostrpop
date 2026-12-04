@@ -543,13 +543,24 @@ void setup() {
   PMU.disableTSPinMeasure();
   PMU.enableBattVoltageMeasure();
   PMU.enableVbusVoltageMeasure();
-  PMU.setALDO3Voltage(3300);  // display rail (also its reset)
-  PMU.enableALDO3();
+  PMU.setVbusCurrentLimit(XPOWERS_AXP2101_VBUS_CUR_LIM_2000MA);
+  PMU.setDC1Voltage(3300);  // same rail voltages as the Waveshare examples
+  PMU.setALDO1Voltage(3300);
+  PMU.setALDO4Voltage(3300);
   PMU.setALDO2Voltage(3300);  // speaker amplifier enable
   PMU.enableALDO2();
-  delay(50);
+  // ALDO3 powers the display and is also its reset line. The PMIC keeps its state over a restart,
+  // so the rail has to be switched off and on again, otherwise the panel is never reset and stays black.
+  PMU.setALDO3Voltage(3300);
+  PMU.enableALDO3();
+  delay(100);
+  PMU.disableALDO3();
+  delay(100);
+  PMU.enableALDO3();
+  delay(100);
 
   if (!gfx->begin()) Serial.println("display init failed");
+  delay(20);
   gfx->fillScreen(0);
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
   px_begin(fillCb, textDraw, iconDraw, faceDraw, bgDraw, partDraw);
