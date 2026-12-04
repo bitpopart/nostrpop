@@ -1,11 +1,11 @@
 {
- "latest": "1.0.9",
+ "latest": "1.0.10",
  "versions": {
-  "1.0.9": {
-   "version": "1.0.9",
+  "1.0.10": {
+   "version": "1.0.10",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Hold BOOT on a home page to open Settings. Zap receipts are logged in the device log. One more relay (ditto).",
+   "notes": "Zap listening now works like the Zapper and MiniBit: live zap receipts only, relays connected one at a time, profile zaps accepted.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5224432,
-     "sha256": "461271cfde70fac52534634495f317a75b8c5b0081a879c4b043ab688c368e81"
+     "size": 5225216,
+     "sha256": "87d76eac46a7cf54a7792c578f4570081f1233754f0b7f97448108210bef3add"
     }
    ]
   }
