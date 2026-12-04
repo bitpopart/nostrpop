@@ -68,7 +68,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 6
-#define FW_VERSION "1.0.18"
+#define FW_VERSION "1.0.19"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -166,6 +166,7 @@ static uint64_t totalSats = 0;
 static uint32_t zapCount = 0;
 static uint64_t lastSats = 0;
 static uint8_t page = 0;
+static uint8_t qrMode = 0;  // home QR page: 0 lightning address for wallets, 1 zap page for the camera
 static uint32_t lastActivity = 0;
 static bool screenAsleep = false;
 static bool screenDim = false;  // dimmed but still showing, the box keeps listening for zaps
@@ -769,12 +770,16 @@ static void drawFrame() {
     case S_HOME:
       if (page == 0) ui_home_face(settings.icon, (millis() < moodUntil) ? 1 : mood, frame, st, 0, HOME_PAGES);
       else if (page == 1) {
-        static char zu[180];
-        if (!zu[0]) zapPageUrl(zu, sizeof zu);
-        int n = qrBuildAuto(zu, ECC_LOW, 5, 8);
-        if (!n) n = qrBuild(settings.addr, 5, ECC_MEDIUM);
-        ui_home_qr(settings.addr, qrModule, &qrc, n, frame / 2, st, 1, HOME_PAGES);
-      } else if (page == 2) ui_home_pay(st, 2, HOME_PAGES);
+        static char zu[180], lab[40];
+        int n = 0;
+        if (qrMode == 1) {
+          if (!zu[0]) zapPageUrl(zu, sizeof zu);
+          n = qrBuildAuto(zu, ECC_LOW, 5, 8);
+        }
+        if (!n) { qrMode = 0; n = qrBuild(settings.addr, 5, ECC_MEDIUM); }
+        if (qrMode == 0) px_trunc(settings.addr, 30, lab); else strcpy(lab, "Scan with the camera");
+        ui_home_qr(lab, qrMode == 0 ? "Wallet QR, tap: zap page" : "Zap page, tap: wallet QR", qrModule, &qrc, n, frame / 2, st, 1, HOME_PAGES);
+      } else if (page == 2) ui_home_pay(st, 2, HOME_PAGES, (touchHeld && touchY >= 116 && (touchY - 116) / 48 < 4) ? (touchY - 116) / 48 : -1);
       else if (page == 3) ui_home_stats(totalSats, zapCount, lastSats, st, 3, HOME_PAGES);
       else if (page == 4) {
         static char nm[ZLOG_N][28], am[ZLOG_N][20];
@@ -813,8 +818,12 @@ static void drawFrame() {
       if (payStage == 0) {
         static const char *const L[5] = {"21 sats", "100 sats", "1,000 sats", "5,000 sats", "Cancel"};
         static const char *const V[5] = {"", "", "", "", ""};
-        ui_list("Pay me", L, V, 5, -1, "Tap an amount");
-      } else if (payStage == 1) ui_pay_msg("Getting invoice", "Please wait", C_LED, "Tap to cancel");
+        ui_list("Pay me", L, V, 5, (touchHeld && touchY >= 52 && (touchY - 52) / 40 < 5) ? (touchY - 52) / 40 : -1, "Tap an amount");
+      } else if (payStage == 1) {
+        static char amt[32];
+        snprintf(amt, sizeof amt, "%lu sats, please wait", (unsigned long)paySats);
+        ui_pay_msg("Getting invoice", amt, C_LED, "Tap to cancel");
+      }
       else if (payStage == 2) ui_pay_qr(paySats, payCanVerify ? "Waiting for payment, tap to cancel" : "Tap to close when paid", payCanVerify ? C_LED : C_ORANGE);
       else ui_pay_msg(payErr, "Check the address and Wi-Fi", C_RED, "Tap to go back");
       break;
@@ -893,7 +902,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.18 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.19 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -962,7 +971,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.18 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.19 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -986,6 +995,7 @@ void loop() {
       if (wakeScreen()) woke = true;
     }
     wasHeld = touchHeld;
+    if (touchHeld && state == S_MENU && touchY >= 52 && (touchY - 52) / 40 < MENU_N) menuSel = (touchY - 52) / 40;  // the row under the finger lights up
     if (tg != TG_NONE) lastActivity = millis();
     if (tg != TG_NONE && woke) { woke = false; tg = TG_NONE; }  // the touch that woke the screen does nothing else
     if (tg == TG_SWIPE_LEFT || tg == TG_SWIPE_RIGHT) {
@@ -1006,7 +1016,7 @@ void loop() {
           if (ty < 72 && tx > 170 && tx < 310) enter(S_MENU);  // the menu sign
           else if (ty >= 416 && tx >= 144 && tx < 144 + 32 * HOME_PAGES) { page = (tx - 144) / 32; px_full(); }  // page dots
           else if (ty > 72 && ty < 416 && page == 0) testZap();
-          else if (ty > 72 && ty < 416 && page == 1) payOpen();
+          else if (ty > 72 && ty < 416 && page == 1) qrMode ^= 1;
           else if (ty > 72 && ty < 416 && page == 2) {  // the amount rows of the Pay me page
             int row = (ty - 116) / 48;
             if (ty >= 116 && row >= 0 && row < 4) { payOpen(); payChoose(PAY_AMOUNTS[row]); }

@@ -1,11 +1,11 @@
 {
- "latest": "1.0.18",
+ "latest": "1.0.19",
  "versions": {
-  "1.0.18": {
-   "version": "1.0.18",
+  "1.0.19": {
+   "version": "1.0.19",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Dim mode: after 1 minute without touch the screen dims and updates slower, the box keeps listening for zaps and lights up fully when one comes in or when touched. New Settings row Dim screen (Never, 30 s, 1 min, 5 min). Screen sleep is now called Screen off.",
+   "notes": "The QR screen shows the lightning address again for wallets, tap it to switch to the zap page QR for the camera. The row under your finger lights up on the Pay me screen and in Settings, and the chosen amount is shown while the invoice loads. Taps are easier to hit, a finger may move a little.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5259152,
-     "sha256": "25ccef3c7f5445a56ec7bc13bb89e1986ca616b630cd81413fc31922f1e96cea"
+     "size": 5259504,
+     "sha256": "841a1ce5d92b4064e5fe1fadc01c2dfc9c6b1d5ecbdb51d18fa51c592f232ca4"
     }
    ]
   }

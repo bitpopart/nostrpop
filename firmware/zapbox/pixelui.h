@@ -838,14 +838,16 @@ static void ui_home_face(int icon, int mood, int f, const PxStatus &s, int page,
   px_dots(pages, page, 55);
 }
 
-static void ui_home_qr(const char *addr, PxQrFn qr, void *ctx, int qrN, int f, const PxStatus &s, int page, int pages) {
+static void ui_home_qr(const char *l1, const char *l2, PxQrFn qr, void *ctx, int qrN, int f, const PxStatus &s, int page, int pages) {
   (void)f;
   px_clear();
   px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
   int qy = qrN + 4 <= 41 ? 10 : 9;
   px_qr((PX_N - (qrN + 4)) / 2, qy, qrN, qr, ctx);
-  if (qy + qrN + 4 <= 51) px_text_c(52, "Scan to zap, tap: invoice", TS_SMALL, C_ORANGE);  // the bigger codes leave no room for text
-  (void)addr;
+  if (qy + qrN + 4 <= 51) {  // the bigger codes leave no room for text
+    px_text_c(52, l1, TS_SMALL, C_ORANGE);
+    px_text_c(55, l2, TS_SMALL, C_MUTED);
+  }
   px_dots(pages, page, 58);
 }
 
@@ -916,15 +918,15 @@ static void ui_pay_qr(uint32_t sats, const char *status, uint8_t col) {
 }
 
 // a home page with the amounts for "Pay me", every row can be tapped
-static void ui_home_pay(const PxStatus &s, int page, int pages) {
+static void ui_home_pay(const PxStatus &s, int page, int pages, int sel) {
   px_clear();
   px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
   px_text_c(10, "Pay me", TS_MID, C_ORANGE);
   static const char *const L[4] = {"21 sats", "100 sats", "1,000 sats", "5,000 sats"};
   for (int i = 0; i < 4; i++) {
     int y = 15 + i * 6;
-    px_rect(6, y, 48, 5, C_DIM);
-    px_text_c(y + 1, L[i], TS_SMALL, C_LED);
+    px_rect(6, y, 48, 5, i == sel ? C_ORANGE : C_DIM);  // the row under the finger lights up
+    px_text_c(y + 1, L[i], TS_SMALL, i == sel ? C_QRK : C_LED);
   }
   px_text_c(46, "Tap an amount", TS_SMALL, C_MUTED);
   px_text_c(49, "for an invoice QR code", TS_SMALL, C_MUTED);

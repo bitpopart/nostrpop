@@ -11,10 +11,10 @@
 #define TP_ACK 0xAB
 
 #define TP_POLL_MS 12        // how often the chip is read
-#define TP_SWIPE_MIN 60      // pixels of horizontal travel for a swipe
+#define TP_SWIPE_MIN 70      // pixels of horizontal travel for a swipe
 #define TP_SWIPE_RATIO 2     // horizontal travel must be this many times the vertical travel
 #define TP_SWIPE_MAX_MS 1200 // slower movements are not swipes
-#define TP_TAP_MAX 24        // pixels, below this a touch counts as a tap
+#define TP_TAP_MAX 44        // pixels, below this a touch counts as a tap
 
 enum TouchGesture { TG_NONE = 0, TG_SWIPE_LEFT, TG_SWIPE_RIGHT, TG_SWIPE_DOWN, TG_SWIPE_UP, TG_TAP };
 
@@ -64,6 +64,7 @@ static bool touchRead(int &sx, int &sy) {
 }
 
 static bool touchHeld = false;  // a finger is on the screen right now
+static int touchX = 0, touchY = 0;  // where it is
 
 // Call from loop(). Returns a gesture once, when the finger is lifted.
 static TouchGesture touchPoll() {
@@ -78,6 +79,7 @@ static TouchGesture touchPoll() {
     miss = 0;
     if (!down) { down = true; t0 = now; x0 = x; y0 = y; }
     lx = x; ly = y;
+    touchX = x; touchY = y;
     touchHeld = true;
     return TG_NONE;
   }
