@@ -915,6 +915,22 @@ static void ui_pay_qr(uint32_t sats, const char *status, uint8_t col) {
   px_text_c(57, status, TS_SMALL, col);
 }
 
+// a home page with the amounts for "Pay me", every row can be tapped
+static void ui_home_pay(const PxStatus &s, int page, int pages) {
+  px_clear();
+  px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);
+  px_text_c(10, "Pay me", TS_MID, C_ORANGE);
+  static const char *const L[4] = {"21 sats", "100 sats", "1,000 sats", "5,000 sats"};
+  for (int i = 0; i < 4; i++) {
+    int y = 15 + i * 6;
+    px_rect(6, y, 48, 5, C_DIM);
+    px_text_c(y + 1, L[i], TS_SMALL, C_LED);
+  }
+  px_text_c(46, "Tap an amount", TS_SMALL, C_MUTED);
+  px_text_c(49, "for an invoice QR code", TS_SMALL, C_MUTED);
+  px_dots(pages, page, 55);
+}
+
 static void ui_home_stats(uint64_t total, uint32_t zaps, uint64_t last, const PxStatus &s, int page, int pages) {
   px_clear();
   px_status(s.wifiBars, s.relaysUp, s.relaysTotal, s.batPct, s.charging);

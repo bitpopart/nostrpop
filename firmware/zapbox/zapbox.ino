@@ -67,8 +67,8 @@
 #define SAMPLE_RATE 16000
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
-#define HOME_PAGES 5
-#define FW_VERSION "1.0.16"
+#define HOME_PAGES 6
+#define FW_VERSION "1.0.17"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -753,8 +753,9 @@ static void drawFrame() {
         int n = qrBuildAuto(zu, ECC_LOW, 5, 8);
         if (!n) n = qrBuild(settings.addr, 5, ECC_MEDIUM);
         ui_home_qr(settings.addr, qrModule, &qrc, n, frame / 2, st, 1, HOME_PAGES);
-      } else if (page == 2) ui_home_stats(totalSats, zapCount, lastSats, st, 2, HOME_PAGES);
-      else if (page == 3) {
+      } else if (page == 2) ui_home_pay(st, 2, HOME_PAGES);
+      else if (page == 3) ui_home_stats(totalSats, zapCount, lastSats, st, 3, HOME_PAGES);
+      else if (page == 4) {
         static char nm[ZLOG_N][28], am[ZLOG_N][20];
         const char *np[ZLOG_N], *ap[ZLOG_N], *tp[ZLOG_N];
         uint32_t nowT = (uint32_t)time(nullptr);
@@ -772,7 +773,7 @@ static void drawFrame() {
           snprintf(am[k], sizeof am[k], "+%lu  %s", (unsigned long)zlog[k].sats, t);
           np[k] = nm[k]; ap[k] = am[k]; tp[k] = zlog[k].note;
         }
-        ui_recent(np, ap, tp, zlogN, st, 3, HOME_PAGES);
+        ui_recent(np, ap, tp, zlogN, st, 4, HOME_PAGES);
       } else {
         bool on = WiFi.status() == WL_CONNECTED;
         char ip[24] = "", u[40] = "";
@@ -782,7 +783,7 @@ static void drawFrame() {
           snprintf(u, sizeof u, "http://%s/", ip);
           n = qrBuild(u, 3, ECC_LOW);
         }
-        ui_home_phone(qrModule, &qrc, n, ip, st, 4, HOME_PAGES);
+        ui_home_phone(qrModule, &qrc, n, ip, st, 5, HOME_PAGES);
       }
       break;
     case S_ZAP: ui_zap(settings.icon, curZap.sats, curZap.note, frame, frame / 2); break;
@@ -819,7 +820,7 @@ static void onKey(bool longPress) {
     case S_ACCOUNT: enter(S_CHARACTER); break;
     case S_PAY: enter(S_HOME); break;
     case S_MENU:
-      if (longPress) { settingsSave(); page = 4; enter(S_HOME); }
+      if (longPress) { settingsSave(); page = 5; enter(S_HOME); }
       else { menuSel = (menuSel + 1) % MENU_N; resetArmedUntil = 0; }
       break;
     case S_CHARACTER: settings.icon = longPress ? (settings.icon + PX_CHAR_N - 1) % PX_CHAR_N : (settings.icon + 1) % PX_CHAR_N; break;
@@ -838,7 +839,7 @@ static void menuActivate() {
     case 1: settings.bright = nextStep(BRI_STEPS, settings.bright); setBrightnessSafe(settings.bright); settingsSave(); break;
     case 2: settings.vol = nextStep(VOL_STEPS, settings.vol); applySettings(); settingsSave(); startSound(settings.icon); break;
     case 3: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
-    case 4: page = 4; enter(S_HOME); break;
+    case 4: page = 5; enter(S_HOME); break;
     case 5: enterWifiSetup(); break;
     case 6:
       if (millis() < resetArmedUntil) factoryReset();
@@ -859,7 +860,7 @@ static void onBoot() {
       break;
     case S_TRYZAP: settings.onboarded = true; settingsSave(); testZap(); break;
     case S_HOME:
-      if (page == 4) enter(S_MENU); else testZap();
+      if (page == 5) enter(S_MENU); else if (page == 2) {} else testZap();
       break;
     case S_MENU: menuActivate();       break;
     default: break;
@@ -870,7 +871,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.16 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.17 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -939,7 +940,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.16 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.17 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -981,9 +982,13 @@ void loop() {
       switch (state) {
         case S_HOME:
           if (ty < 72 && tx > 170 && tx < 310) enter(S_MENU);  // the menu sign
-          else if (ty >= 416 && tx >= 152 && tx < 312) { page = (tx - 152) / 32; px_full(); }  // page dots
+          else if (ty >= 416 && tx >= 144 && tx < 144 + 32 * HOME_PAGES) { page = (tx - 144) / 32; px_full(); }  // page dots
           else if (ty > 72 && ty < 416 && page == 0) testZap();
           else if (ty > 72 && ty < 416 && page == 1) payOpen();
+          else if (ty > 72 && ty < 416 && page == 2) {  // the amount rows of the Pay me page
+            int row = (ty - 116) / 48;
+            if (ty >= 116 && row >= 0 && row < 4) { payOpen(); payChoose(PAY_AMOUNTS[row]); }
+          }
           break;
         case S_MENU:
           if (ty >= 52 && (ty - 52) / 48 < MENU_N) { menuSel = (ty - 52) / 48; menuActivate(); }
