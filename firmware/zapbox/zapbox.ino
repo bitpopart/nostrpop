@@ -42,6 +42,7 @@
 #include "es8311_mini.h"
 #include "pixelui.h"
 #include "hwdraw.h"
+#include "touch.h"
 
 // ------------------------------------------------------------------ pins (from the Waveshare pin map)
 #define PIN_SDA 8
@@ -65,7 +66,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 5
-#define FW_VERSION "1.0.11"
+#define FW_VERSION "1.0.12"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -747,7 +748,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.11 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.12 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -770,6 +771,7 @@ void setup() {
   delay(100);
   PMU.enableALDO3();
   delay(100);
+  touchBegin();
 
   bool gfxOk = gfx->begin(40000000);
   if (!gfxOk) {
@@ -814,7 +816,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.11 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.12 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -826,6 +828,26 @@ void loop() {
   if (webWantWifi) { webWantWifi = false; delay(300); enterWifiSetup(); }
   if (webWantReset) { webWantReset = false; delay(300); factoryReset(); }
   if (webWantRestart && millis() > webRestartAt) ESP.restart();
+
+  // touch: swipe left for the next screen, swipe right for the previous one
+  {
+    TouchGesture tg = touchPoll();
+    static bool wasHeld = false;
+    static bool woke = false;
+    if (touchHeld && !wasHeld) {  // finger just landed
+      lastActivity = millis();
+      woke = false;
+      if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); woke = true; }
+    }
+    wasHeld = touchHeld;
+    if (tg != TG_NONE) lastActivity = millis();
+    if (tg != TG_NONE && woke) { woke = false; tg = TG_NONE; }  // the touch that woke the screen does nothing else
+    if (tg == TG_SWIPE_LEFT || tg == TG_SWIPE_RIGHT) {
+      int dir = (tg == TG_SWIPE_LEFT) ? 1 : -1;
+      if (state == S_HOME) { page = (page + HOME_PAGES + dir) % HOME_PAGES; px_full(); }
+      else if (state == S_CHARACTER) settings.icon = (settings.icon + PX_CHAR_N + dir) % PX_CHAR_N;
+    }
+  }
 
   // buttons
   static uint32_t keyDown = 0, lastBoot = 0;

@@ -1,11 +1,11 @@
 {
- "latest": "1.0.11",
+ "latest": "1.0.12",
  "versions": {
-  "1.0.11": {
-   "version": "1.0.11",
+  "1.0.12": {
+   "version": "1.0.12",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "New home page with the last zaps and their senders (name from the sender profile), amount, message and time ago. Saved across restarts.",
+   "notes": "Touch swipe: swipe left for the next home screen, swipe right for the previous one. Also changes the character in the character picker. Touching a sleeping screen wakes it.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5227520,
-     "sha256": "025c2e5c9d566a27dc1a73dba0aaf54260d256d6213da51da274d76a2dfcf7e1"
+     "size": 5228512,
+     "sha256": "b58c7d94c1228ca39cb7001a1dcae58f8b5b4dbcd21829aa36439429e9ecbf40"
     }
    ]
   }
