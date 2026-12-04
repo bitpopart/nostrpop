@@ -16,7 +16,7 @@
      "name": "partitions.bin",
      "offset": 32768,
      "size": 3072,
-     "sha256": "aaae2888c5a6a348004b5b436f47abb25ae32e72d9003902955a998eda723edd"
+     "sha256": "bc2d2f7b35597f9802abf38ac13fe4f18d0034f8525e6a2bbf6ffee9a3bfe786"
     },
     {
      "name": "boot_app0.bin",
@@ -27,8 +27,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 2915248,
-     "sha256": "6055c9a6d074a9b7d82372d777e9d2998804d077fca8d610f24b7dd7bb3b4e35"
+     "size": 5169040,
+     "sha256": "34e685d443343a3a483fda7dd3fef21e1222c46c67bdb7ab09b05635d46c8483"
     }
    ]
   }

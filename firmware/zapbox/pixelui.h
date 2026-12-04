@@ -9,6 +9,7 @@
 #include "pixel_font.h"
 #include "pixel_icons.h"
 #include "pixel_chars.h"
+#include "pixel_anims.h"
 
 #define PX_N 60
 #define PX_CELL 8
@@ -251,11 +252,11 @@ static uint16_t px_glow_px(int x, int y) {
 // ------------------------------------------------------------------ picture layer
 // The characters are the Zapicons, stored run length coded in flash (pixel_chars.h) in two sizes.
 // A picture is drawn at any size up to 240 px by nearest neighbour scaling from the closer stored size.
-struct PxFace { int16_t x, y, size; uint8_t id; };
+struct PxFace { int16_t x, y, size; uint16_t id; };  // id: a Zapicon, the logo, or from PX_ANIM_BASE one frame of a full-screen animation
 typedef void (*PxRunDraw)(int x, int y, const uint16_t *buf, int w);  // one horizontal run of opaque pixels
 typedef void (*PxFaceDraw)(const PxFace &f, const PxRect *clip, int nclip);  // clip: only draw inside these rectangles
 #define PX_MAXFACE 2
-#define PX_PIC_MAX 240
+#define PX_PIC_MAX 480
 static PxFace px_fac_cur[PX_MAXFACE], px_fac_old[PX_MAXFACE];
 static int px_fac_n = 0, px_fac_old_n = 0;
 static PxFaceDraw px_face_draw = nullptr;
@@ -263,18 +264,79 @@ static bool px_fac_same(const PxFace &a, const PxFace &b) { return a.x == b.x &&
 static void px_face(int x, int y, int size, int id) {
   if (px_fac_n >= PX_MAXFACE) return;
   if (size > PX_PIC_MAX) size = PX_PIC_MAX;
-  if (id < 0 || id > PX_LOGO_ID) id = 0;
+  if (id < 0 || (id > PX_LOGO_ID && id < PX_ANIM_BASE) || id >= PX_ANIM_BASE + PX_AN_N * PX_AN_FRAMES) id = 0;
   PxFace &f = px_fac_cur[px_fac_n++];
-  f.x = (int16_t)x; f.y = (int16_t)y; f.size = (int16_t)size; f.id = (uint8_t)id;
+  f.x = (int16_t)x; f.y = (int16_t)y; f.size = (int16_t)size; f.id = (uint16_t)id;
 }
 static void px_face_extent(const PxFace &f, int *x0, int *y0, int *x1, int *y1) {
   int h = f.size / 2 + 1;
   *x0 = f.x - h; *x1 = f.x + h; *y0 = f.y - h; *y1 = f.y + h;
 }
+static bool px_face_is_anim(const PxFace &f) { return f.id >= PX_ANIM_BASE; }
+// A frame of a full-screen animation: 240 x 240 stored, drawn at twice the size. Without a clip every row is composed here
+// (the glow with the picture on top) and sent as one run, so the old frame never has to be wiped first. With a clip only the
+// visible pixels are drawn, so confetti behind the picture stays visible where the picture is see-through.
+static void px_anim_render(const PxFace &f, PxRunDraw draw, const PxRect *clip = nullptr, int nclip = 0) {
+  const int S = PX_AN_S, T = f.size, x0 = f.x - T / 2, y0 = f.y - T / 2;
+  const int ai = (f.id - PX_ANIM_BASE) / PX_AN_FRAMES, fr = (f.id - PX_ANIM_BASE) % PX_AN_FRAMES;
+  const uint8_t *p = PX_AN_RLE + PX_AN_OFF[ai * PX_AN_FRAMES + fr];
+  const uint16_t *pal = PX_AN_PAL[ai];
+  static uint16_t row[PX_N * PX_CELL], src[PX_AN_S];
+  static uint8_t sa[PX_AN_S];  // 0 see-through, 1 to 3 a soft black edge (25, 50, 75 percent), 4 solid
+  int xa = x0 < 0 ? 0 : x0, xb = x0 + T > PX_N * PX_CELL ? PX_N * PX_CELL : x0 + T;
+  const int phase = px_bg_old < 0 ? 0 : (px_bg_old > 3 ? 3 : px_bg_old);
+  for (int sy = 0; sy < S; sy++) {
+    int x = 0;
+    while (x < S) {
+      int n = p[0], ix = p[1];
+      p += 2;
+      for (int k = 0; k < n && x + k < S; k++) { src[x + k] = ix ? pal[ix] : 0; sa[x + k] = ix == 0 ? 0 : (ix >= 29 ? (uint8_t)(ix - 28) : 4); }
+      x += n;
+    }
+    for (int dy = 0; dy < 2; dy++) {
+      int py = y0 + sy * 2 + dy;
+      if (py < 0 || py >= PX_N * PX_CELL || xb <= xa) continue;
+      if (nclip) {
+        bool any = false;
+        for (int k = 0; k < nclip && !any; k++) any = py >= clip[k].y && py < clip[k].y + clip[k].h;
+        if (!any) continue;
+      }
+      if (!nclip) px_glow_row(py, xa, xb - xa, phase, row);
+      else for (int i = 0; i < xb - xa; i++) row[i] = 0;
+      for (int i = 0; i < xb - xa; i++) {
+        int sx = (xa + i - x0) >> 1, a = sa[sx];
+        if (a == 4) row[i] = src[sx];
+        else if (a) {
+          uint16_t bg = nclip ? px_glow_px(xa + i, py) : row[i];
+          int al = a * 64;
+          int rr = ((bg >> 11) * (255 - al) + 127) / 255, gg = (((bg >> 5) & 63) * (255 - al) + 127) / 255, bb = ((bg & 31) * (255 - al) + 127) / 255;
+          row[i] = (uint16_t)((rr << 11) | (gg << 5) | bb);
+        } else if (nclip) row[i] = 0;
+      }
+      if (!nclip) { draw(xa, py, row, xb - xa); continue; }
+      // clipped: only the visible pixels, inside the clip rectangles
+      int i = 0;
+      while (i < xb - xa) {
+        while (i < xb - xa && !row[i]) i++;
+        int e = i;
+        while (e < xb - xa && row[e]) e++;
+        if (e > i) {
+          for (int k = 0; k < nclip; k++) {
+            if (py < clip[k].y || py >= clip[k].y + clip[k].h) continue;
+            int ca = xa + i > clip[k].x ? xa + i : clip[k].x, cb = xa + e < clip[k].x + clip[k].w ? xa + e : clip[k].x + clip[k].w;
+            if (cb > ca) draw(ca, py, row + (ca - xa), cb - ca);
+          }
+        }
+        i = e;
+      }
+    }
+  }
+}
 // Decodes the picture row by row, scales it with bilinear sampling and hands every visible run to draw().
 // Edge pixels carry a little transparency (palette entries 29 to 31 are black at 25, 50 and 75 percent), and they are
 // blended with the background here, so the outline is smooth instead of jagged.
 static void px_face_render(const PxFace &f, PxRunDraw draw, const PxRect *clip = nullptr, int nclip = 0) {
+  if (px_face_is_anim(f)) { px_anim_render(f, draw, clip, nclip); return; }
   const bool small = f.size <= 110;
   const int S = small ? PX_CHS_S : PX_CHL_S;
   const uint8_t *p = (small ? PX_CHS_RLE : PX_CHL_RLE) + (small ? PX_CHS_OFF : PX_CHL_OFF)[f.id];
@@ -482,6 +544,9 @@ static void px_flush() {
   for (int i = 0; i < px_fac_old_n; i++) {
     bool keep = false;
     for (int j = 0; j < px_fac_n && !keep; j++) keep = px_fac_same(px_fac_old[i], px_fac_cur[j]);
+    // the next frame of an animation composes every row itself, so the old one is not wiped (that would flicker)
+    for (int j = 0; j < px_fac_n && !keep; j++)
+      keep = px_face_is_anim(px_fac_old[i]) && px_face_is_anim(px_fac_cur[j]) && px_fac_old[i].x == px_fac_cur[j].x && px_fac_old[i].y == px_fac_cur[j].y && px_fac_old[i].size == px_fac_cur[j].size && px_bg_old >= 0;
     if (keep) continue;
     int x0, y0, x1, y1;
     px_face_extent(px_fac_old[i], &x0, &y0, &x1, &y1);
@@ -544,6 +609,7 @@ static void px_flush() {
   }
   for (int j = 0; j < px_ico_n; j++) px_ico_old[j] = px_ico_cur[j];
   px_ico_old_n = px_ico_n;
+  bool anim_drawn = false;
   for (int j = 0; j < px_fac_n; j++) {
     bool same = false;
     for (int i = 0; i < px_fac_old_n && !same; i++) same = px_fac_same(px_fac_old[i], px_fac_cur[j]);
@@ -555,7 +621,7 @@ static void px_flush() {
       for (int k = 0; k < ne && !draw; k++) draw = px_hit(r, erased[k]);
       if (!draw) draw = px_touches(r, chg);
     }
-    if (draw && px_face_draw) px_face_draw(px_fac_cur[j], nullptr, 0);
+    if (draw && px_face_draw) { px_face_draw(px_fac_cur[j], nullptr, 0); if (px_face_is_anim(px_fac_cur[j])) anim_drawn = true; }
   }
   for (int j = 0; j < px_fac_n; j++) px_fac_old[j] = px_fac_cur[j];
   px_fac_old_n = px_fac_n;
@@ -576,8 +642,11 @@ static void px_flush() {
       PxRect r = PxRect{px_par_cur[i].x, px_par_cur[i].y, px_par_cur[i].w, px_par_cur[i].h};
       if (px_hit(fr, r)) clips[n++] = r;
     }
-    if (n) px_face_draw(px_fac_cur[j], clips, n);
+    if (n) { px_face_draw(px_fac_cur[j], clips, n); if (px_face_is_anim(px_fac_cur[j])) anim_drawn = true; }
   }
+  // an animation covers the whole screen, so the text goes on top of it again, over the confetti too
+  if (anim_drawn && px_text_draw)
+    for (int j = 0; j < px_txt_n; j++) { PxRect cov = PxRect{0, 0, 0, 0}; px_text_draw(px_txt_cur[j], &cov); }
   for (int j = 0; j < px_par_n; j++) px_par_old[j] = px_par_cur[j];
   px_par_old_n = px_par_n;
 }
@@ -792,23 +861,28 @@ static void ui_home_stats(uint64_t total, uint32_t zaps, uint64_t last, const Px
   px_dots(pages, page, 58);
 }
 
+// the animation that goes with a Zapicon, or -1
+static int px_anim_of(int icon) { for (int i = 0; i < PX_AN_N; i++) if (PX_AN_ICON[i] == icon) return i; return -1; }
+
 // the celebration. f counts frames (about 70 ms each)
 static void ui_zap(int icon, uint64_t sats, const char *note, int f, int tick) {
   (void)tick;
   static const int rseq[6] = {4, 8, 12, 17, 16, 15};
   px_clear();
   px_bg(f < 4 ? 3 - f : (((f % 8) < 2) ? 1 : 0));  // the background flashes, then pulses
+  int an = px_anim_of(icon);
   int ri = f < 5 ? f : 5;
   int r = rseq[ri];
   if (ri == 5) r = 15 + ((f / 4) & 1);
   int cy = 27 + ((f >= 6 && ((f / 3) & 1)) ? -1 : 0);
-  px_face(240, cy * PX_CELL, r * 12, icon);
-  px_confetti(f, 240, cy * PX_CELL);
+  if (an >= 0) px_face(240, 240, 480, PX_ANIM_BASE + an * PX_AN_FRAMES + (f * 6 / 7) % PX_AN_FRAMES);  // full-screen animation, about 12 frames a second
+  else px_face(240, cy * PX_CELL, r * 12, icon);
+  px_confetti(f, 240, an >= 0 ? 200 : cy * PX_CELL);
   if (f >= 3) {
     char amt[48], num[32], t[56];
     px_fmt(sats, num);
     snprintf(amt, sizeof amt, "+%s sats", num);
-    px_text_c(46, amt, strlen(amt) > 12 ? TS_MID : TS_BIG, C_LED);
-    if (note && note[0]) { px_trunc(note, 30, t); px_text_c(53, t, TS_SMALL, C_YELLOW); }
+    px_text_c(an >= 0 ? 50 : 46, amt, strlen(amt) > 12 ? TS_MID : TS_BIG, C_LED);
+    if (note && note[0]) { px_trunc(note, 30, t); px_text_c(an >= 0 ? 56 : 53, t, TS_SMALL, C_YELLOW); }
   }
 }
