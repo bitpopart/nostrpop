@@ -68,7 +68,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 6
-#define FW_VERSION "1.0.17"
+#define FW_VERSION "1.0.18"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -112,7 +112,8 @@ struct Settings {
   bool onboarded;
   uint8_t bright;    // idle brightness 10 to 255
   uint8_t vol;       // 0 to 100
-  uint8_t sleepMin;  // screen sleep in minutes, 0 = never
+  uint8_t sleepMin;  // screen off in minutes, 0 = never
+  uint8_t dimTen;    // dim the screen after this many tens of seconds of no touch, 0 = never
 };
 static Settings settings;
 
@@ -129,6 +130,7 @@ static void settingsLoad() {
   settings.bright = prefs.getUChar("bri", IDLE_BRIGHTNESS);
   settings.vol = prefs.getUChar("vol", VOLUME);
   settings.sleepMin = prefs.getUChar("slp", SCREEN_SLEEP_MIN);
+  settings.dimTen = prefs.getUChar("dim", 6);
 }
 static void settingsSave() {
   prefs.putString("ssid", settings.ssid);
@@ -140,6 +142,7 @@ static void settingsSave() {
   prefs.putUChar("bri", settings.bright);
   prefs.putUChar("vol", settings.vol);
   prefs.putUChar("slp", settings.sleepMin);
+  prefs.putUChar("dim", settings.dimTen);
 }
 
 // ------------------------------------------------------------------ state
@@ -165,6 +168,7 @@ static uint64_t lastSats = 0;
 static uint8_t page = 0;
 static uint32_t lastActivity = 0;
 static bool screenAsleep = false;
+static bool screenDim = false;  // dimmed but still showing, the box keeps listening for zaps
 static uint32_t lastWifiTry = 0;
 static bool relaysStarted = false;
 static uint32_t stateSince = 0;
@@ -532,6 +536,18 @@ static void textDraw(const PxText &t, PxRect *r) {
   }
 }
 static void setBrightnessSafe(uint8_t b) { gfx->setBrightness(b); }
+static uint8_t dimLevel() {
+  int b = settings.bright / 5;
+  return (uint8_t)(b < 6 ? 6 : (b > 40 ? 40 : b));
+}
+// brings the screen back from dim or off, returns true if it was dim or off
+static bool wakeScreen() {
+  bool was = screenAsleep || screenDim;
+  screenAsleep = false;
+  screenDim = false;
+  if (was) { setBrightnessSafe(settings.bright); px_full(); }
+  return was;
+}
 
 struct QrCtx { QRCode qr; uint8_t buf[330]; };
 static QrCtx qrc;
@@ -675,6 +691,7 @@ static void startZap() {
   else if (state == S_MENU) returnState = S_MENU;
   else if (state == S_PAY) returnState = S_HOME;
   screenAsleep = false;
+  screenDim = false;
   setBrightnessSafe(ACTIVE_BRIGHTNESS);
   startSound(settings.icon);
   lastActivity = millis();
@@ -705,11 +722,12 @@ static void enterWifiSetup() {
   portalStart(apName);
 }
 
-static const int MENU_N = 8;
-static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Screen sleep", "Phone settings", "Wi-Fi setup", "Factory reset", "Back"};
+static const int MENU_N = 9;
+static const char *const MENU_LABELS[MENU_N] = {"Character", "Brightness", "Volume", "Dim screen", "Screen off", "Phone settings", "Wi-Fi setup", "Factory reset", "Back"};
 static const uint8_t BRI_STEPS[] = {20, 40, 70, 110, 160, 255};
 static const uint8_t VOL_STEPS[] = {0, 25, 50, 70, 100};
 static const uint8_t SLP_STEPS[] = {0, 5, 15, 30, 60};
+static const uint8_t DIM_STEPS[] = {0, 3, 6, 30};  // tens of seconds: never, 30 s, 1 min, 5 min
 template <size_t N> static uint8_t nextStep(const uint8_t (&a)[N], uint8_t cur) {
   for (size_t i = 0; i < N; i++) if (a[i] > cur) return a[i];
   return a[0];
@@ -721,11 +739,14 @@ static void drawMenu() {
   strlcpy(vals[0], PX_CHAR_NAMES[settings.icon], sizeof vals[0]);
   snprintf(vals[1], sizeof vals[1], "%d%%", settings.bright * 100 / 255);
   snprintf(vals[2], sizeof vals[2], settings.vol ? "%d%%" : "Off", settings.vol);
-  if (settings.sleepMin) snprintf(vals[3], sizeof vals[3], "%d min", settings.sleepMin); else strcpy(vals[3], "Never");
-  strcpy(vals[4], "QR code");
-  strcpy(vals[5], "Change");
-  strcpy(vals[6], millis() < resetArmedUntil ? "Tap again" : "Erase all");
-  strcpy(vals[7], "Home");
+  if (!settings.dimTen) strcpy(vals[3], "Never");
+  else if (settings.dimTen < 6) snprintf(vals[3], sizeof vals[3], "%d s", settings.dimTen * 10);
+  else snprintf(vals[3], sizeof vals[3], "%d min", settings.dimTen / 6);
+  if (settings.sleepMin) snprintf(vals[4], sizeof vals[4], "%d min", settings.sleepMin); else strcpy(vals[4], "Never");
+  strcpy(vals[5], "QR code");
+  strcpy(vals[6], "Change");
+  strcpy(vals[7], millis() < resetArmedUntil ? "Tap again" : "Erase all");
+  strcpy(vals[8], "Home");
   for (int i = 0; i < MENU_N; i++) vp[i] = vals[i];
   ui_menu(MENU_LABELS, vp, MENU_N, menuSel);
 }
@@ -812,7 +833,7 @@ static void factoryReset() {
 
 static void onKey(bool longPress) {
   lastActivity = millis();
-  if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); return; }
+  if (wakeScreen()) return;
   switch (state) {
     case S_CONNECTING:
       if (connState == 2) enterWifiSetup();
@@ -838,20 +859,21 @@ static void menuActivate() {
     case 0: charFromMenu = true; enter(S_CHARACTER); break;
     case 1: settings.bright = nextStep(BRI_STEPS, settings.bright); setBrightnessSafe(settings.bright); settingsSave(); break;
     case 2: settings.vol = nextStep(VOL_STEPS, settings.vol); applySettings(); settingsSave(); startSound(settings.icon); break;
-    case 3: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
-    case 4: page = 5; enter(S_HOME); break;
-    case 5: enterWifiSetup(); break;
-    case 6:
+    case 3: settings.dimTen = nextStep(DIM_STEPS, settings.dimTen); settingsSave(); break;
+    case 4: settings.sleepMin = nextStep(SLP_STEPS, settings.sleepMin); settingsSave(); break;
+    case 5: page = 5; enter(S_HOME); break;
+    case 6: enterWifiSetup(); break;
+    case 7:
       if (millis() < resetArmedUntil) factoryReset();
       else resetArmedUntil = millis() + 4000;
       break;
-    case 7: settingsSave(); enter(S_HOME); break;
+    case 8: settingsSave(); enter(S_HOME); break;
   }
 }
 
 static void onBoot() {
   lastActivity = millis();
-  if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); return; }
+  if (wakeScreen()) return;
   switch (state) {
     case S_ACCOUNT: enter(S_CHARACTER); break;
     case S_CHARACTER:
@@ -871,7 +893,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.17 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.18 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -940,14 +962,14 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.17 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.18 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
   portalLoop();
   webLoop();
   relaysTick();
-  if (webChanged) { webChanged = false; npub_to_hex(settings.npub, myHex); settingsSave(); applySettings(); if (!screenAsleep) setBrightnessSafe(state == S_ZAP ? ACTIVE_BRIGHTNESS : settings.bright); px_full(); }
+  if (webChanged) { webChanged = false; npub_to_hex(settings.npub, myHex); settingsSave(); applySettings(); if (!screenAsleep && !screenDim) setBrightnessSafe(state == S_ZAP ? ACTIVE_BRIGHTNESS : settings.bright); px_full(); }
   if (webWantTest) { webWantTest = false; testZap(); }
   if (webWantWifi) { webWantWifi = false; delay(300); enterWifiSetup(); }
   if (webWantReset) { webWantReset = false; delay(300); factoryReset(); }
@@ -961,7 +983,7 @@ void loop() {
     if (touchHeld && !wasHeld) {  // finger just landed
       lastActivity = millis();
       woke = false;
-      if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); woke = true; }
+      if (wakeScreen()) woke = true;
     }
     wasHeld = touchHeld;
     if (tg != TG_NONE) lastActivity = millis();
@@ -991,11 +1013,11 @@ void loop() {
           }
           break;
         case S_MENU:
-          if (ty >= 52 && (ty - 52) / 48 < MENU_N) { menuSel = (ty - 52) / 48; menuActivate(); }
+          if (ty >= 52 && (ty - 52) / 40 < MENU_N) { menuSel = (ty - 52) / 40; menuActivate(); }
           break;
         case S_PAY:
           if (payStage == 0) {
-            int row = ty >= 52 ? (ty - 52) / 48 : -1;
+            int row = ty >= 52 ? (ty - 52) / 40 : -1;
             if (row >= 0 && row < 4) payChoose(PAY_AMOUNTS[row]);
             else if (row == 4) enter(S_HOME);
           } else payBack();
@@ -1032,7 +1054,7 @@ void loop() {
   if (bootKey && !bootLongDone && millis() - bootDown > 900) {  // hold BOOT: settings from any home page
     bootLongDone = true;
     lastActivity = millis();
-    if (screenAsleep) { screenAsleep = false; setBrightnessSafe(settings.bright); px_full(); }
+    if (wakeScreen()) {}
     else if (state == S_HOME) enter(S_MENU);
   }
   if (!bootKey && bootWas && !bootLongDone && millis() - bootDown > 30 && millis() - lastBoot > 300) {
@@ -1111,13 +1133,18 @@ void loop() {
   }
 
   // let the AMOLED rest when nobody is around
+  if (state == S_HOME && settings.dimTen > 0 && !screenAsleep && !screenDim && now - lastActivity > (uint32_t)settings.dimTen * 10000UL) {
+    screenDim = true;  // lower brightness, slower frames, everything else keeps running
+    setBrightnessSafe(dimLevel());
+  }
   if (state == S_HOME && settings.sleepMin > 0 && !screenAsleep && now - lastActivity > (uint32_t)settings.sleepMin * 60000UL) {
     screenAsleep = true;
+    screenDim = false;
     setBrightnessSafe(0);
   }
 
   // draw at a steady pace
-  if (!screenAsleep && now - lastFrame >= FRAME_MS) {
+  if (!screenAsleep && now - lastFrame >= (screenDim ? 250UL : (uint32_t)FRAME_MS)) {
     lastFrame = now;
     uint32_t t0 = millis();
     drawFrame();

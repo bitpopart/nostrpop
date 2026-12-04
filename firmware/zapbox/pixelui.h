@@ -883,13 +883,13 @@ static void ui_home_phone(PxQrFn qr, void *ctx, int qrN, const char *ip, const P
 }
 
 // settings list on the box: labels left, values right, the selected row on a dark bar
-// a list of rows that can be tapped, rows are 48 pixels high
+// a list of rows that can be tapped, rows are 40 pixels high
 static void ui_list(const char *title, const char *const *labels, const char *const *values, int n, int sel, const char *foot) {
   px_clear();
   px_text_c(1, title, TS_MID, C_ORANGE);
   for (int i = 0; i < n; i++) {
-    int y = 7 + i * 6;
-    if (i == sel) px_rect(3, y, 54, 5, C_DIM);
+    int y = 7 + i * 5;
+    if (i == sel) px_rect(3, y, 54, 4, C_DIM);
     px_txt(40, y + 1, labels[i], TS_SMALL, i == sel ? C_LED : C_MUTED, TA_LEFT);
     if (values && values[i][0]) px_txt(440, y + 1, values[i], TS_SMALL, i == sel ? C_ORANGE : C_MUTED, TA_RIGHT);
   }
