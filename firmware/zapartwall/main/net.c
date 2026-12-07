@@ -122,6 +122,60 @@ void net_init(void)
     }
 }
 
+int net_scan(net_ap_t *out, int max)
+{
+    wifi_scan_config_t sc = {0};
+    sc.show_hidden = false;
+    if (esp_wifi_scan_start(&sc, true) != ESP_OK) {
+        return -1;
+    }
+    uint16_t n = 0;
+    esp_wifi_scan_get_ap_num(&n);
+    if (n > 30) {
+        n = 30;
+    }
+    wifi_ap_record_t *recs = calloc(n ? n : 1, sizeof(wifi_ap_record_t));
+    if (!recs) {
+        return -1;
+    }
+    esp_wifi_scan_get_ap_records(&n, recs);
+    int cnt = 0;
+    for (int i = 0; i < n && cnt < max; i++) {
+        const char *s = (const char *)recs[i].ssid;
+        if (!s[0]) {
+            continue;
+        }
+        bool dup = false;
+        for (int k = 0; k < cnt; k++) {
+            if (strcmp(out[k].ssid, s) == 0) {
+                dup = true;
+                if (recs[i].rssi > out[k].rssi) {
+                    out[k].rssi = recs[i].rssi;
+                }
+            }
+        }
+        if (dup) {
+            continue;
+        }
+        strncpy(out[cnt].ssid, s, sizeof(out[cnt].ssid) - 1);
+        out[cnt].ssid[sizeof(out[cnt].ssid) - 1] = 0;
+        out[cnt].rssi = recs[i].rssi;
+        out[cnt].secure = recs[i].authmode != WIFI_AUTH_OPEN;
+        cnt++;
+    }
+    free(recs);
+    for (int i = 1; i < cnt; i++) {
+        net_ap_t t = out[i];
+        int j = i - 1;
+        while (j >= 0 && out[j].rssi < t.rssi) {
+            out[j + 1] = out[j];
+            j--;
+        }
+        out[j + 1] = t;
+    }
+    return cnt;
+}
+
 // -------------------------------------------------------------------- HTTP
 
 typedef struct {

@@ -21,6 +21,16 @@ void cfg_get(const char *key, char *out, size_t n, const char *def);
 void cfg_set(const char *key, const char *val);
 void net_wifi_apply(const char *ssid, const char *pass);   // saves and (re)connects
 
+typedef struct {
+    char ssid[33];
+    int8_t rssi;
+    bool secure;
+} net_ap_t;
+
+// Scan for nearby Wi-Fi networks (blocking, about 2 s). Strongest first, no duplicates.
+// Returns the number found, or -1 when the scan could not run.
+int net_scan(net_ap_t *out, int max);
+
 // Blocking calls: run them from a task, never from the LVGL task.
 bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment, invoice_t *out);
 bool net_check_settled(const char *verify_url, bool *settled);

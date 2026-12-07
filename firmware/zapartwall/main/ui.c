@@ -67,7 +67,8 @@ static lv_obj_t *viewer, *v_img, *v_ph, *v_name, *v_zaps;
 // zap list page
 static lv_obj_t *zlist_zaps[N_ART];
 // settings
-static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status;
+static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status, *s_scan_btn, *s_scan_list;
+static bool s_scanning;
 // payment overlay
 static lv_obj_t *pay;
 static lv_obj_t *pay_title, *pay_msg, *pay_qr, *pay_btn, *pay_btn_lbl;
@@ -516,6 +517,56 @@ static void save_cb(lv_event_t *e)
     net_wifi_apply(lv_textarea_get_text(s_ssid), lv_textarea_get_text(s_pass));
 }
 
+static void ap_pick_cb(lv_event_t *e)
+{
+    const char *name = lv_event_get_user_data(e);
+    lv_textarea_set_text(s_ssid, name);
+    lv_textarea_set_text(s_pass, "");
+    lv_obj_send_event(s_pass, LV_EVENT_CLICKED, NULL);
+}
+
+static void scan_task(void *arg)
+{
+    net_ap_t *aps = calloc(16, sizeof(net_ap_t));
+    int n = aps ? net_scan(aps, 16) : -1;
+    if (lvp_lock(-1)) {
+        lv_obj_clean(s_scan_list);
+        if (n <= 0) {
+            lv_obj_t *l = label(s_scan_list, n < 0 ? "Scan failed. Try again." : "No networks found.", &lv_font_montserrat_16, C_DIM);
+            lv_obj_set_pos(l, 8, 8);
+        }
+        for (int i = 0; i < n; i++) {
+            lv_obj_t *b = button(s_scan_list, 0, 0, 660, 44, "", 0x4a4a52, 0x24242a, ap_pick_cb, NULL);
+            lv_obj_set_pos(b, 0, i * 50);
+            lv_obj_set_size(b, lv_pct(100), 44);
+            lv_obj_t *l = lv_obj_get_child(b, 0);
+            const char *bars = aps[i].rssi > -60 ? "|||" : aps[i].rssi > -75 ? "||" : "|";
+            lv_label_set_text_fmt(l, "%s%s    %s", aps[i].secure ? "* " : "", aps[i].ssid, bars);
+            lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+            // the callback gets a stable copy of the name
+            char *copy = strdup(aps[i].ssid);
+            lv_obj_remove_event_cb(b, ap_pick_cb);
+            lv_obj_add_event_cb(b, ap_pick_cb, LV_EVENT_CLICKED, copy);
+        }
+        btn_text(s_scan_btn, LV_SYMBOL_REFRESH "  Scan");
+        s_scanning = false;
+        lvp_unlock();
+    }
+    free(aps);
+    vTaskDelete(NULL);
+}
+
+static void scan_cb(lv_event_t *e)
+{
+    if (s_scanning) {
+        return;
+    }
+    s_scanning = true;
+    btn_text(s_scan_btn, "Scanning...");
+    lv_obj_clean(s_scan_list);
+    xTaskCreate(scan_task, "scan", 6 * 1024, NULL, 4, NULL);
+}
+
 static void status_timer_cb(lv_timer_t *t)
 {
     if (s_status) {
@@ -744,8 +795,14 @@ static void build_settings(lv_obj_t *p)
     lv_textarea_set_text(s_zap, v);
 
     button(p, 16, 210, 220, 52, "Save and connect", C_ORANGE1, C_ORANGE2, save_cb, NULL);
+    s_scan_btn = button(p, 246, 210, 170, 52, LV_SYMBOL_REFRESH "  Scan", 0x55555c, 0x1a1a1d, scan_cb, NULL);
     s_status = label(p, net_status(), &lv_font_montserrat_16, C_DIM);
-    lv_obj_set_pos(s_status, 256, 224);
+    lv_obj_set_pos(s_status, 436, 224);
+    lv_obj_t *nl = label(p, "Nearby networks (tap one)", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(nl, 20, 272);
+    s_scan_list = plain(p, 16, 294, 690, 176);
+    lv_obj_set_scroll_dir(s_scan_list, LV_DIR_VER);
+    lv_obj_add_flag(s_scan_list, LV_OBJ_FLAG_SCROLLABLE);
     lv_timer_create(status_timer_cb, 1000, NULL);
 }
 
