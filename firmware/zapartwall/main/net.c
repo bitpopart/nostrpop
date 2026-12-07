@@ -78,8 +78,8 @@ void net_wifi_apply(const char *ssid, const char *pass)
     cfg_set("pass", pass);
     s_have_creds = ssid[0] != '\0';
     wifi_config_t cfg = {0};
-    snprintf((char *)cfg.sta.ssid, sizeof(cfg.sta.ssid), "%s", ssid);
-    snprintf((char *)cfg.sta.password, sizeof(cfg.sta.password), "%s", pass);
+    strncpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid) - 1);
+    strncpy((char *)cfg.sta.password, pass, sizeof(cfg.sta.password) - 1);
     cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     esp_wifi_disconnect();
     esp_wifi_set_config(WIFI_IF_STA, &cfg);
@@ -112,8 +112,8 @@ void net_init(void)
     cfg_get("pass", pass, sizeof(pass), "");
     s_have_creds = ssid[0] != '\0';
     wifi_config_t cfg = {0};
-    snprintf((char *)cfg.sta.ssid, sizeof(cfg.sta.ssid), "%s", ssid);
-    snprintf((char *)cfg.sta.password, sizeof(cfg.sta.password), "%s", pass);
+    strncpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid) - 1);
+    strncpy((char *)cfg.sta.password, pass, sizeof(cfg.sta.password) - 1);
     cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     esp_wifi_set_config(WIFI_IF_STA, &cfg);
     esp_wifi_start();
