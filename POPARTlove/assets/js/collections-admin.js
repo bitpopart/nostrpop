@@ -13,8 +13,9 @@
         var c = document.createElement("canvas"); c.width = w; c.height = h;
         c.getContext("2d").drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
+        var type = c.toDataURL("image/webp", 0.5).indexOf("data:image/webp") === 0 ? "image/webp" : "image/jpeg";
         var q = 0.82, out = "";
-        do { out = c.toDataURL("image/webp", q).split(",")[1]; q -= 0.12; } while (out.length > 390000 && q > 0.3);
+        do { out = c.toDataURL(type, q).split(",")[1]; q -= 0.12; } while (out.length > 390000 && q > 0.3);
         out.length > 390000 ? reject(new Error("big")) : resolve(out);
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
@@ -80,6 +81,8 @@
     form.appendChild(hField); form.appendChild(hprev); form.appendChild(hdrop);
     form.appendChild(field("Text about the collection (own page)", body));
     form.appendChild(field("Thumbnail (optional, the first card is used if empty)", file)); form.appendChild(preview); form.appendChild(drop);
+    var fmsg = el("p", "form-msg"); fmsg.setAttribute("role", "status"); form.appendChild(fmsg);
+    function note(text, bad) { say(msg, text, bad); say(fmsg, text, bad); try { fmsg.scrollIntoView({ block: "nearest" }); } catch (e) {} }
     form.appendChild(el("p", "notice", "Cards in this collection:")); form.appendChild(picks);
     form.appendChild(el("p", "notice", "Stickers in this collection (saved stickers only):"));
     form.appendChild(el("p", "notice", "Shop products in this collection (saved products only):")); form.appendChild(mBox);
@@ -98,16 +101,16 @@
     var version = 0, running = null, loaded = false;
     saveBtn.textContent = "Try saving again"; saveBtn.hidden = true;
     function doSave() {
-      if (!loaded) { say(msg, "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
+      if (!loaded) { note( "The saved list is not loaded, so nothing was saved. Reload the admin and try again.", true); return Promise.reject(new Error("not loaded")); }
       if (running) return running;
-      var v = version; say(msg, "Saving...", false);
+      var v = version; note( "Saving...", false);
       running = api.save(list).then(function (saved) {
         running = null;
         if (v !== version) return doSave();
-        list = saved; dirty = false; saveBtn.hidden = true; draw(); say(msg, "Saved. The site shows the changes within a minute."); changed();
+        list = saved; dirty = false; saveBtn.hidden = true; draw(); note( "Saved. The site shows the changes within a minute."); changed();
       }, function (err) {
         running = null; saveBtn.hidden = false;
-        say(msg, "Could not save the collections" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
+        note( "Could not save the collections" + (err && err.message ? " (" + err.message + ")" : "") + ". Check the links and dates, or sign in again, then press Try saving again.", true);
         throw err;
       });
       return running;
@@ -119,11 +122,11 @@
     function reset() { editing = null; pending = null; pendingH = null; showHPreview(""); form.reset(); [checks, sChecks, pChecks, fChecks, mChecks].forEach(function (m) { Object.keys(m).forEach(function (k) { m[k].checked = false; }); }); preview.hidden = true; drop.hidden = true; cancel.hidden = true; add.textContent = "Add collection"; h3.textContent = "Add a collection"; }
     file.addEventListener("change", function () {
       if (!file.files[0]) return;
-      shrink(file.files[0]).then(function (b) { pending = { b64: b }; showPreview("data:image/webp;base64," + b); }).catch(function () { file.value = ""; say(msg, "That file could not be used as a picture.", true); });
+      shrink(file.files[0]).then(function (b) { pending = { b64: b }; showPreview("data:image/" + (b.indexOf("/9j/") === 0 ? "jpeg" : "webp") + ";base64," + b); note("New thumbnail ready. Press " + (editing ? "Update" : "Add") + " collection to save it.", false); }).catch(function () { file.value = ""; note( "That file could not be used as a picture.", true); });
     });
     hfile.addEventListener("change", function () {
       if (!hfile.files[0]) return;
-      shrink(hfile.files[0], 1400).then(function (b) { pendingH = { b64: b }; showHPreview("data:image/webp;base64," + b); }).catch(function () { hfile.value = ""; say(msg, "That file could not be used as a picture.", true); });
+      shrink(hfile.files[0], 1400).then(function (b) { pendingH = { b64: b }; showHPreview("data:image/webp;base64," + b); }).catch(function () { hfile.value = ""; note( "That file could not be used as a picture.", true); });
     });
     hdrop.addEventListener("click", function () { pendingH = { clear: true }; hfile.value = ""; showHPreview(""); });
     drop.addEventListener("click", function () { pending = { clear: true }; file.value = ""; showPreview(""); });
@@ -131,11 +134,11 @@
 
     form.addEventListener("submit", function (e) {
       e.preventDefault();
-      if (!name.value.trim()) { say(msg, "Give the collection a name.", true); return; }
+      if (!name.value.trim()) { note( "Give the collection a name.", true); return; }
       var c = editing ? list.filter(function (x) { return x.id === editing; })[0] : { id: "k" + Date.now().toString(36), image: false, imv: 0 };
       c.name = name.value.trim(); c.text = text.value.trim(); c.body = body.value.trim();
       var sg = (slugIn.value.trim() || c.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || c.id;
-      if (list.some(function (x) { return x.id !== c.id && (x.slug || x.id) === sg; })) { say(msg, "Another collection already uses the address " + sg + ".", true); return; }
+      if (list.some(function (x) { return x.id !== c.id && (x.slug || x.id) === sg; })) { note( "Another collection already uses the address " + sg + ".", true); return; }
       c.slug = sg;
       if (pendingH && pendingH.b64) { c._hdr = pendingH.b64; c.hdr = true; }
       else if (pendingH && pendingH.clear) { delete c._hdr; c.hdr = false; }
@@ -166,7 +169,7 @@
         var eh = el("button", "btn ghost", "Edit header"); eh.type = "button";
         eh.addEventListener("click", function () { ed.click(); hField.scrollIntoView({ behavior: "smooth", block: "center" }); });
         ed.addEventListener("click", function () {
-          editing = c.id; pending = null; file.value = ""; name.value = c.name; text.value = c.text || ""; slugIn.value = c.slug || c.id; body.value = c.body || ""; pendingH = null; hfile.value = ""; showHPreview(c._hdr ? "data:image/webp;base64," + c._hdr : (c.hdr ? "/api/event-image?id=h-" + encodeURIComponent(c.id) + "&v=" + (c.himv || 0) : ""));
+          editing = c.id; pending = null; file.value = ""; name.value = c.name; text.value = c.text || ""; slugIn.value = (c.slug && c.slug !== c.id) ? c.slug : (c.name || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || c.id; body.value = c.body || ""; pendingH = null; hfile.value = ""; showHPreview(c._hdr ? "data:image/webp;base64," + c._hdr : (c.hdr ? "/api/event-image?id=h-" + encodeURIComponent(c.id) + "&v=" + (c.himv || 0) : ""));
           Object.keys(checks).forEach(function (k) { checks[k].checked = c.cards.indexOf(k) > -1; });
           Object.keys(sChecks).forEach(function (k) { sChecks[k].checked = (c.stickers || []).indexOf(k) > -1; });
           Object.keys(pChecks).forEach(function (k) { pChecks[k].checked = (c.prints || []).indexOf(k) > -1; });
@@ -185,7 +188,7 @@
     }
 
     window.addEventListener("beforeunload", function (e) { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
-    api.load().then(function (l) { list = l; loaded = true; draw(); changed(); }).catch(function () { list = []; draw(); say(msg, "Could not load the collections.", true); });
+    api.load().then(function (l) { list = l; loaded = true; draw(); changed(); }).catch(function () { list = []; draw(); note( "Could not load the collections.", true); });
 
     return {
       list: function () { return list; },
