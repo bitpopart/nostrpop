@@ -45,6 +45,8 @@ jobs:
         run: |
           V=$(cat /tmp/fwversion)
           mkdir -p public/zapartwall-app/firmware
+          cp firmware/zapartwall/build/zapartwall.bin public/zapartwall-app/firmware/zapartwall-app.bin
+          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$V\"/" public/zapartwall-app/manifest-update.json
           sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$V\"/" public/zapartwall-app/manifest.json
           sed -i "s|<span class=\"tag\">v[0-9.]*</span>|<span class=\"tag\">v$V</span>|" public/zapartwall-app/index.html
           cp firmware/zapartwall/build/merged-binary.bin public/zapartwall-app/firmware/zapartwall-merged.bin

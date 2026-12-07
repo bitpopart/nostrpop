@@ -32,6 +32,7 @@
     min-height:52px;padding:0 28px;border:0;border-radius:16px;cursor:pointer;font:700 17px Inter,sans-serif;color:#1a1100;
     background:linear-gradient(180deg,var(--orange2),var(--orange));box-shadow:0 0 28px rgba(255,138,31,.45)
   }
+  esp-web-install-button button.alt{background:transparent;color:var(--text);border:1.5px solid var(--text);box-shadow:none}
   esp-web-install-button button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
   .note{color:var(--dim);font-size:14px;margin:12px 0 0}
   .unsupported{color:var(--orange);font-weight:600}
@@ -61,14 +62,19 @@
   <section class="card" aria-labelledby="install-h">
     <h2 id="install-h">Install on your display</h2>
     <div class="install">
-      <esp-web-install-button manifest="manifest.json">
-        <button slot="activate" type="button">Install ArtZapWall</button>
+      <esp-web-install-button manifest="manifest-update.json">
+        <button slot="activate" type="button">Update (keeps Wi-Fi and settings)</button>
         <span slot="unsupported" class="unsupported">This browser cannot flash over USB. Use Chrome or Edge on a computer.</span>
         <span slot="not-allowed" class="unsupported">The page must be opened over https.</span>
       </esp-web-install-button>
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate" type="button" class="alt">Full install (first time)</button>
+        <span slot="unsupported"></span>
+        <span slot="not-allowed"></span>
+      </esp-web-install-button>
       <span><span class="tag">ESP32-S3-Touch-LCD-7</span><span class="tag">v0.2.8</span></span>
     </div>
-    <p class="note">Installing replaces whatever is on the board now. Your Wi-Fi and zap settings are kept when you update later.</p>
+    <p class="note"><strong>Update</strong> only replaces the program, so your Wi-Fi networks and settings stay. Use <strong>Full install</strong> for a new or blank display, or if Update does not start. A full install wipes the saved Wi-Fi networks.</p>
   </section>
 
   <section class="card" aria-labelledby="steps-h">
