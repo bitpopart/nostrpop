@@ -20,6 +20,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Build
