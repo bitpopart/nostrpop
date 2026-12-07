@@ -1212,8 +1212,33 @@ def sync_static_menu(path, current):
     write(path, html)
 
 
+def sync_static_share(path, url_path, title, desc, image):
+    """Hand-written pages need their own share tags (link preview title, text and thumbnail)."""
+    full = os.path.join(ROOT, path)
+    html = open(full, encoding="utf-8").read()
+    img = f"{DOMAIN}{image}"
+    block = (
+        "<!--share-->"
+        f'<meta name="description" content="{escape(desc)}">'
+        f'<link rel="canonical" href="{DOMAIN}{url_path}">'
+        f'<meta property="og:type" content="website"><meta property="og:site_name" content="POPART.love">'
+        f'<meta property="og:title" content="{escape(title)}"><meta property="og:description" content="{escape(desc)}">'
+        f'<meta property="og:url" content="{DOMAIN}{url_path}"><meta property="og:image" content="{img}">'
+        '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+        f'<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{escape(title)}">'
+        f'<meta name="twitter:description" content="{escape(desc)}"><meta name="twitter:image" content="{img}">'
+        "<!--/share-->"
+    )
+    html = re.sub(r"<!--share-->.*?<!--/share-->", "", html, flags=re.S)
+    html, found = re.subn(r"(</title>)", lambda m: m.group(1) + block, html, count=1)
+    if not found:
+        raise SystemExit("title not found in " + path)
+    write(path, html)
+
+
 def build_meta():
     sync_static_menu("bangpop/index.html", "/bangpop/")
+    sync_static_share("bangpop/index.html", "/bangpop/", "BangPOP | POPART.love", "BangPOP: pop art from Bangkok by BitPopArt. I love Bangkok.", "/assets/img/bangpop-share.jpg")
     pages_written.append("/cards/maker/")  # static page: cards/maker/index.html
     pages_written.append("/bangpop/")  # static page: bangpop/index.html (self-contained BangPOP promo)
     urls = "".join(

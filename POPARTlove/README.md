@@ -159,3 +159,7 @@ They are no longer menu items or separate pages. The Shop page has Stickers (`#s
 ## Shop tabs
 
 The Shop page starts with quick tabs: All, Cards, Stickers, Prints, T-shirts, Merch (only when saved products exist), POPpins and Downloads. Each group of the page has `data-cat`, `assets/js/shop-tabs.js` shows only the chosen group. Links such as `/shop/#stickers`, `#prints`, `#tees`, `#poppins`, `#free` and `#digital` open the matching tab.
+
+## BangPOP share thumbnail
+
+`bangpop/index.html` is a hand-written page, so build.py adds its share tags (description, canonical, og:* and twitter:*) with `sync_static_share`. The link preview picture is `assets/img/bangpop-share.jpg` (1200x630, made from the BangPOP artwork). Replace that file to change the thumbnail shown when the page is shared.
