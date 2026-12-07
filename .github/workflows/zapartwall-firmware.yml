@@ -48,7 +48,7 @@ jobs:
           git commit -m "ZapArtWall firmware build"
           git pull --rebase --autostash
           git push
-          for w in deploy.yml deploy-transip.yml; do gh api -X POST repos/${{ github.repository }}/actions/workflows/$w/dispatches -f ref=main || true; done
+          for w in deploy.yml deploy-transip.yml; do curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" https://api.github.com/repos/${{ github.repository }}/actions/workflows/$w/dispatches -d '{"ref":"main"}' || true; done
       - name: Keep the build log
         if: always()
         run: |
