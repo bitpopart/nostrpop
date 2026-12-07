@@ -48,7 +48,7 @@ jobs:
           git commit -m "ZapArtWall firmware build"
           git pull --rebase --autostash
           git push
-          gh workflow run deploy.yml || true
+          for w in deploy.yml deploy-transip.yml; do gh api -X POST repos/${{ github.repository }}/actions/workflows/$w/dispatches -f ref=main || true; done
       - name: Keep the build log
         if: always()
         run: |
