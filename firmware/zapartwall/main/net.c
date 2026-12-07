@@ -1,0 +1,310 @@
+// Wi-Fi, stored settings and Lightning address (LNURL-pay) invoice requests.
+#include "net.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "cJSON.h"
+#include "esp_crt_bundle.h"
+#include "esp_event.h"
+#include "esp_http_client.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "nvs.h"
+#include "nvs_flash.h"
+
+static const char *TAG = "net";
+#define NS "zapart"
+
+static volatile bool s_connected = false;
+static char s_status[64] = "Wi-Fi not set up";
+static bool s_have_creds = false;
+
+// ---------------------------------------------------------------- settings
+
+void cfg_get(const char *key, char *out, size_t n, const char *def)
+{
+    nvs_handle_t h;
+    size_t len = n;
+    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
+        esp_err_t err = nvs_get_str(h, key, out, &len);
+        nvs_close(h);
+        if (err == ESP_OK) {
+            return;
+        }
+    }
+    snprintf(out, n, "%s", def ? def : "");
+}
+
+void cfg_set(const char *key, const char *val)
+{
+    nvs_handle_t h;
+    if (nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_str(h, key, val);
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+
+// ------------------------------------------------------------------- Wi-Fi
+
+static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
+{
+    if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
+        if (s_have_creds) {
+            esp_wifi_connect();
+        }
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
+        s_connected = false;
+        if (s_have_creds) {
+            snprintf(s_status, sizeof(s_status), "Wi-Fi: reconnecting...");
+            esp_wifi_connect();
+        }
+    } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        s_connected = true;
+        snprintf(s_status, sizeof(s_status), "Wi-Fi connected");
+    }
+}
+
+bool net_connected(void) { return s_connected; }
+const char *net_status(void) { return s_status; }
+
+void net_wifi_apply(const char *ssid, const char *pass)
+{
+    cfg_set("ssid", ssid);
+    cfg_set("pass", pass);
+    s_have_creds = ssid[0] != '\0';
+    wifi_config_t cfg = {0};
+    snprintf((char *)cfg.sta.ssid, sizeof(cfg.sta.ssid), "%s", ssid);
+    snprintf((char *)cfg.sta.password, sizeof(cfg.sta.password), "%s", pass);
+    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    esp_wifi_disconnect();
+    esp_wifi_set_config(WIFI_IF_STA, &cfg);
+    if (s_have_creds) {
+        snprintf(s_status, sizeof(s_status), "Wi-Fi: connecting...");
+        esp_wifi_connect();
+    } else {
+        snprintf(s_status, sizeof(s_status), "Wi-Fi not set up");
+    }
+}
+
+void net_init(void)
+{
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        nvs_flash_init();
+    }
+    esp_netif_init();
+    esp_event_loop_create_default();
+    esp_netif_create_default_wifi_sta();
+    wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
+    esp_wifi_init(&init);
+    esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL);
+    esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, wifi_event, NULL);
+    esp_wifi_set_mode(WIFI_MODE_STA);
+
+    char ssid[33], pass[65];
+    cfg_get("ssid", ssid, sizeof(ssid), "");
+    cfg_get("pass", pass, sizeof(pass), "");
+    s_have_creds = ssid[0] != '\0';
+    wifi_config_t cfg = {0};
+    snprintf((char *)cfg.sta.ssid, sizeof(cfg.sta.ssid), "%s", ssid);
+    snprintf((char *)cfg.sta.password, sizeof(cfg.sta.password), "%s", pass);
+    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
+    esp_wifi_set_config(WIFI_IF_STA, &cfg);
+    esp_wifi_start();
+    if (s_have_creds) {
+        snprintf(s_status, sizeof(s_status), "Wi-Fi: connecting...");
+    }
+}
+
+// -------------------------------------------------------------------- HTTP
+
+typedef struct {
+    char *buf;
+    size_t len;
+    size_t cap;
+} body_t;
+
+static esp_err_t http_evt(esp_http_client_event_t *e)
+{
+    body_t *b = (body_t *)e->user_data;
+    if (e->event_id == HTTP_EVENT_ON_DATA && b) {
+        if (b->len + e->data_len + 1 > b->cap) {
+            return ESP_OK;   // too big, ignore the rest
+        }
+        memcpy(b->buf + b->len, e->data, e->data_len);
+        b->len += e->data_len;
+        b->buf[b->len] = 0;
+    }
+    return ESP_OK;
+}
+
+// Fetch a URL into a malloc'd, NUL-terminated buffer. Caller frees. NULL on failure.
+static char *http_get(const char *url, int *status_out)
+{
+    const size_t cap = 6 * 1024;
+    body_t b = {.buf = calloc(1, cap), .len = 0, .cap = cap};
+    if (!b.buf) {
+        return NULL;
+    }
+    esp_http_client_config_t cfg = {
+        .url = url,
+        .event_handler = http_evt,
+        .user_data = &b,
+        .timeout_ms = 12000,
+        .crt_bundle_attach = esp_crt_bundle_attach,
+        .max_redirection_count = 4,
+    };
+    esp_http_client_handle_t c = esp_http_client_init(&cfg);
+    if (!c) {
+        free(b.buf);
+        return NULL;
+    }
+    esp_http_client_set_header(c, "Accept", "application/json");
+    esp_err_t err = esp_http_client_perform(c);
+    int status = esp_http_client_get_status_code(c);
+    esp_http_client_cleanup(c);
+    if (status_out) {
+        *status_out = status;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "GET failed: %s", esp_err_to_name(err));
+        free(b.buf);
+        return NULL;
+    }
+    return b.buf;
+}
+
+static void url_encode(const char *in, char *out, size_t n)
+{
+    static const char *hex = "0123456789ABCDEF";
+    size_t o = 0;
+    for (; *in && o + 4 < n; in++) {
+        unsigned char c = (unsigned char)*in;
+        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.') {
+            out[o++] = c;
+        } else {
+            out[o++] = '%';
+            out[o++] = hex[c >> 4];
+            out[o++] = hex[c & 15];
+        }
+    }
+    out[o] = 0;
+}
+
+// ---------------------------------------------------------------- Lightning
+
+bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment, invoice_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!s_connected) {
+        snprintf(out->err, sizeof(out->err), "No Wi-Fi. Set it up in Settings.");
+        return false;
+    }
+    const char *at = strchr(ln_address, '@');
+    if (!at || at == ln_address || !at[1]) {
+        snprintf(out->err, sizeof(out->err), "Lightning address looks wrong.");
+        return false;
+    }
+    char user[64], host[96], url[256];
+    snprintf(user, sizeof(user), "%.*s", (int)(at - ln_address), ln_address);
+    snprintf(host, sizeof(host), "%s", at + 1);
+    snprintf(url, sizeof(url), "https://%s/.well-known/lnurlp/%s", host, user);
+
+    int status = 0;
+    char *body = http_get(url, &status);
+    if (!body || status != 200) {
+        snprintf(out->err, sizeof(out->err), "Wallet lookup failed (%d).", status);
+        free(body);
+        return false;
+    }
+    cJSON *root = cJSON_Parse(body);
+    free(body);
+    if (!root) {
+        snprintf(out->err, sizeof(out->err), "Wallet answered with unknown data.");
+        return false;
+    }
+    const cJSON *cb = cJSON_GetObjectItem(root, "callback");
+    const cJSON *minS = cJSON_GetObjectItem(root, "minSendable");
+    const cJSON *maxS = cJSON_GetObjectItem(root, "maxSendable");
+    const cJSON *cmax = cJSON_GetObjectItem(root, "commentAllowed");
+    if (!cJSON_IsString(cb)) {
+        snprintf(out->err, sizeof(out->err), "Wallet gave no payment link.");
+        cJSON_Delete(root);
+        return false;
+    }
+    uint64_t msats = (uint64_t)sats * 1000ULL;
+    if (cJSON_IsNumber(minS) && msats < (uint64_t)minS->valuedouble) {
+        snprintf(out->err, sizeof(out->err), "Minimum is %u sats.", (unsigned)((uint64_t)minS->valuedouble / 1000));
+        cJSON_Delete(root);
+        return false;
+    }
+    if (cJSON_IsNumber(maxS) && msats > (uint64_t)maxS->valuedouble) {
+        snprintf(out->err, sizeof(out->err), "Maximum is %u sats.", (unsigned)((uint64_t)maxS->valuedouble / 1000));
+        cJSON_Delete(root);
+        return false;
+    }
+
+    char cbk[300];
+    snprintf(cbk, sizeof(cbk), "%s", cb->valuestring);
+    int max_comment = cJSON_IsNumber(cmax) ? (int)cmax->valuedouble : 0;
+    cJSON_Delete(root);
+
+    char full[700];
+    int n = snprintf(full, sizeof(full), "%s%camount=%llu", cbk, strchr(cbk, '?') ? '&' : '?', (unsigned long long)msats);
+    if (comment && comment[0] && max_comment > 0) {
+        char cut[160];
+        snprintf(cut, sizeof(cut), "%.*s", max_comment < 150 ? max_comment : 150, comment);
+        char enc[480];
+        url_encode(cut, enc, sizeof(enc));
+        snprintf(full + n, sizeof(full) - n, "&comment=%s", enc);
+    }
+
+    body = http_get(full, &status);
+    if (!body || status != 200) {
+        snprintf(out->err, sizeof(out->err), "Invoice request failed (%d).", status);
+        free(body);
+        return false;
+    }
+    root = cJSON_Parse(body);
+    free(body);
+    const cJSON *pr = root ? cJSON_GetObjectItem(root, "pr") : NULL;
+    const cJSON *ver = root ? cJSON_GetObjectItem(root, "verify") : NULL;
+    if (!cJSON_IsString(pr)) {
+        const cJSON *reason = root ? cJSON_GetObjectItem(root, "reason") : NULL;
+        snprintf(out->err, sizeof(out->err), "%s", cJSON_IsString(reason) ? reason->valuestring : "No invoice returned.");
+        cJSON_Delete(root);
+        return false;
+    }
+    snprintf(out->pr, sizeof(out->pr), "%s", pr->valuestring);
+    if (cJSON_IsString(ver)) {
+        snprintf(out->verify, sizeof(out->verify), "%s", ver->valuestring);
+    }
+    cJSON_Delete(root);
+    return true;
+}
+
+bool net_check_settled(const char *verify_url, bool *settled)
+{
+    *settled = false;
+    int status = 0;
+    char *body = http_get(verify_url, &status);
+    if (!body || status != 200) {
+        free(body);
+        return false;
+    }
+    cJSON *root = cJSON_Parse(body);
+    free(body);
+    if (!root) {
+        return false;
+    }
+    const cJSON *s = cJSON_GetObjectItem(root, "settled");
+    *settled = cJSON_IsTrue(s);
+    cJSON_Delete(root);
+    return true;
+}

@@ -73,6 +73,7 @@ const CloudAppViewer = lazy(() => import("./pages/CloudAppViewer"));
 const Gallery = lazy(() => import("./pages/Gallery"));
 const IconDownloads = lazy(() => import("./pages/IconDownloads"));
 const Zapper = lazy(() => import("./pages/Zapper"));
+const ZapArtWall = lazy(() => import("./pages/ZapArtWall"));
 const ZapBox = lazy(() => import("./pages/ZapBox"));
 const Tribe = lazy(() => import("./pages/Tribe"));
 const ZapWall = lazy(() => import("./pages/ZapWall"));
@@ -194,6 +195,8 @@ export function AppRouter() {
         {/* ZapBox — the Nostr zap box: screen preview and USB firmware flasher, inline under the site menu/footer */}
         <Route path="/zapbox" element={<Layout><ZapBox /></Layout>} />
         <Route path="/zapbox/flash" element={<Layout><ZapBox src="/zapbox-app/flash/" heading="ZapBox firmware installer" /></Layout>} />
+        {/* ZapArtWall: zap and print art display, USB installer inline under the site menu/footer */}
+        <Route path="/zapartwall" element={<Layout><ZapArtWall /></Layout>} />
         {/* TriBe — black and white brand page with USB device flasher, inline under the site menu/footer */}
         <Route path="/tribe" element={<Layout><Tribe /></Layout>} />
         {/* Zapwall — Stream Road live channels & zap walls, inline under the site menu/footer */}

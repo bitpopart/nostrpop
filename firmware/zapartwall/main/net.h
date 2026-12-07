@@ -1,0 +1,30 @@
+#pragma once
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct {
+    char pr[1200];      // bolt11 invoice
+    char verify[300];   // LUD-21 verify URL, empty when the wallet gives none
+    char err[100];      // human readable error
+} invoice_t;
+
+void net_init(void);                        // NVS, Wi-Fi, stored settings
+bool net_connected(void);
+const char *net_status(void);               // short status text for the UI
+
+void cfg_get(const char *key, char *out, size_t n, const char *def);
+void cfg_set(const char *key, const char *val);
+void net_wifi_apply(const char *ssid, const char *pass);   // saves and (re)connects
+
+// Blocking calls: run them from a task, never from the LVGL task.
+bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment, invoice_t *out);
+bool net_check_settled(const char *verify_url, bool *settled);
+
+#ifdef __cplusplus
+}
+#endif

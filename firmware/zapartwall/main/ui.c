@@ -1,0 +1,820 @@
+// ArtZapWall UI for the Waveshare ESP32-S3-Touch-LCD-7 (800 x 480), LVGL 9.
+// Black and grey look, orange zap button. Mirrors the design in /project.
+#include "ui.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lvgl_port.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lvgl.h"
+#include "net.h"
+
+static const char *TAG = "ui";
+
+#define N_ART 8
+#define PRICE_PRINT 2100
+#define ARTIST_LABEL "BitPopArt"
+
+// ------------------------------------------------------------------ artwork
+
+extern const uint8_t _binary_art0_rgb565_start[];
+extern const uint8_t _binary_art1_rgb565_start[];
+extern const uint8_t _binary_art2_rgb565_start[];
+#define ART_W 480
+#define ART_H 339
+
+typedef struct {
+    char name[32];
+    uint32_t zaps;
+    const uint8_t *data;   // RGB565 480x339 or NULL for a placeholder tile
+    uint32_t c1, c2;       // placeholder gradient
+} art_t;
+
+static art_t arts[N_ART] = {
+    {"Connected", 42, NULL, 0, 0},
+    {"Summer POP 2026", 21, NULL, 0, 0},
+    {"Busy People", 88, NULL, 0, 0},
+    {"Artwork 04", 13, NULL, 0x2dd4bf, 0x3b8bff},
+    {"Artwork 05", 7, NULL, 0xff5fa2, 0xffb86b},
+    {"Artwork 06", 19, NULL, 0xa78bfa, 0xff5fa2},
+    {"Artwork 07", 34, NULL, 0x34d399, 0x22d3ee},
+    {"Artwork 08", 5, NULL, 0xffd400, 0xff2fa0},
+};
+static lv_image_dsc_t art_dsc[3];
+
+// -------------------------------------------------------------------- state
+
+static int sel = 0;
+static int target = 0;          // 0 = artist, 1 = this artwork
+static uint32_t amount = 210;
+static int copies = 1;
+
+static lv_obj_t *scr;
+static lv_obj_t *pages[3];
+static lv_obj_t *rail_btn[3];
+static lv_obj_t *kb;
+
+// home widgets
+static lv_obj_t *h_img, *h_ph, *h_name, *h_zaps, *h_count;
+static lv_obj_t *h_amount, *h_seg[2], *h_target;
+static lv_obj_t *h_copies, *h_total;
+// viewer
+static lv_obj_t *viewer, *v_img, *v_ph, *v_name, *v_zaps;
+// zap list page
+static lv_obj_t *zlist_zaps[N_ART];
+// settings
+static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status;
+// payment overlay
+static lv_obj_t *pay;
+static lv_obj_t *pay_title, *pay_msg, *pay_qr, *pay_btn, *pay_btn_lbl;
+static volatile uint32_t pay_gen = 0;
+static bool pay_close_removed = false;
+
+#define C_BG1 0x101012
+#define C_BG2 0x1c1c1f
+#define C_CARD 0x2b2b30
+#define C_TXT 0xffffff
+#define C_DIM 0xa0a0a8
+#define C_ORANGE1 0xffd27a
+#define C_ORANGE2 0xff8a1f
+#define C_PINK1 0xffb0dc
+#define C_PINK2 0xe24bf0
+
+static void refresh_all(void);
+
+// ------------------------------------------------------------------ helpers
+
+static lv_obj_t *plain(lv_obj_t *parent, int x, int y, int w, int h)
+{
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_set_pos(o, x, y);
+    lv_obj_set_size(o, w, h);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    return o;
+}
+
+static lv_obj_t *card(lv_obj_t *parent, int x, int y, int w, int h)
+{
+    lv_obj_t *o = plain(parent, x, y, w, h);
+    lv_obj_set_style_bg_color(o, lv_color_hex(C_CARD), 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_80, 0);
+    lv_obj_set_style_radius(o, 22, 0);
+    lv_obj_set_style_border_width(o, 1, 0);
+    lv_obj_set_style_border_color(o, lv_color_white(), 0);
+    lv_obj_set_style_border_opa(o, LV_OPA_20, 0);
+    return o;
+}
+
+static lv_obj_t *label(lv_obj_t *parent, const char *text, const lv_font_t *font, uint32_t color)
+{
+    lv_obj_t *l = lv_label_create(parent);
+    lv_label_set_text(l, text);
+    lv_obj_set_style_text_font(l, font, 0);
+    lv_obj_set_style_text_color(l, lv_color_hex(color), 0);
+    return l;
+}
+
+static lv_obj_t *button(lv_obj_t *parent, int x, int y, int w, int h, const char *text, uint32_t c1, uint32_t c2,
+                        lv_event_cb_t cb, void *ud)
+{
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_pos(b, x, y);
+    lv_obj_set_size(b, w, h);
+    lv_obj_set_style_radius(b, h / 3 > 16 ? h / 3 : 16, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(b, lv_color_hex(c1), 0);
+    lv_obj_set_style_bg_grad_color(b, lv_color_hex(c2), 0);
+    lv_obj_set_style_bg_grad_dir(b, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, lv_color_white(), 0);
+    lv_obj_set_style_border_opa(b, LV_OPA_30, 0);
+    lv_obj_set_style_transform_pivot_x(b, lv_pct(50), 0);
+    lv_obj_set_style_transform_pivot_y(b, lv_pct(50), 0);
+    lv_obj_set_style_transform_scale(b, 245, LV_STATE_PRESSED);
+    lv_obj_t *l = label(b, text, &lv_font_montserrat_16, C_TXT);
+    lv_obj_center(l);
+    if (cb) {
+        lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, ud);
+    }
+    return b;
+}
+
+static void btn_text(lv_obj_t *b, const char *t) { lv_label_set_text(lv_obj_get_child(b, 0), t); }
+
+static void show(lv_obj_t *o, bool on)
+{
+    if (on) {
+        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+static void set_art_image(lv_obj_t *img, lv_obj_t *ph, int i, int scale)
+{
+    if (arts[i].data) {
+        lv_image_set_src(img, &art_dsc[i]);
+        lv_image_set_scale(img, scale);
+        show(img, true);
+        show(ph, false);
+    } else {
+        lv_obj_set_style_bg_color(ph, lv_color_hex(arts[i].c1), 0);
+        lv_obj_set_style_bg_grad_color(ph, lv_color_hex(arts[i].c2), 0);
+        lv_obj_set_style_bg_grad_dir(ph, LV_GRAD_DIR_VER, 0);
+        show(ph, true);
+        show(img, false);
+    }
+}
+
+static void fmt_sats(char *out, size_t n, uint32_t v)
+{
+    char tmp[16];
+    snprintf(tmp, sizeof(tmp), "%lu", (unsigned long)v);
+    size_t len = strlen(tmp), o = 0;
+    for (size_t i = 0; i < len && o + 2 < n; i++) {
+        if (i && (len - i) % 3 == 0) {
+            out[o++] = ',';
+        }
+        out[o++] = tmp[i];
+    }
+    out[o] = 0;
+}
+
+// ----------------------------------------------------------------- keyboard
+
+static lv_obj_t *kb_ta;
+
+static void kb_hide(void)
+{
+    if (kb_ta) {
+        lv_obj_remove_state(kb_ta, LV_STATE_FOCUSED);
+        kb_ta = NULL;
+    }
+    lv_keyboard_set_textarea(kb, NULL);
+    show(kb, false);
+}
+
+static void ta_focus_cb(lv_event_t *e)
+{
+    lv_obj_t *ta = lv_event_get_target_obj(e);
+    if (kb_ta && kb_ta != ta) {
+        lv_obj_remove_state(kb_ta, LV_STATE_FOCUSED);
+    }
+    kb_ta = ta;
+    lv_obj_add_state(ta, LV_STATE_FOCUSED);
+    lv_keyboard_set_mode(kb, ta == h_amount ? LV_KEYBOARD_MODE_NUMBER : LV_KEYBOARD_MODE_TEXT_LOWER);
+    lv_keyboard_set_textarea(kb, ta);
+    show(kb, true);
+}
+
+static void kb_cb(lv_event_t *e)
+{
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_READY || c == LV_EVENT_CANCEL) {
+        kb_hide();
+        refresh_all();
+    }
+}
+
+static lv_obj_t *field(lv_obj_t *parent, int x, int y, int w, const char *caption, const char *placeholder, bool pw)
+{
+    lv_obj_t *cap = label(parent, caption, &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(cap, x + 4, y);
+    lv_obj_t *ta = lv_textarea_create(parent);
+    lv_textarea_set_one_line(ta, true);
+    lv_textarea_set_max_length(ta, 120);
+    lv_textarea_set_placeholder_text(ta, placeholder);
+    lv_textarea_set_password_mode(ta, pw);
+    lv_obj_set_pos(ta, x, y + 22);
+    lv_obj_set_size(ta, w, 48);
+    lv_obj_set_style_bg_color(ta, lv_color_hex(0x15151a), 0);
+    lv_obj_set_style_text_color(ta, lv_color_white(), 0);
+    lv_obj_set_style_text_font(ta, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_border_color(ta, lv_color_hex(0x6a6a72), 0);
+    lv_obj_set_style_radius(ta, 12, 0);
+    lv_obj_add_event_cb(ta, ta_focus_cb, LV_EVENT_CLICKED, NULL);
+    return ta;
+}
+
+// ---------------------------------------------------------------- navigation
+
+static void go_page(int p)
+{
+    kb_hide();
+    for (int i = 0; i < 3; i++) {
+        show(pages[i], i == p);
+        lv_obj_set_style_bg_opa(rail_btn[i], i == p ? LV_OPA_COVER : LV_OPA_40, 0);
+    }
+}
+
+static void rail_cb(lv_event_t *e) { go_page((int)(intptr_t)lv_event_get_user_data(e)); }
+
+static void art_step(int d)
+{
+    sel = (sel + N_ART + d) % N_ART;
+    refresh_all();
+}
+
+static void prev_cb(lv_event_t *e) { art_step(-1); }
+static void next_cb(lv_event_t *e) { art_step(+1); }
+
+static uint32_t last_swipe_tick;
+
+static void swipe_cb(lv_event_t *e)
+{
+    lv_dir_t d = lv_indev_get_gesture_dir(lv_indev_active());
+    last_swipe_tick = lv_tick_get();
+    if (d == LV_DIR_LEFT) {
+        art_step(+1);
+    } else if (d == LV_DIR_RIGHT) {
+        art_step(-1);
+    }
+}
+
+static void viewer_open_cb(lv_event_t *e)
+{
+    if (last_swipe_tick && lv_tick_elaps(last_swipe_tick) < 400) {
+        return;
+    }
+    show(viewer, true);
+    refresh_all();
+}
+
+static void viewer_close_cb(lv_event_t *e) { show(viewer, false); }
+
+// ------------------------------------------------------------------ payments
+
+typedef struct {
+    uint32_t gen;
+    int kind;    // 0 artist zap, 1 artwork zap, 2 print
+    int idx;
+    uint32_t sats;
+} pay_job_t;
+
+static void pay_close(void)
+{
+    pay_gen++;
+    if (pay) {
+        lv_obj_delete(pay);
+        pay = NULL;
+    }
+}
+
+static void pay_close_cb(lv_event_t *e) { pay_close(); }
+
+static void pay_close_cb(lv_event_t *e);
+static void pay_done_cb(lv_event_t *e);
+
+static void pay_done_ui(int kind, int idx)
+{
+    if (!pay) {
+        return;
+    }
+    lv_obj_remove_event_cb(pay_btn, pay_done_cb);
+    if (pay_close_removed) {
+        lv_obj_add_event_cb(pay_btn, pay_close_cb, LV_EVENT_CLICKED, NULL);
+        pay_close_removed = false;
+    }
+    if (kind >= 1) {
+        arts[idx].zaps++;
+    }
+    lv_label_set_text(pay_title, "Zapped! Thank you");
+    show(pay_qr, false);
+    if (kind == 2) {
+        lv_label_set_text(pay_msg, "Paid. Print job queued.\n(Printer bridge is the next firmware step.)");
+    } else {
+        lv_label_set_text(pay_msg, "Payment received.");
+    }
+    btn_text(pay_btn, "Done");
+    refresh_all();
+}
+
+static void pay_done_cb(lv_event_t *e)
+{
+    // used when the wallet gives no way to verify a payment
+    pay_job_t *j = (pay_job_t *)lv_event_get_user_data(e);
+    pay_done_ui(j->kind, j->idx);
+}
+
+static void pay_task(void *arg)
+{
+    pay_job_t job = *(pay_job_t *)arg;
+    free(arg);
+    invoice_t *inv = calloc(1, sizeof(invoice_t));
+    char addr[96], comment[96];
+    cfg_get("lnaddr", addr, sizeof(addr), "bitpopart@walletofsatoshi.com");
+    if (job.kind == 0) {
+        snprintf(comment, sizeof(comment), "ArtZapWall zap for the artist");
+    } else {
+        snprintf(comment, sizeof(comment), "ArtZapWall: %s%s", arts[job.idx].name, job.kind == 2 ? " (print)" : "");
+    }
+
+    bool ok = inv && net_make_invoice(addr, job.sats, comment, inv);
+
+    if (lvp_lock(-1)) {
+        if (pay && pay_gen == job.gen) {
+            if (!ok) {
+                lv_label_set_text(pay_title, "Could not get invoice");
+                lv_label_set_text(pay_msg, inv ? inv->err : "Out of memory");
+                btn_text(pay_btn, "Close");
+            } else {
+                char *up = strdup(inv->pr);
+                char *data = malloc(strlen(inv->pr) + 16);
+                if (up && data) {
+                    for (char *c = up; *c; c++) {
+                        if (*c >= 'a' && *c <= 'z') {
+                            *c -= 32;
+                        }
+                    }
+                    snprintf(data, strlen(inv->pr) + 16, "LIGHTNING:%s", up);
+                    lv_qrcode_update(pay_qr, data, strlen(data));
+                    show(pay_qr, true);
+                }
+                free(up);
+                free(data);
+                lv_label_set_text(pay_title, "Scan with a Lightning wallet");
+                lv_label_set_text(pay_msg, inv->verify[0] ? "Waiting for payment..." : "Pay, then tap Paid.");
+                if (!inv->verify[0]) {
+                    pay_job_t *j = malloc(sizeof(pay_job_t));
+                    *j = job;
+                    lv_obj_remove_event_cb(pay_btn, pay_close_cb);
+                    pay_close_removed = true;
+                    lv_obj_add_event_cb(pay_btn, pay_done_cb, LV_EVENT_CLICKED, j);
+                    btn_text(pay_btn, "Paid");
+                }
+            }
+        }
+        lvp_unlock();
+    }
+
+    // poll for the payment (LUD-21 verify) for up to 10 minutes
+    if (ok && inv->verify[0]) {
+        for (int i = 0; i < 200 && pay_gen == job.gen; i++) {
+            vTaskDelay(pdMS_TO_TICKS(3000));
+            bool settled = false;
+            if (net_check_settled(inv->verify, &settled) && settled) {
+                if (lvp_lock(-1)) {
+                    if (pay_gen == job.gen) {
+                        pay_done_ui(job.kind, job.idx);
+                    }
+                    lvp_unlock();
+                }
+                break;
+            }
+        }
+    }
+    free(inv);
+    vTaskDelete(NULL);
+}
+
+static void start_pay(int kind, int idx, uint32_t sats)
+{
+    if (sats < 1) {
+        return;
+    }
+    kb_hide();
+    pay_close();
+    pay_gen++;
+
+    pay = plain(scr, 0, 0, 800, 480);
+    lv_obj_set_style_bg_color(pay, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(pay, LV_OPA_90, 0);
+    lv_obj_t *panel = card(pay, 140, 20, 520, 440);
+
+    char t[96], s[24];
+    fmt_sats(s, sizeof(s), sats);
+    if (kind == 0) {
+        snprintf(t, sizeof(t), "%s sats to the artist", s);
+    } else if (kind == 1) {
+        snprintf(t, sizeof(t), "%s sats for %s", s, arts[idx].name);
+    } else {
+        snprintf(t, sizeof(t), "%s sats, print %s x%d", s, arts[idx].name, copies);
+    }
+    lv_obj_t *head = label(panel, t, &lv_font_montserrat_20, C_TXT);
+    lv_obj_align(head, LV_ALIGN_TOP_MID, 0, 18);
+
+    pay_title = label(panel, "Getting invoice...", &lv_font_montserrat_16, C_DIM);
+    lv_obj_align(pay_title, LV_ALIGN_TOP_MID, 0, 52);
+
+    pay_qr = lv_qrcode_create(panel);
+    lv_qrcode_set_size(pay_qr, 250);
+    lv_qrcode_set_dark_color(pay_qr, lv_color_black());
+    lv_qrcode_set_light_color(pay_qr, lv_color_white());
+    lv_obj_align(pay_qr, LV_ALIGN_TOP_MID, 0, 88);
+    lv_obj_set_style_border_color(pay_qr, lv_color_white(), 0);
+    lv_obj_set_style_border_width(pay_qr, 6, 0);
+    show(pay_qr, false);
+
+    pay_msg = label(panel, net_connected() ? "Contacting the wallet..." : "No Wi-Fi yet. Set it up in Settings.",
+                    &lv_font_montserrat_16, C_TXT);
+    lv_obj_set_style_text_align(pay_msg, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_align(pay_msg, LV_ALIGN_TOP_MID, 0, 350);
+
+    pay_btn = button(panel, 160, 380, 200, 48, "Cancel", 0x55555c, 0x1a1a1d, pay_close_cb, NULL);
+    pay_close_removed = false;
+    button(panel, 520 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, pay_close_cb, NULL);
+
+    pay_job_t *j = malloc(sizeof(pay_job_t));
+    j->gen = pay_gen;
+    j->kind = kind;
+    j->idx = idx;
+    j->sats = sats;
+    xTaskCreate(pay_task, "pay", 10 * 1024, j, 4, NULL);
+}
+
+static void zap_btn_cb(lv_event_t *e) { start_pay(target, sel, amount); }
+static void zap_art_viewer_cb(lv_event_t *e) { start_pay(1, sel, amount); }
+static void print_btn_cb(lv_event_t *e) { start_pay(2, sel, (uint32_t)PRICE_PRINT * copies); }
+
+// -------------------------------------------------------------- home actions
+
+static void seg_cb(lv_event_t *e)
+{
+    target = (int)(intptr_t)lv_event_get_user_data(e);
+    refresh_all();
+}
+
+static void chip_cb(lv_event_t *e)
+{
+    amount = (uint32_t)(uintptr_t)lv_event_get_user_data(e);
+    kb_hide();
+    refresh_all();
+}
+
+static void amount_changed_cb(lv_event_t *e)
+{
+    const char *t = lv_textarea_get_text(h_amount);
+    amount = (uint32_t)strtoul(t, NULL, 10);
+}
+
+static void copies_cb(lv_event_t *e)
+{
+    int d = (int)(intptr_t)lv_event_get_user_data(e);
+    copies += d;
+    if (copies < 1) {
+        copies = 1;
+    }
+    if (copies > 10) {
+        copies = 10;
+    }
+    refresh_all();
+}
+
+// ----------------------------------------------------------------- settings
+
+static void save_cb(lv_event_t *e)
+{
+    kb_hide();
+    cfg_set("lnaddr", lv_textarea_get_text(s_ln));
+    cfg_set("zapurl", lv_textarea_get_text(s_zap));
+    net_wifi_apply(lv_textarea_get_text(s_ssid), lv_textarea_get_text(s_pass));
+}
+
+static void status_timer_cb(lv_timer_t *t)
+{
+    if (s_status) {
+        lv_label_set_text(s_status, net_status());
+    }
+}
+
+// -------------------------------------------------------------------- refresh
+
+static void refresh_all(void)
+{
+    char buf[64], num[24];
+
+    // home art card
+    set_art_image(h_img, h_ph, sel, 106);
+    lv_label_set_text(h_name, arts[sel].name);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_CHARGE " %lu zaps", (unsigned long)arts[sel].zaps);
+    lv_label_set_text(h_zaps, buf);
+    snprintf(buf, sizeof(buf), "%d / %d", sel + 1, N_ART);
+    lv_label_set_text(h_count, buf);
+
+    // zap card
+    for (int i = 0; i < 2; i++) {
+        lv_obj_set_style_bg_opa(h_seg[i], i == target ? LV_OPA_COVER : LV_OPA_30, 0);
+    }
+    if (target == 0) {
+        snprintf(buf, sizeof(buf), "to the artist");
+    } else {
+        snprintf(buf, sizeof(buf), "to %s", arts[sel].name);
+    }
+    lv_label_set_text(h_target, buf);
+    snprintf(buf, sizeof(buf), "%lu", (unsigned long)amount);
+    lv_textarea_set_text(h_amount, buf);
+
+    // print card
+    snprintf(buf, sizeof(buf), "%d", copies);
+    lv_label_set_text(h_copies, buf);
+    fmt_sats(num, sizeof(num), (uint32_t)PRICE_PRINT * copies);
+    snprintf(buf, sizeof(buf), "%s sats", num);
+    lv_label_set_text(h_total, buf);
+
+    // viewer
+    set_art_image(v_img, v_ph, sel, 302);
+    lv_label_set_text(v_name, arts[sel].name);
+    snprintf(buf, sizeof(buf), LV_SYMBOL_CHARGE " %lu zaps", (unsigned long)arts[sel].zaps);
+    lv_label_set_text(v_zaps, buf);
+
+    // zap list
+    for (int i = 0; i < N_ART; i++) {
+        snprintf(buf, sizeof(buf), "%lu", (unsigned long)arts[i].zaps);
+        lv_label_set_text(zlist_zaps[i], buf);
+    }
+}
+
+// ------------------------------------------------------------------- builders
+
+static void build_rail(void)
+{
+    lv_obj_t *rail = plain(scr, 0, 0, 84, 480);
+    lv_obj_set_style_bg_color(rail, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(rail, LV_OPA_50, 0);
+
+    lv_obj_t *logo = label(rail, LV_SYMBOL_CHARGE, &lv_font_montserrat_32, C_ORANGE1);
+    lv_obj_align(logo, LV_ALIGN_TOP_MID, 0, 14);
+    lv_obj_t *wall = label(rail, "ZAPWALL", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(wall, LV_ALIGN_TOP_MID, 0, 56);
+
+    const char *icons[3] = {LV_SYMBOL_IMAGE, LV_SYMBOL_LIST, LV_SYMBOL_SETTINGS};
+    const char *names[3] = {"ART", "ZAPS", "SET"};
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *b = button(rail, 10, 100 + i * 92, 64, 80, "", 0x6a6a72, 0x2a2a2e, rail_cb, (void *)(intptr_t)i);
+        lv_obj_t *l = lv_obj_get_child(b, 0);
+        lv_label_set_text_fmt(l, "%s\n%s", icons[i], names[i]);
+        lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+        rail_btn[i] = b;
+    }
+}
+
+static void build_home(lv_obj_t *p)
+{
+    const int cw = 222, ch = 456, gap = 12, top = 12;
+
+    // ---- art card
+    lv_obj_t *a = card(p, gap, top, cw, ch);
+    lv_obj_add_event_cb(a, swipe_cb, LV_EVENT_GESTURE, NULL);
+    lv_obj_t *t = label(a, "LATEST ART", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(t, 16, 14);
+    lv_obj_t *box = plain(a, 11, 44, 198, 140);
+    lv_obj_set_style_radius(box, 14, 0);
+    lv_obj_set_style_clip_corner(box, true, 0);
+    lv_obj_add_flag(box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(box, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(box, viewer_open_cb, LV_EVENT_CLICKED, NULL);
+    h_ph = plain(box, 0, 0, 198, 140);
+    lv_obj_remove_flag(h_ph, LV_OBJ_FLAG_CLICKABLE);
+    h_img = lv_image_create(box);
+    lv_obj_center(h_img);
+    lv_obj_add_flag(h_img, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_flag(h_img, LV_OBJ_FLAG_GESTURE_BUBBLE);
+
+    h_name = label(a, "", &lv_font_montserrat_20, C_TXT);
+    lv_obj_align(h_name, LV_ALIGN_TOP_MID, 0, 200);
+    h_zaps = label(a, "", &lv_font_montserrat_16, C_ORANGE1);
+    lv_obj_align(h_zaps, LV_ALIGN_TOP_MID, 0, 232);
+    lv_obj_t *hint = label(a, "Tap the art to view it", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(hint, LV_ALIGN_TOP_MID, 0, 268);
+    h_count = label(a, "", &lv_font_montserrat_16, C_DIM);
+    lv_obj_align(h_count, LV_ALIGN_BOTTOM_MID, 0, -26);
+    lv_obj_t *pb = button(a, 14, ch - 86, 72, 56, LV_SYMBOL_LEFT, 0x55555c, 0x1a1a1d, prev_cb, NULL);
+    (void)pb;
+    lv_obj_t *nb = button(a, cw - 14 - 72, ch - 86, 72, 56, LV_SYMBOL_RIGHT, 0x55555c, 0x1a1a1d, next_cb, NULL);
+    (void)nb;
+
+    // ---- zap card
+    lv_obj_t *z = card(p, gap * 2 + cw, top, cw, ch);
+    t = label(z, "ZAP", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(t, 16, 14);
+    h_seg[0] = button(z, 11, 40, 98, 44, "Artist", 0x6a6a72, 0x2a2a2e, seg_cb, (void *)(intptr_t)0);
+    h_seg[1] = button(z, 113, 40, 98, 44, "Art", 0x6a6a72, 0x2a2a2e, seg_cb, (void *)(intptr_t)1);
+    h_target = label(z, "", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(h_target, LV_ALIGN_TOP_MID, 0, 94);
+
+    h_amount = lv_textarea_create(z);
+    lv_textarea_set_one_line(h_amount, true);
+    lv_textarea_set_accepted_chars(h_amount, "0123456789");
+    lv_textarea_set_max_length(h_amount, 8);
+    lv_obj_set_pos(h_amount, 11, 120);
+    lv_obj_set_size(h_amount, 198, 62);
+    lv_obj_set_style_text_font(h_amount, &lv_font_montserrat_32, 0);
+    lv_obj_set_style_text_align(h_amount, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_color(h_amount, lv_color_white(), 0);
+    lv_obj_set_style_bg_color(h_amount, lv_color_hex(0x15151a), 0);
+    lv_obj_set_style_border_color(h_amount, lv_color_hex(C_ORANGE2), 0);
+    lv_obj_set_style_radius(h_amount, 16, 0);
+    lv_obj_add_event_cb(h_amount, ta_focus_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(h_amount, amount_changed_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    t = label(z, "sats  (tap the number to edit)", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 188);
+
+    static const uint32_t chips[4] = {21, 210, 2100, 21000};
+    for (int i = 0; i < 4; i++) {
+        char s[16];
+        snprintf(s, sizeof(s), "%lu", (unsigned long)chips[i]);
+        lv_obj_t *c = button(z, 11 + (i % 2) * 102, 220 + (i / 2) * 50, 96, 42, s, 0x55555c, 0x1a1a1d, chip_cb,
+                             (void *)(uintptr_t)chips[i]);
+        (void)c;
+    }
+
+    lv_obj_t *zb = button(z, 71, 330, 80, 80, LV_SYMBOL_CHARGE, C_ORANGE1, C_ORANGE2, zap_btn_cb, NULL);
+    lv_obj_set_style_radius(zb, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(zb, 0), &lv_font_montserrat_32, 0);
+    lv_obj_set_style_shadow_width(zb, 30, 0);
+    lv_obj_set_style_shadow_color(zb, lv_color_hex(C_ORANGE2), 0);
+    lv_obj_set_style_shadow_opa(zb, LV_OPA_60, 0);
+    t = label(z, "Tap to zap", &lv_font_montserrat_16, C_TXT);
+    lv_obj_align(t, LV_ALIGN_BOTTOM_MID, 0, -14);
+
+    // ---- print card
+    lv_obj_t *pr = card(p, gap * 3 + cw * 2, top, cw, ch);
+    t = label(pr, "PRINT", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(t, 16, 14);
+    t = label(pr, LV_SYMBOL_OK " Xiaomi 1S", &lv_font_montserrat_20, C_TXT);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 46);
+    t = label(pr, "6 in  -  10 x 15 cm", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 80);
+    t = label(pr, "Copies", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 140);
+    button(pr, 14, 164, 60, 52, "-", 0x55555c, 0x1a1a1d, copies_cb, (void *)(intptr_t)-1);
+    h_copies = label(pr, "1", &lv_font_montserrat_32, C_TXT);
+    lv_obj_align(h_copies, LV_ALIGN_TOP_MID, 0, 170);
+    button(pr, cw - 14 - 60, 164, 60, 52, "+", 0x55555c, 0x1a1a1d, copies_cb, (void *)(intptr_t)1);
+    t = label(pr, "Total", &lv_font_montserrat_14, C_DIM);
+    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 250);
+    h_total = label(pr, "", &lv_font_montserrat_24, C_ORANGE1);
+    lv_obj_align(h_total, LV_ALIGN_TOP_MID, 0, 274);
+    button(pr, 14, ch - 74, cw - 28, 56, "Zap & print", C_PINK1, C_PINK2, print_btn_cb, NULL);
+}
+
+static void zrow_cb(lv_event_t *e)
+{
+    sel = (int)(intptr_t)lv_event_get_user_data(e);
+    target = 1;
+    go_page(0);
+    refresh_all();
+}
+
+static void build_zaps(lv_obj_t *p)
+{
+    lv_obj_t *t = label(p, "Zap dashboard", &lv_font_montserrat_24, C_TXT);
+    lv_obj_set_pos(t, 20, 16);
+    lv_obj_t *s = label(p, "Tap an artwork to zap it", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(s, 22, 50);
+    for (int i = 0; i < N_ART; i++) {
+        int col = i % 2, row = i / 2;
+        lv_obj_t *r = card(p, 12 + col * 352, 82 + row * 96, 340, 86);
+        lv_obj_add_flag(r, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_add_event_cb(r, zrow_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        lv_obj_t *n = label(r, arts[i].name, &lv_font_montserrat_20, C_TXT);
+        lv_obj_align(n, LV_ALIGN_LEFT_MID, 18, -12);
+        lv_obj_t *h = label(r, "Zap this artwork", &lv_font_montserrat_14, C_DIM);
+        lv_obj_align(h, LV_ALIGN_LEFT_MID, 18, 16);
+        zlist_zaps[i] = label(r, "0", &lv_font_montserrat_32, C_ORANGE1);
+        lv_obj_align(zlist_zaps[i], LV_ALIGN_RIGHT_MID, -18, 0);
+    }
+}
+
+static void build_settings(lv_obj_t *p)
+{
+    lv_obj_t *t = label(p, "Settings", &lv_font_montserrat_24, C_TXT);
+    lv_obj_set_pos(t, 20, 12);
+    char v[100];
+
+    s_ssid = field(p, 16, 48, 340, "Wi-Fi name", "Network", false);
+    s_pass = field(p, 366, 48, 340, "Wi-Fi password", "Password", true);
+    s_ln = field(p, 16, 128, 340, "Lightning address for zaps", "name@wallet.com", false);
+    s_zap = field(p, 366, 128, 340, "Zapper URL", "https://bitpopart.com/zapper", false);
+
+    cfg_get("ssid", v, sizeof(v), "");
+    lv_textarea_set_text(s_ssid, v);
+    cfg_get("pass", v, sizeof(v), "");
+    lv_textarea_set_text(s_pass, v);
+    cfg_get("lnaddr", v, sizeof(v), "bitpopart@walletofsatoshi.com");
+    lv_textarea_set_text(s_ln, v);
+    cfg_get("zapurl", v, sizeof(v), "https://bitpopart.com/zapper");
+    lv_textarea_set_text(s_zap, v);
+
+    button(p, 16, 210, 220, 52, "Save and connect", C_ORANGE1, C_ORANGE2, save_cb, NULL);
+    s_status = label(p, net_status(), &lv_font_montserrat_16, C_DIM);
+    lv_obj_set_pos(s_status, 256, 224);
+    lv_timer_create(status_timer_cb, 1000, NULL);
+}
+
+static void build_viewer(void)
+{
+    viewer = plain(scr, 0, 0, 800, 480);
+    lv_obj_set_style_bg_color(viewer, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(viewer, LV_OPA_COVER, 0);
+    lv_obj_add_flag(viewer, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(viewer, swipe_cb, LV_EVENT_GESTURE, NULL);
+
+    v_ph = plain(viewer, 0, 0, 566, 400);
+    lv_obj_set_style_radius(v_ph, 12, 0);
+    lv_obj_align(v_ph, LV_ALIGN_CENTER, 0, -20);
+    v_img = lv_image_create(viewer);
+    lv_obj_align(v_img, LV_ALIGN_CENTER, 0, -20);
+    lv_obj_add_flag(v_img, LV_OBJ_FLAG_GESTURE_BUBBLE);
+
+    button(viewer, 10, 190, 64, 100, LV_SYMBOL_LEFT, 0x55555c, 0x1a1a1d, prev_cb, NULL);
+    button(viewer, 726, 190, 64, 100, LV_SYMBOL_RIGHT, 0x55555c, 0x1a1a1d, next_cb, NULL);
+    button(viewer, 736, 10, 54, 54, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, viewer_close_cb, NULL);
+
+    v_name = label(viewer, "", &lv_font_montserrat_20, C_TXT);
+    lv_obj_set_pos(v_name, 24, 434);
+    v_zaps = label(viewer, "", &lv_font_montserrat_16, C_ORANGE1);
+    lv_obj_set_pos(v_zaps, 24, 458);
+    button(viewer, 470, 428, 150, 46, LV_SYMBOL_CHARGE " Zap", C_ORANGE1, C_ORANGE2, zap_art_viewer_cb, NULL);
+    button(viewer, 630, 428, 160, 46, "Zap & print", C_PINK1, C_PINK2, print_btn_cb, NULL);
+    show(viewer, false);
+}
+
+void ui_start(void)
+{
+    // artwork image descriptors
+    const uint8_t *src[3] = {_binary_art0_rgb565_start, _binary_art1_rgb565_start, _binary_art2_rgb565_start};
+    for (int i = 0; i < 3; i++) {
+        art_dsc[i].header.magic = LV_IMAGE_HEADER_MAGIC;
+        art_dsc[i].header.cf = LV_COLOR_FORMAT_RGB565;
+        art_dsc[i].header.w = ART_W;
+        art_dsc[i].header.h = ART_H;
+        art_dsc[i].header.stride = ART_W * 2;
+        art_dsc[i].data_size = ART_W * ART_H * 2;
+        art_dsc[i].data = src[i];
+        arts[i].data = src[i];
+    }
+
+    scr = lv_screen_active();
+    lv_obj_set_style_bg_color(scr, lv_color_hex(C_BG1), 0);
+    lv_obj_set_style_bg_grad_color(scr, lv_color_hex(C_BG2), 0);
+    lv_obj_set_style_bg_grad_dir(scr, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    build_rail();
+    for (int i = 0; i < 3; i++) {
+        pages[i] = plain(scr, 84, 0, 716, 480);
+    }
+    build_home(pages[0]);
+    build_zaps(pages[1]);
+    build_settings(pages[2]);
+    build_viewer();
+
+    kb = lv_keyboard_create(lv_layer_top());
+    lv_obj_set_size(kb, 800, 230);
+    lv_obj_align(kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+    lv_obj_add_event_cb(kb, kb_cb, LV_EVENT_ALL, NULL);
+    show(kb, false);
+
+    go_page(0);
+    refresh_all();
+    ESP_LOGI(TAG, "UI ready");
+}
