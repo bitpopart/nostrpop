@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "net.h"
+#include "version.h"
 
 static const char *TAG = "ui";
 
@@ -790,6 +791,8 @@ static void build_settings(lv_obj_t *p)
 {
     lv_obj_t *t = label(p, "Settings", &lv_font_montserrat_24, C_TXT);
     lv_obj_set_pos(t, 20, 12);
+    lv_obj_t *fw = label(p, "Firmware v" FW_VERSION, &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(fw, 540, 18);
     wifi_ico_set = label(p, LV_SYMBOL_WIFI, &lv_font_montserrat_24, C_DIM);
     lv_obj_set_pos(wifi_ico_set, 140, 12);
     char v[100];

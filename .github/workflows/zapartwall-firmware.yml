@@ -30,6 +30,10 @@ jobs:
           git config --global --add safe.directory '*'
           . $IDF_PATH/export.sh
           cd firmware/zapartwall
+          # every build gets its own number: MAJOR.MINOR from the VERSION file plus the run number
+          V="$(tr -d '[:space:]' < VERSION).${{ github.run_number }}"
+          echo "$V" > /tmp/fwversion
+          printf '#pragma once\n#define FW_VERSION "%s"\n' "$V" > main/version.h
           printf 'CONFIG_IDF_TARGET="esp32s3"\nCONFIG_LV_USE_FREETYPE=n\n' > sdkconfig
           set -o pipefail
           idf.py build 2>&1 | tee /tmp/build.txt
@@ -39,11 +43,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          V=$(cat /tmp/fwversion)
           mkdir -p public/zapartwall-app/firmware
+          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$V\"/" public/zapartwall-app/manifest.json
+          sed -i "s|<span class=\"tag\">v[0-9.]*</span>|<span class=\"tag\">v$V</span>|" public/zapartwall-app/index.html
           cp firmware/zapartwall/build/merged-binary.bin public/zapartwall-app/firmware/zapartwall-merged.bin
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/zapartwall-app/firmware
+          git add public/zapartwall-app
           git diff --cached --quiet && exit 0
           git commit -m "ZapArtWall firmware build"
           git pull --rebase --autostash
