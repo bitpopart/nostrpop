@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>ZapWall</title>
+  <rect width="1024" height="1024" rx="230" fill="#000000"/>
+  <g transform="translate(0 40)">
+  <g fill="none" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M372 296 L512 196 L652 296" stroke-width="28"/>
+    <rect x="192" y="296" width="640" height="460" rx="52" stroke-width="40"/>
+  </g>
+  <circle cx="512" cy="196" r="26" fill="#ffffff"/>
+  <path d="M566 372 L402 556 H492 L452 700 L626 484 H534 Z" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round"/>
+  </g>
+</svg>

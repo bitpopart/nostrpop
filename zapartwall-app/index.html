@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArtZapWall installer</title>
+<meta name="description" content="Put ArtZapWall on your Waveshare ESP32-S3 7 inch touch display from the browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<script type="module" src="https://unpkg.com/esp-web-tools@10/dist/web/install-button.js?module"></script>
+<style>
+  :root{
+    --bg:#0c0c0e; --card:#1b1b1f; --line:rgba(255,255,255,.12);
+    --text:#fff; --dim:#a0a0a8; --orange:#ff8a1f; --orange2:#ffd27a;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f3f3f5; --card:#fff; --line:rgba(0,0,0,.12); --text:#111; --dim:#5f5f68; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Inter,system-ui,sans-serif}
+  main{max-width:760px;margin:0 auto;padding:40px 16px 64px}
+  .icon{width:72px;height:72px;border-radius:18px;display:block;margin-bottom:20px}
+  h1{font-size:clamp(30px,6vw,44px);line-height:1.1;margin:0 0 10px;font-weight:800;letter-spacing:-.02em}
+  p.lead{color:var(--dim);font-size:18px;margin:0 0 28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px;margin:0 0 16px}
+  h2{font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin:0 0 12px;font-weight:600}
+  ol,ul{margin:0;padding-left:22px}
+  li{margin:6px 0}
+  .install{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+  esp-web-install-button button{
+    min-height:52px;padding:0 28px;border:0;border-radius:16px;cursor:pointer;font:700 17px Inter,sans-serif;color:#1a1100;
+    background:linear-gradient(180deg,var(--orange2),var(--orange));box-shadow:0 0 28px rgba(255,138,31,.45)
+  }
+  esp-web-install-button button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+  .note{color:var(--dim);font-size:14px;margin:12px 0 0}
+  .unsupported{color:var(--orange);font-weight:600}
+  .tag{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--dim);margin-right:6px}
+  a{color:var(--orange)}
+  .device{border:12px solid #0a0a0b;border-radius:26px;background:#000;box-shadow:0 18px 50px rgba(0,0,0,.35),0 0 0 1px rgba(127,127,127,.35);overflow:hidden;line-height:0}
+  .device img{width:100%;height:auto;display:block}
+  .hero{margin:0 0 28px}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:22px;margin-top:6px}
+  .gallery figure{margin:0}
+  .gallery .device{border-width:8px;border-radius:18px}
+  figcaption{margin:10px 2px 0;color:var(--dim);font-size:14px;line-height:1.45}
+  figcaption strong{color:var(--text);font-weight:600;display:block}
+  code{background:rgba(127,127,127,.18);padding:1px 6px;border-radius:6px;font-size:.92em}
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" alt="" src="icon.svg">
+  <h1>ArtZapWall</h1>
+  <p class="lead">Show your latest art on a 7 inch touch display. Let people zap the artist or a single artwork, or zap and print.</p>
+
+  <figure class="hero">
+    <div class="device"><img src="img/screen-home.png" alt="ArtZapWall home screen on the 7 inch display: latest art with arrows, the zap card with an orange zap button, and the print card"></div>
+  </figure>
+
+  <section class="card" aria-labelledby="install-h">
+    <h2 id="install-h">Install on your display</h2>
+    <div class="install">
+      <esp-web-install-button manifest="manifest.json">
+        <button slot="activate" type="button">Install ArtZapWall</button>
+        <span slot="unsupported" class="unsupported">This browser cannot flash over USB. Use Chrome or Edge on a computer.</span>
+        <span slot="not-allowed" class="unsupported">The page must be opened over https.</span>
+      </esp-web-install-button>
+      <span><span class="tag">ESP32-S3-Touch-LCD-7</span><span class="tag">v0.1.0</span></span>
+    </div>
+    <p class="note">Installing replaces whatever is on the board now. Your Wi-Fi and zap settings are kept when you update later.</p>
+  </section>
+
+  <section class="card" aria-labelledby="steps-h">
+    <h2 id="steps-h">How</h2>
+    <ol>
+      <li>Open this page in Chrome or Edge on a computer.</li>
+      <li>Plug the display into the computer with a USB-C cable. Use the port marked <code>USB</code>, or <code>UART</code> if that one is not found.</li>
+      <li>Press Install, pick the port in the list, and wait about two minutes.</li>
+      <li>If no port shows up: hold <code>BOOT</code>, tap <code>RESET</code>, let go of <code>BOOT</code>, then try again.</li>
+      <li>On the display open <strong>SET</strong>, type your Wi-Fi and Lightning address, and press Save and connect.</li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="in-h">
+    <h2 id="in-h">What v0.1 does</h2>
+    <ul>
+      <li>Latest art with previous and next buttons, swipe, and a full screen viewer.</li>
+      <li>Zap the artist or one artwork. Tap the number to type your own amount.</li>
+      <li>Creates a real Lightning invoice from your Lightning address and shows it as a QR code. Payments are confirmed automatically when the wallet supports it, otherwise tap Paid.</li>
+      <li>Settings for Wi-Fi, Lightning address and Zapper URL, saved on the device.</li>
+    </ul>
+    <p class="note">Coming next: sending paid print jobs to the Xiaomi 1S, pop art cards with your own text, and loading artwork from the microSD card. The Print button shows the flow but does not print yet.</p>
+  </section>
+
+  <section class="card" aria-labelledby="scr-h">
+    <h2 id="scr-h">Screens</h2>
+    <div class="gallery">
+      <figure>
+        <div class="device"><img src="img/screen-viewer.png" alt="Full screen art viewer with previous and next arrows, zap and zap and print buttons" loading="lazy"></div>
+        <figcaption><strong>Art viewer</strong>Tap the art for full screen. Swipe or use the arrows. Zap or zap and print this artwork.</figcaption>
+      </figure>
+      <figure>
+        <div class="device"><img src="img/screen-invoice.png" alt="Lightning invoice QR code with a waiting for payment message" loading="lazy"></div>
+        <figcaption><strong>Pay</strong>A fresh Lightning invoice as a QR code. The screen confirms when the payment arrives. The QR here is a sample.</figcaption>
+      </figure>
+      <figure>
+        <div class="device"><img src="img/screen-zaps.png" alt="Zap dashboard listing artworks with their zap counts" loading="lazy"></div>
+        <figcaption><strong>Zap dashboard</strong>Every artwork with its zap count. Tap one to zap it.</figcaption>
+      </figure>
+      <figure>
+        <div class="device"><img src="img/screen-settings.png" alt="Settings with Wi-Fi, Lightning address and Zapper URL fields and an on-screen keyboard" loading="lazy"></div>
+        <figcaption><strong>Settings</strong>Wi-Fi, Lightning address and Zapper URL, typed on the screen.</figcaption>
+      </figure>
+    </div>
+    <p class="note">Previews show the layout. Fonts on the real display are a little different.</p>
+  </section>
+
+  <p class="note">Source and design files: <a href="https://github.com/bitpopart/ArtZapWall">github.com/bitpopart/ArtZapWall</a> &middot; <a href="https://bitpopart.com">bitpopart.com</a></p>
+</main>
+</body>
+</html>
