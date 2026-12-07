@@ -50,6 +50,7 @@ label.ck{color:var(--mu);font-size:13px;display:flex;gap:6px;align-items:center}
 .phone button{width:100%;background:var(--or);color:#000;border:0;border-radius:6px;padding:11px;cursor:pointer;margin-top:4px}
 .hide{display:none}.flashbtn{display:inline-block;background:var(--or);color:#000;font:700 15px 'Instrument Sans',system-ui,sans-serif;text-decoration:none;padding:11px 18px;border-radius:8px}.flashbtn:hover{filter:brightness(1.1)}
 .note{color:var(--mu);font-size:13px;margin:10px 0 0}
+.buy{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.buy a{display:inline-block;background:#17171b;color:var(--tx);border:1px solid #34343b;border-radius:8px;padding:10px 14px;text-decoration:none;font:600 13.5px 'Instrument Sans',system-ui,sans-serif}.buy a:hover{border-color:var(--or)}.buy a.main{background:var(--or);color:#000;border-color:var(--or)}
 </style></head><body><div class="wrap">
 <h1><svg class="logo" viewBox="52 60 400 410" aria-label="ZapBox logo"><g transform="translate(-26 26)"><rect x="96" y="112" width="320" height="320" rx="72" fill="none" stroke="#fff" stroke-width="28"/></g><rect x="96" y="112" width="320" height="320" rx="72" fill="var(--bg)" stroke="var(--bg)" stroke-width="52"/><rect x="96" y="112" width="320" height="320" rx="72" fill="none" stroke="#fff" stroke-width="28"/><path d="M281 89 L205 244 H253 L233 317 L312 200 H262 Z" fill="var(--bg)" stroke="var(--bg)" stroke-width="36" stroke-linejoin="round"/><path d="M281 89 L205 244 H253 L233 317 L312 200 H262 Z" fill="#fff" stroke="#fff" stroke-width="18" stroke-linejoin="round"/><circle cx="198" cy="316" r="16" fill="#fff"/><circle cx="314" cy="316" r="16" fill="#fff"/><path d="M206 366 Q256 404 306 366" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/></svg>ZAPBOX</h1>
 <p class="sub">A Nostr zap box in the BlockBot pixel style. This page runs the same screen code as the firmware, ported to JavaScript and checked against the C++ output. Dots are used only for QR codes and the logo block. The characters are the Zapicons, and text is smooth. Click the buttons, or use K for KEY and B for BOOT.</p>
@@ -81,6 +82,20 @@ label.ck{color:var(--mu);font-size:13px;display:flex;gap:6px;align-items:center}
     <p class="note">Zaps show on the home screens with the character you picked.</p></div>
   <div class="sec"><h2>CHARACTER</h2><div class="row"><select id="icons"></select></div><p class="note">The 72 Zapicons. On the device KEY steps through them.</p></div>
   <div class="sec"><h2>HOUSING</h2><div class="chips" id="shapes"></div><p class="note">The printed shape around the screen.</p></div>
+  <div class="sec"><h2>THE DEVICE</h2>
+    <p style="margin:0 0 12px;font-size:13.5px">The ZapBox software runs on the <b>Waveshare ESP32-C6-Touch-AMOLED-2.16</b>, a small development board with a 2.16 inch touch screen. Buy the board, plug it in over USB-C, install the firmware from this page and you have your own ZapBox. No soldering and no coding needed.</p>
+    <dl class="spec">
+    <dt>Chip</dt><dd>ESP32-C6, 160 MHz, Wi-Fi 6 and Bluetooth 5</dd>
+    <dt>Screen</dt><dd>2.16 inch AMOLED, 480 x 480, capacitive touch</dd>
+    <dt>Memory</dt><dd>16 MB flash</dd>
+    <dt>Sound</dt><dd>Audio chip with speaker output and microphones</dd>
+    <dt>Power</dt><dd>USB-C, with a connector for a 3.7 V lithium battery</dd>
+    <dt>Needs</dt><dd>A USB-C data cable and 2.4 GHz Wi-Fi</dd></dl>
+    <div class="buy">
+      <a class="main" href="https://amzn.eu/d/0aOXclDS" target="_blank" rel="noopener">Buy on Amazon (Europe)</a>
+      <a href="https://www.amazon.com/s?k=Waveshare+ESP32-C6-Touch-AMOLED-2.16" target="_blank" rel="noopener">Buy on Amazon (USA)</a>
+      <a href="https://www.waveshare.com/esp32-c6-touch-amoled-2.16.htm" target="_blank" rel="noopener">Waveshare shop</a></div>
+    <p class="note">The USA link opens an Amazon search for this board. Both the version with and the version without a battery work. Check that the listing says ESP32-C6 and 2.16 inch, because Waveshare sells many similar boards.</p></div>
   <div class="sec"><h2>CONTROLS</h2><dl class="spec">
     <dt>KEY short</dt><dd>Next page, or next option in setup</dd>
     <dt>KEY 1 s</dt><dd>Test zap</dd><dt>KEY 5 s</dt><dd>Factory reset</dd>
