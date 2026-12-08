@@ -13,6 +13,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "net.h"
+#include "nostr.h"
 #include "version.h"
 
 static const char *TAG = "ui";
@@ -397,14 +398,12 @@ static void celebrate(void)
 }
 
 static void pay_close_cb(lv_event_t *e);
-static void pay_done_cb(lv_event_t *e);
 
 static void pay_done_ui(int kind, int idx)
 {
     if (!pay) {
         return;
     }
-    lv_obj_remove_event_cb(pay_btn, pay_done_cb);
     if (pay_close_removed) {
         lv_obj_add_event_cb(pay_btn, pay_close_cb, LV_EVENT_CLICKED, NULL);
         pay_close_removed = false;
@@ -424,12 +423,8 @@ static void pay_done_ui(int kind, int idx)
     celebrate();
 }
 
-static void pay_done_cb(lv_event_t *e)
-{
-    // used when the wallet gives no way to verify a payment
-    pay_job_t *j = (pay_job_t *)lv_event_get_user_data(e);
-    pay_done_ui(j->kind, j->idx);
-}
+
+static bool still_open(void *ctx) { return pay && pay_gen == *(uint32_t *)ctx; }
 
 static void pay_task(void *arg)
 {
@@ -474,15 +469,12 @@ static void pay_task(void *arg)
                 }
                 free(data);
                 lv_label_set_text(pay_title, "Scan with a Lightning wallet");
-                lv_label_set_text(pay_msg, inv->verify[0] ? "Waiting for payment..." : "Pay, then tap Paid.");
-                if (!inv->verify[0]) {
-                    pay_job_t *j = malloc(sizeof(pay_job_t));
-                    *j = job;
-                    lv_obj_remove_event_cb(pay_btn, pay_close_cb);
-                    pay_close_removed = true;
-                    lv_obj_add_event_cb(pay_btn, pay_done_cb, LV_EVENT_CLICKED, j);
-                    btn_text(pay_btn, "Paid");
+                if (inv->verify[0] || inv->nostr) {
+                    lv_label_set_text(pay_msg, "Waiting for payment...");
+                } else {
+                    lv_label_set_text(pay_msg, "This wallet cannot confirm payments here.\nCheck your wallet app.");
                 }
+                btn_text(pay_btn, "Cancel");
             }
         }
         lvp_unlock();
@@ -502,6 +494,16 @@ static void pay_task(void *arg)
                 }
                 break;
             }
+        }
+    }
+    // Nostr zap receipt: the wallet publishes it on the relays once the invoice is paid
+    else if (ok && inv->nostr) {
+        int r = nostr_wait_receipt(inv->pr, inv->zapper, inv->recipient, inv->since, 600, still_open, &job.gen);
+        if (r == 1 && lvp_lock(-1)) {
+            if (pay_gen == job.gen) {
+                pay_done_ui(job.kind, job.idx);
+            }
+            lvp_unlock();
         }
     }
     free(inv);
@@ -560,7 +562,7 @@ static void start_pay(int kind, int idx, uint32_t sats)
     j->kind = kind;
     j->idx = idx;
     j->sats = sats;
-    xTaskCreate(pay_task, "pay", 10 * 1024, j, 4, NULL);
+    xTaskCreate(pay_task, "pay", 16 * 1024, j, 4, NULL);
 }
 
 static void zap_btn_cb(lv_event_t *e) { start_pay(target, sel, amount); }

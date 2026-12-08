@@ -4,6 +4,7 @@ idf_component_register(
         "ui.c"
         "lvgl_port.c"
         "net.c"
+        "nostr.c"
         "board/waveshare_rgb_lcd_port.c"
     INCLUDE_DIRS
         "."

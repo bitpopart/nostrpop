@@ -11,6 +11,10 @@ typedef struct {
     char pr[1200];      // bolt11 invoice
     char verify[300];   // LUD-21 verify URL, empty when the wallet gives none
     char err[100];      // human readable error
+    bool nostr;         // a zap request went along: watch relays for the receipt
+    char zapper[65];    // wallet's nostr pubkey that signs receipts
+    char recipient[65]; // artist's nostr pubkey (hex)
+    uint32_t since;     // zap request time
 } invoice_t;
 
 void net_init(void);                        // NVS, Wi-Fi, stored settings

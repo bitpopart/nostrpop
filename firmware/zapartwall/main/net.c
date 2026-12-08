@@ -1,5 +1,6 @@
 // Wi-Fi, stored settings and Lightning address (LNURL-pay) invoice requests.
 #include "net.h"
+#include "nostr.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -397,6 +398,7 @@ static char *http_get(const char *url, int *status_out)
         .timeout_ms = 12000,
         .crt_bundle_attach = esp_crt_bundle_attach,
         .max_redirection_count = 4,
+        .buffer_size_tx = 4096,
     };
     esp_http_client_handle_t c = esp_http_client_init(&cfg);
     if (!c) {
@@ -487,6 +489,8 @@ bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment
     const cJSON *minS = cJSON_GetObjectItem(root, "minSendable");
     const cJSON *maxS = cJSON_GetObjectItem(root, "maxSendable");
     const cJSON *cmax = cJSON_GetObjectItem(root, "commentAllowed");
+    const cJSON *anostr = cJSON_GetObjectItem(root, "allowsNostr");
+    const cJSON *npk = cJSON_GetObjectItem(root, "nostrPubkey");
     if (!cJSON_IsString(cb)) {
         snprintf(out->err, sizeof(out->err), "Wallet gave no payment link.");
         cJSON_Delete(root);
@@ -507,19 +511,44 @@ bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment
     char cbk[300];
     snprintf(cbk, sizeof(cbk), "%s", cb->valuestring);
     int max_comment = cJSON_IsNumber(cmax) ? (int)cmax->valuedouble : 0;
+    bool use_nostr = cJSON_IsTrue(anostr) && cJSON_IsString(npk) && strlen(npk->valuestring) == 64;
+    if (use_nostr) {
+        snprintf(out->zapper, sizeof(out->zapper), "%s", npk->valuestring);
+    }
     cJSON_Delete(root);
 
-    char full[700];
-    int n = snprintf(full, sizeof(full), "%s%camount=%llu", cbk, strchr(cbk, '?') ? '&' : '?', (unsigned long long)msats);
-    if (comment && comment[0] && max_comment > 0) {
+    const size_t fcap = 5000;
+    char *full = malloc(fcap);
+    if (!full) {
+        snprintf(out->err, sizeof(out->err), "Out of memory.");
+        return false;
+    }
+    int n = snprintf(full, fcap, "%s%camount=%llu", cbk, strchr(cbk, '?') ? '&' : '?', (unsigned long long)msats);
+    if (use_nostr) {
+        cfg_get("npubhex", out->recipient, sizeof(out->recipient),
+                "43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c");
+        char *zr = nostr_zap_request(out->recipient, msats, "", comment, &out->since);
+        if (zr) {
+            char *enc = malloc(fcap);
+            if (enc) {
+                url_encode(zr, enc, fcap - n - 16);
+                n += snprintf(full + n, fcap - n, "&nostr=%s", enc);
+                out->nostr = true;
+                free(enc);
+            }
+            free(zr);
+        }
+    }
+    if (!out->nostr && comment && comment[0] && max_comment > 0) {
         char cut[160];
         snprintf(cut, sizeof(cut), "%.*s", max_comment < 150 ? max_comment : 150, comment);
         char enc[480];
         url_encode(cut, enc, sizeof(enc));
-        snprintf(full + n, sizeof(full) - n, "&comment=%s", enc);
+        snprintf(full + n, fcap - n, "&comment=%s", enc);
     }
 
     body = http_get(full, &status);
+    free(full);
     if (!body || status != 200) {
         snprintf(out->err, sizeof(out->err), "Invoice request failed (%d).", status);
         free(body);
