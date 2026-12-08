@@ -12,6 +12,7 @@
 #include "freertos/task.h"
 #include "lvgl.h"
 #include "net.h"
+#include "version.h"
 
 static const char *TAG = "ui";
 
@@ -54,8 +55,10 @@ static uint32_t amount = 210;
 static int copies = 1;
 
 static lv_obj_t *scr;
-static lv_obj_t *pages[3];
-static lv_obj_t *rail_btn[3];
+#define N_PAGES 4
+static lv_obj_t *pages[N_PAGES];
+static lv_obj_t *rail_btn[N_PAGES];
+static lv_obj_t *wifi_ico_rail, *wifi_ico_set;
 static lv_obj_t *kb;
 
 // home widgets
@@ -248,7 +251,7 @@ static lv_obj_t *field(lv_obj_t *parent, int x, int y, int w, const char *captio
 static void go_page(int p)
 {
     kb_hide();
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < N_PAGES; i++) {
         show(pages[i], i == p);
         lv_obj_set_style_bg_opa(rail_btn[i], i == p ? LV_OPA_COVER : LV_OPA_40, 0);
     }
@@ -572,6 +575,13 @@ static void status_timer_cb(lv_timer_t *t)
     if (s_status) {
         lv_label_set_text(s_status, net_status());
     }
+    uint32_t col = net_connected() ? 0x4cd964 : 0x6a6a72;
+    if (wifi_ico_rail) {
+        lv_obj_set_style_text_color(wifi_ico_rail, lv_color_hex(col), 0);
+    }
+    if (wifi_ico_set) {
+        lv_obj_set_style_text_color(wifi_ico_set, lv_color_hex(col), 0);
+    }
 }
 
 // -------------------------------------------------------------------- refresh
@@ -634,9 +644,12 @@ static void build_rail(void)
     lv_obj_t *wall = label(rail, "ZAPWALL", &lv_font_montserrat_14, C_DIM);
     lv_obj_align(wall, LV_ALIGN_TOP_MID, 0, 56);
 
-    const char *icons[3] = {LV_SYMBOL_IMAGE, LV_SYMBOL_LIST, LV_SYMBOL_SETTINGS};
-    const char *names[3] = {"ART", "ZAPS", "SET"};
-    for (int i = 0; i < 3; i++) {
+    wifi_ico_rail = label(rail, LV_SYMBOL_WIFI, &lv_font_montserrat_16, C_DIM);
+    lv_obj_align(wifi_ico_rail, LV_ALIGN_TOP_MID, 0, 74);
+
+    const char *icons[N_PAGES] = {LV_SYMBOL_IMAGE, LV_SYMBOL_LIST, LV_SYMBOL_SETTINGS, LV_SYMBOL_EDIT};
+    const char *names[N_PAGES] = {"ART", "ZAPS", "SET", "ARTIST"};
+    for (int i = 0; i < N_PAGES; i++) {
         lv_obj_t *b = button(rail, 10, 100 + i * 92, 64, 80, "", 0x6a6a72, 0x2a2a2e, rail_cb, (void *)(intptr_t)i);
         lv_obj_t *l = lv_obj_get_child(b, 0);
         lv_label_set_text_fmt(l, "%s\n%s", icons[i], names[i]);
@@ -778,6 +791,10 @@ static void build_settings(lv_obj_t *p)
 {
     lv_obj_t *t = label(p, "Settings", &lv_font_montserrat_24, C_TXT);
     lv_obj_set_pos(t, 20, 12);
+    lv_obj_t *fw = label(p, "Firmware v" FW_VERSION, &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(fw, 540, 18);
+    wifi_ico_set = label(p, LV_SYMBOL_WIFI, &lv_font_montserrat_24, C_DIM);
+    lv_obj_set_pos(wifi_ico_set, 140, 12);
     char v[100];
 
     s_ssid = field(p, 16, 48, 340, "Wi-Fi name", "Network", false);
@@ -804,6 +821,39 @@ static void build_settings(lv_obj_t *p)
     lv_obj_set_scroll_dir(s_scan_list, LV_DIR_VER);
     lv_obj_add_flag(s_scan_list, LV_OBJ_FLAG_SCROLLABLE);
     lv_timer_create(status_timer_cb, 1000, NULL);
+}
+
+static const char *ARTIST_BIO =
+    "I have drawn since childhood and never stopped, because it is what I love most. After 8 years of art school "
+    "(4 in graphic and media design, 4 in animation and film), my cartoon style still shows in my graphic designs "
+    "and animations. Most of my work starts as vector art in Adobe Illustrator. Lately I sketch on the iPad with "
+    "Procreate, and I still use pencil and paper.\n\n"
+    "Around 2020 I wanted to tell stories, not only draw cartoons. I started drawing simple human-like outline "
+    "figures, made of just lines and colors. A friend's sticker machine printed the outlines and brought them to "
+    "life. My style grew into pop art and I named it BitPopArt. People often think of Keith Haring. That was never "
+    "my intention, but every artist reminds someone of something, and that is fine. The style makes me happy and "
+    "fits on bags, T-shirts and my camper van, where I did my first Art Tour in 2022/23.\n\n"
+    "The B stands for Bits and Bytes. As life gets more digital, I explore the freedom that still exists in the "
+    "digital space, and how new technology can expand or limit it. Real freedom, I believe, exists offline. Can we "
+    "escape the matrix, or are we here to learn from it?\n\n"
+    "After art school I started traveling and never stopped. I have visited over 88 countries and call myself a "
+    "world citizen with Frisian (Dutch) roots. My art is inspired by my travels, by cultures, and most of all by "
+    "people: how we behave, how we see the world, and how unique and unpredictable we are.";
+
+static void build_artist(lv_obj_t *p)
+{
+    lv_obj_t *t = label(p, "Artist", &lv_font_montserrat_24, C_TXT);
+    lv_obj_set_pos(t, 20, 12);
+    lv_obj_t *n = label(p, "Johannes Oppewal  -  BitPopArt", &lv_font_montserrat_16, C_ORANGE1);
+    lv_obj_set_pos(n, 20, 48);
+
+    lv_obj_t *box = plain(p, 12, 80, 692, 388);
+    lv_obj_add_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_t *bio = label(box, ARTIST_BIO, &lv_font_montserrat_16, C_TXT);
+    lv_obj_set_width(bio, 660);
+    lv_label_set_long_mode(bio, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(bio, 8, 0);
 }
 
 static void build_viewer(void)
@@ -857,12 +907,13 @@ void ui_start(void)
     lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
     build_rail();
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < N_PAGES; i++) {
         pages[i] = plain(scr, 84, 0, 716, 480);
     }
     build_home(pages[0]);
     build_zaps(pages[1]);
     build_settings(pages[2]);
+    build_artist(pages[3]);
     build_viewer();
 
     kb = lv_keyboard_create(lv_layer_top());
