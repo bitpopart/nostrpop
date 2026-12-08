@@ -187,6 +187,25 @@ static void roam_start(void)
     }
 }
 
+static void on_ip_task(void *arg)
+{
+    static bool sntp_started = false;
+    if (!sntp_started) {
+        esp_sntp_config_t sn = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+        if (esp_netif_sntp_init(&sn) == ESP_OK) {
+            sntp_started = true;
+        }
+    }
+    wifi_config_t *cur = calloc(1, sizeof(wifi_config_t));
+    if (cur) {
+        if (esp_wifi_get_config(WIFI_IF_STA, cur) == ESP_OK) {
+            known_remember((const char *)cur->sta.ssid, (const char *)cur->sta.password);
+        }
+        free(cur);
+    }
+    vTaskDelete(NULL);
+}
+
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
@@ -212,18 +231,9 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         s_connected = true;
         s_fails = 0;
-        static bool sntp_started = false;
-        if (!sntp_started) {
-            esp_sntp_config_t sn = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
-            if (esp_netif_sntp_init(&sn) == ESP_OK) {
-                sntp_started = true;
-            }
-        }
         snprintf(s_status, sizeof(s_status), "Wi-Fi connected");
-        wifi_config_t cur;
-        if (esp_wifi_get_config(WIFI_IF_STA, &cur) == ESP_OK) {
-            known_remember((const char *)cur.sta.ssid, (const char *)cur.sta.password);
-        }
+        // slow work (clock, saving the network) runs in its own task: this handler has a tiny stack
+        xTaskCreate(on_ip_task, "onip", 4096, NULL, 3, NULL);
     }
 }
 
