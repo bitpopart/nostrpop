@@ -313,6 +313,89 @@ static void pay_close(void)
 
 static void pay_close_cb(lv_event_t *e) { pay_close(); }
 
+// ------------------------------------------------------------ celebration
+// Confetti, a big bolt and an orange flash when a zap comes in. Everything
+// lives on the top layer and removes itself after about 3.5 s.
+
+static void anim_y(void *o, int32_t v) { lv_obj_set_y(o, v); }
+static void anim_x(void *o, int32_t v) { lv_obj_set_x(o, v); }
+static void anim_opa(void *o, int32_t v) { lv_obj_set_style_opa(o, v, 0); }
+static void anim_scale(void *o, int32_t v) { lv_obj_set_style_transform_scale(o, v, 0); }
+static void anim_rot(void *o, int32_t v) { lv_obj_set_style_transform_rotation(o, v, 0); }
+static void anim_del(lv_anim_t *a) { lv_obj_delete(a->var); }
+
+static void run(lv_obj_t *o, lv_anim_exec_xcb_t cb, int32_t from, int32_t to, uint32_t ms, uint32_t delay,
+                lv_anim_path_cb_t path, bool del)
+{
+    lv_anim_t a;
+    lv_anim_init(&a);
+    lv_anim_set_var(&a, o);
+    lv_anim_set_exec_cb(&a, cb);
+    lv_anim_set_values(&a, from, to);
+    lv_anim_set_duration(&a, ms);
+    lv_anim_set_delay(&a, delay);
+    lv_anim_set_path_cb(&a, path);
+    if (del) {
+        lv_anim_set_completed_cb(&a, anim_del);
+    }
+    lv_anim_start(&a);
+}
+
+static void celebrate(void)
+{
+    lv_obj_t *top = lv_layer_top();
+    static const uint32_t cols[] = {0xff8a1f, 0xffd27a, 0xe24bf0, 0xffb0dc, 0x4cd964, 0x3fa9ff, 0xffffff};
+
+    // orange flash
+    lv_obj_t *flash = lv_obj_create(top);
+    lv_obj_remove_style_all(flash);
+    lv_obj_set_size(flash, 800, 480);
+    lv_obj_set_style_bg_color(flash, lv_color_hex(0xff8a1f), 0);
+    lv_obj_set_style_bg_opa(flash, LV_OPA_COVER, 0);
+    lv_obj_remove_flag(flash, LV_OBJ_FLAG_CLICKABLE);
+    run(flash, anim_opa, 140, 0, 700, 0, lv_anim_path_ease_out, true);
+
+    // big bolt that pops and fades
+    lv_obj_t *bolt = lv_label_create(top);
+    lv_label_set_text(bolt, LV_SYMBOL_CHARGE);
+    lv_obj_set_style_text_font(bolt, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_color(bolt, lv_color_hex(0xffd27a), 0);
+    lv_obj_align(bolt, LV_ALIGN_CENTER, 0, -40);
+    lv_obj_update_layout(bolt);
+    lv_obj_set_style_transform_pivot_x(bolt, lv_obj_get_width(bolt) / 2, 0);
+    lv_obj_set_style_transform_pivot_y(bolt, lv_obj_get_height(bolt) / 2, 0);
+    run(bolt, anim_scale, 128, 1400, 900, 0, lv_anim_path_overshoot, false);
+    run(bolt, anim_opa, 255, 0, 600, 1500, lv_anim_path_linear, true);
+
+    lv_obj_t *txt = lv_label_create(top);
+    lv_label_set_text(txt, "ZAPPED!");
+    lv_obj_set_style_text_font(txt, &lv_font_montserrat_48, 0);
+    lv_obj_set_style_text_color(txt, lv_color_white(), 0);
+    lv_obj_align(txt, LV_ALIGN_CENTER, 0, 70);
+    run(txt, anim_opa, 0, 255, 300, 200, lv_anim_path_linear, false);
+    run(txt, anim_opa, 255, 0, 600, 2000, lv_anim_path_linear, true);
+
+    // confetti from the top
+    for (int i = 0; i < 46; i++) {
+        lv_obj_t *c = lv_obj_create(top);
+        lv_obj_remove_style_all(c);
+        int w = 8 + (int)(lv_rand(0, 8));
+        lv_obj_set_size(c, w, w / 2 + 4);
+        lv_obj_set_style_bg_color(c, lv_color_hex(cols[i % 7]), 0);
+        lv_obj_set_style_bg_opa(c, LV_OPA_COVER, 0);
+        lv_obj_set_style_radius(c, i % 3 == 0 ? LV_RADIUS_CIRCLE : 2, 0);
+        lv_obj_remove_flag(c, LV_OBJ_FLAG_CLICKABLE);
+        int x0 = (int)lv_rand(0, 800);
+        int drift = (int)lv_rand(0, 160) - 80;
+        uint32_t delay = lv_rand(0, 600);
+        uint32_t dur = 1800 + lv_rand(0, 1200);
+        lv_obj_set_pos(c, x0, -20);
+        run(c, anim_x, x0, x0 + drift, dur, delay, lv_anim_path_ease_in_out, false);
+        run(c, anim_rot, 0, (int32_t)lv_rand(900, 3600), dur, delay, lv_anim_path_linear, false);
+        run(c, anim_y, -20, 500, dur, delay, lv_anim_path_ease_in, true);
+    }
+}
+
 static void pay_close_cb(lv_event_t *e);
 static void pay_done_cb(lv_event_t *e);
 
@@ -338,6 +421,7 @@ static void pay_done_ui(int kind, int idx)
     }
     btn_text(pay_btn, "Done");
     refresh_all();
+    celebrate();
 }
 
 static void pay_done_cb(lv_event_t *e)
