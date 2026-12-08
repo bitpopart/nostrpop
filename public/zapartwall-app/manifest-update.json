@@ -5,7 +5,7 @@
   "builds": [
     {
       "chipFamily": "ESP32-S3",
-      "parts": [{ "path": "firmware/zapartwall-app.bin", "offset": 65536 }]
+      "parts": [{ "path": "firmware/zapartwall-app-0.3.11.bin", "offset": 65536 }]
     }
   ]
 }
