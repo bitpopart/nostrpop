@@ -1,0 +1,8 @@
+lnurlp allowsNostr=True nostrPubkey=be1d89794bf92de5dd64c1e60f6a2c70c140abac9932418fee30c5c637fe9479
+wss://relay.damus.io error InvalidStatus(Response(status_code=503, reason_phrase='Service Unavailable', headers=Headers([('Date', 'Tue, 08 Dec 2026 13:39:16 GMT'), ('Content-Length', '0'), ('Connection', 'keep-alive'), ('Server', 'cloudflare'), ('Cache-Control', 'private, no-store'), ('Nel', '{"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}'), ('cf-cache-status', 'DYNAMIC'), ('Server-Timing', 'cfCacheStatus;desc="DYNAMIC"'), ('Server-Timing', 'cfEdge;dur=6,cfOrigin;dur=71'), ('Report-To', '{"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=qxeJpX4uc1Oh8muMGg%2B%2F8h%2FLZi8bkZz56JyjxWaN15agFnpckx34fjFvEyIssF%2FpuJDzMdEtVmToA87d49UGwKqEeJHghKNZi0qk3Np9jV%2FjFlX2ciDnULRQmok0BeIozQ%3D%3D"}]}'), ('CF-RAY', 'a66c2cd8cf4ccb85-LAX'), ('alt-svc', 'h3=":443"; ma=86400')]), body=bytearray(b''), _exception=InvalidStatus(...)))
+wss://nos.lol receipt at 13:35:30 signer=be1d89794bf92de5 bolt11=lnbc210n1p43spunpp5t3auq... p=43baaf0c28e6cfb1 zapreq_from=c7040b55bff9acab content='ArtZapWall zap for the artist'
+wss://nos.lol receipt at 13:09:57 signer=0822a9c9a5cdf1db bolt11=lnbc210n1p43sqdqpp5adqqs... p=43baaf0c28e6cfb1 zapreq_from=5ee1b38c1cea0ada content=''
+wss://nos.lol receipt at 08:58:59 signer=0822a9c9a5cdf1db bolt11=lnbc20n1p4303k0pp5exh6mu... p=43baaf0c28e6cfb1 zapreq_from=3a7199d32bc41ce7 content='Onward 🫡'
+wss://nos.lol done
+wss://relay.primal.net receipt at 13:09:57 signer=0822a9c9a5cdf1db bolt11=lnbc210n1p43sqdqpp5adqqs... p=43baaf0c28e6cfb1 zapreq_from=5ee1b38c1cea0ada content=''
+wss://relay.primal.net done
