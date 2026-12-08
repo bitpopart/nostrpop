@@ -50,7 +50,26 @@ jobs:
           # unique file names per build, so no cache can serve an old firmware
           cp firmware/zapartwall/build/zapartwall.bin $D/firmware/zapartwall-app-$V.bin
           cp firmware/zapartwall/build/merged-binary.bin $D/firmware/zapartwall-merged-$V.bin
-          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$V\"/; s|\"path\": \"firmware/[^\"]*\"|\"path\": \"firmware/zapartwall-app-$V.bin\"|" $D/manifest-update.json
+          cp firmware/zapartwall/build/bootloader/bootloader.bin $D/firmware/bootloader-$V.bin
+          cp firmware/zapartwall/build/partition_table/partition-table.bin $D/firmware/partitions-$V.bin
+          # Update: bootloader + partition table + app, never the settings area (0x9000), and do not erase by default
+          cat > $D/manifest-update.json <<JSON
+          {
+            "name": "ArtZapWall",
+            "version": "$V",
+            "new_install_prompt_erase": true,
+            "builds": [
+              {
+                "chipFamily": "ESP32-S3",
+                "parts": [
+                  { "path": "firmware/bootloader-$V.bin", "offset": 0 },
+                  { "path": "firmware/partitions-$V.bin", "offset": 32768 },
+                  { "path": "firmware/zapartwall-app-$V.bin", "offset": 65536 }
+                ]
+              }
+            ]
+          }
+          JSON
           sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"$V\"/; s|\"path\": \"firmware/[^\"]*\"|\"path\": \"firmware/zapartwall-merged-$V.bin\"|" $D/manifest.json
           sed -i "s|<span class=\"tag\">v[0-9.]*</span>|<span class=\"tag\">v$V</span>|; s|manifest-update.json[^\"]*\"|manifest-update.json?v=$V\"|; s|manifest.json[^\"]*\"|manifest.json?v=$V\"|" $D/index.html
           git config user.name "github-actions[bot]"
