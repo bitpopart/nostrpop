@@ -1,3 +1,4 @@
+#include <strings.h>
 // ArtZapWall UI for the Waveshare ESP32-S3-Touch-LCD-7 (800 x 480), LVGL 9.
 // Black and grey look, orange zap button. Mirrors the design in /project.
 #include "ui.h"
@@ -368,19 +369,25 @@ static void pay_task(void *arg)
                 lv_label_set_text(pay_msg, inv ? inv->err : "Out of memory");
                 btn_text(pay_btn, "Close");
             } else {
-                char *up = strdup(inv->pr);
-                char *data = malloc(strlen(inv->pr) + 16);
-                if (up && data) {
-                    for (char *c = up; *c; c++) {
-                        if (*c >= 'a' && *c <= 'z') {
-                            *c -= 32;
+                // plain lowercase bolt11, no prefix: the form every wallet can read
+                char *data = strdup(inv->pr);
+                if (data) {
+                    char *s = data;
+                    if (strncasecmp(s, "lightning:", 10) == 0) {
+                        s += 10;
+                    }
+                    for (char *c = s; *c; c++) {
+                        if (*c >= 'A' && *c <= 'Z') {
+                            *c += 32;
                         }
                     }
-                    snprintf(data, strlen(inv->pr) + 16, "LIGHTNING:%s", up);
-                    lv_qrcode_update(pay_qr, data, strlen(data));
+                    while (*s == ' ') {
+                        s++;
+                    }
+                    lv_qrcode_update(pay_qr, s, strlen(s));
                     show(pay_qr, true);
+                    ESP_LOGI(TAG, "invoice (%d chars): %s", (int)strlen(s), s);
                 }
-                free(up);
                 free(data);
                 lv_label_set_text(pay_title, "Scan with a Lightning wallet");
                 lv_label_set_text(pay_msg, inv->verify[0] ? "Waiting for payment..." : "Pay, then tap Paid.");
