@@ -46,6 +46,9 @@
   .gallery .device{border-width:8px;border-radius:18px}
   figcaption{margin:10px 2px 0;color:var(--dim);font-size:14px;line-height:1.45}
   figcaption strong{color:var(--text);font-weight:600;display:block}
+  .buy{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+  .buy a{display:inline-block;padding:12px 20px;border-radius:999px;border:1.5px solid var(--text);color:var(--text);text-decoration:none;font-weight:600}
+  .buy a:hover{background:var(--text);color:var(--bg)}
   code{background:rgba(127,127,127,.18);padding:1px 6px;border-radius:6px;font-size:.92em}
 </style>
 </head>
@@ -120,6 +123,16 @@
       </figure>
     </div>
     <p class="note">Previews show the layout. Fonts on the real display are a little different.</p>
+  </section>
+
+  <section class="card" aria-labelledby="buy-h">
+    <h2 id="buy-h">Get the display</h2>
+    <p>ZapArtWall runs on the Waveshare ESP32-S3-Touch-LCD-7 (7 inch, 800x480 touch).</p>
+    <div class="buy">
+      <a href="https://www.amazon.nl/dp/B0HJMZ2CWP" target="_blank" rel="noopener">Amazon EU</a>
+      <a href="https://www.amazon.com/s?k=Waveshare+ESP32-S3-Touch-LCD-7" target="_blank" rel="noopener">Amazon USA</a>
+      <a href="https://www.waveshare.com/esp32-s3-touch-lcd-7.htm" target="_blank" rel="noopener">Waveshare shop</a>
+    </div>
   </section>
 
   <p class="note">Source and design files: <a href="https://github.com/bitpopart/ArtZapWall">github.com/bitpopart/ArtZapWall</a> &middot; <a href="https://bitpopart.com">bitpopart.com</a></p>
