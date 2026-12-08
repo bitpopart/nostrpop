@@ -1,11 +1,11 @@
 {
   "name": "ArtZapWall",
-  "version": "0.4.15",
+  "version": "0.4.16",
   "new_install_prompt_erase": false,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
-      "parts": [{ "path": "firmware/zapartwall-merged-0.4.15.bin", "offset": 0 }]
+      "parts": [{ "path": "firmware/zapartwall-merged-0.4.16.bin", "offset": 0 }]
     }
   ]
 }
