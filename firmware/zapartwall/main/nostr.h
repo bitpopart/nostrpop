@@ -15,3 +15,6 @@ char *nostr_zap_request(const char *recipient_hex, uint64_t msats, const char *l
 // 1 = paid, 0 = timed out or stopped, -1 = error. Blocking: run from a task.
 int nostr_wait_receipt(const char *bolt11, const char *zapper_hex, const char *recipient_hex, uint32_t since,
                        int timeout_s, bool (*keep_going)(void *), void *ctx);
+
+// Optional: called with a short status text while waiting (from a background task).
+void nostr_set_status_cb(void (*cb)(const char *));

@@ -145,9 +145,18 @@ done:
 
 #include "nvs.h"
 
-#define RELAY_1 "wss://relay.damus.io"
-#define RELAY_2 "wss://nos.lol"
-#define RELAY_3 "wss://relay.primal.net"
+#define RELAY_1 "wss://nos.lol"
+#define RELAY_2 "wss://relay.primal.net"
+#define RELAY_3 "wss://relay.damus.io"
+
+static void (*s_status_cb)(const char *) = NULL;
+void nostr_set_status_cb(void (*cb)(const char *)) { s_status_cb = cb; }
+static void status(const char *s)
+{
+    if (s_status_cb) {
+        s_status_cb(s);
+    }
+}
 
 // The display's own key, made once and kept in NVS. It only signs zap requests.
 static bool device_key(uint8_t sk[32])
@@ -296,7 +305,7 @@ static void ws_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         w->open = true;
     } else if (id == WEBSOCKET_EVENT_DISCONNECTED || id == WEBSOCKET_EVENT_CLOSED) {
         w->open = false;
-    } else if (id == WEBSOCKET_EVENT_DATA && d->op_code == 0x1) {
+    } else if (id == WEBSOCKET_EVENT_DATA && (d->op_code == 0x1 || d->op_code == 0x0 || d->payload_offset > 0)) {
         if (d->payload_offset == 0) {
             w->len = 0;
         }
@@ -331,11 +340,16 @@ int nostr_wait_receipt(const char *bolt11, const char *zapper_hex, const char *r
         esp_websocket_client_config_t cfg = {
             .uri = relays[r],
             .crt_bundle_attach = esp_crt_bundle_attach,
-            .buffer_size = 2048,
+            .buffer_size = 8192,
             .network_timeout_ms = 10000,
             .reconnect_timeout_ms = 10000,
             .task_stack = 6144,
         };
+        {
+            char st[80];
+            snprintf(st, sizeof(st), "Waiting for payment...\n(connecting to %s)", relays[r] + 6);
+            status(st);
+        }
         esp_websocket_client_handle_t c = esp_websocket_client_init(&cfg);
         if (!c) {
             break;
@@ -349,6 +363,9 @@ int nostr_wait_receipt(const char *bolt11, const char *zapper_hex, const char *r
         elapsed += 10;
         if (w.open) {
             ESP_LOGI(TAG, "watching %s", relays[r]);
+            char st[80];
+            snprintf(st, sizeof(st), "Waiting for payment...\n(listening on %s)", relays[r] + 6);
+            status(st);
             esp_websocket_client_send_text(c, req, strlen(req), pdMS_TO_TICKS(3000));
             // stay on this relay while it is up
             while (w.open && !w.found && elapsed < timeout_s && keep_going(ctx)) {
@@ -357,6 +374,9 @@ int nostr_wait_receipt(const char *bolt11, const char *zapper_hex, const char *r
             }
         } else {
             ESP_LOGW(TAG, "could not open %s", relays[r]);
+            char st[80];
+            snprintf(st, sizeof(st), "Waiting for payment...\n(%s not reachable, trying next)", relays[r] + 6);
+            status(st);
         }
         esp_websocket_client_stop(c);
         esp_websocket_client_destroy(c);

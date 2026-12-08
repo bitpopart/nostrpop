@@ -424,6 +424,16 @@ static void pay_done_ui(int kind, int idx)
 }
 
 
+static void zap_status(const char *s)
+{
+    if (lvp_lock(-1)) {
+        if (pay && pay_msg) {
+            lv_label_set_text(pay_msg, s);
+        }
+        lvp_unlock();
+    }
+}
+
 static bool still_open(void *ctx) { return pay && pay_gen == *(uint32_t *)ctx; }
 
 static void pay_task(void *arg)
@@ -498,6 +508,7 @@ static void pay_task(void *arg)
     }
     // Nostr zap receipt: the wallet publishes it on the relays once the invoice is paid
     else if (ok && inv->nostr) {
+        nostr_set_status_cb(zap_status);
         int r = nostr_wait_receipt(inv->pr, inv->zapper, inv->recipient, inv->since, 600, still_open, &job.gen);
         if (r == 1 && lvp_lock(-1)) {
             if (pay_gen == job.gen) {
