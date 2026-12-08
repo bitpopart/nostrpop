@@ -10,6 +10,7 @@
 #include "esp_event.h"
 #include "esp_http_client.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "esp_netif.h"
 #include "esp_netif_sntp.h"
 #include <time.h>
@@ -370,7 +371,7 @@ static esp_err_t http_evt(esp_http_client_event_t *e)
 }
 
 // Fetch a URL into a malloc'd, NUL-terminated buffer. Caller frees. NULL on failure.
-static char s_last_err[32];
+static char s_last_err[64];
 
 static void wait_for_time(void)
 {
@@ -403,7 +404,17 @@ static char *http_get(const char *url, int *status_out)
         return NULL;
     }
     esp_http_client_set_header(c, "Accept", "application/json");
+    esp_http_client_set_header(c, "User-Agent", "ZapArtWall/1.0");
     esp_err_t err = esp_http_client_perform(c);
+    if (err == ESP_ERR_HTTP_CONNECT) {
+        // one retry: the first TLS handshake after joining Wi-Fi sometimes fails
+        ESP_LOGW(TAG, "connect failed (errno %d, free internal %u), retrying", esp_http_client_get_errno(c),
+                 (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        vTaskDelay(pdMS_TO_TICKS(800));
+        b.len = 0;
+        b.buf[0] = 0;
+        err = esp_http_client_perform(c);
+    }
     int status = esp_http_client_get_status_code(c);
     esp_http_client_cleanup(c);
     if (status_out) {
@@ -411,7 +422,8 @@ static char *http_get(const char *url, int *status_out)
     }
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "GET failed: %s", esp_err_to_name(err));
-        snprintf(s_last_err, sizeof(s_last_err), "%s", esp_err_to_name(err));
+        snprintf(s_last_err, sizeof(s_last_err), "%s (%u KB free)", esp_err_to_name(err),
+                 (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024));
         free(b.buf);
         return NULL;
     }
