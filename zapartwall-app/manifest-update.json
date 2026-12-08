@@ -1,11 +1,15 @@
 {
   "name": "ArtZapWall",
-  "version": "0.3.12",
-  "new_install_prompt_erase": false,
+  "version": "0.3.13",
+  "new_install_prompt_erase": true,
   "builds": [
     {
       "chipFamily": "ESP32-S3",
-      "parts": [{ "path": "firmware/zapartwall-app-0.3.12.bin", "offset": 65536 }]
+      "parts": [
+        { "path": "firmware/bootloader-0.3.13.bin", "offset": 0 },
+        { "path": "firmware/partitions-0.3.13.bin", "offset": 32768 },
+        { "path": "firmware/zapartwall-app-0.3.13.bin", "offset": 65536 }
+      ]
     }
   ]
 }
