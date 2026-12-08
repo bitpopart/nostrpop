@@ -11,12 +11,8 @@
 #include "esp_http_client.h"
 #include "esp_log.h"
 #include "esp_netif.h"
-#include "esp_netif_sntp.h"
-#include <time.h>
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
-#include "freertos/semphr.h"
-#include "freertos/task.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 
@@ -55,185 +51,21 @@ void cfg_set(const char *key, const char *val)
 
 // ------------------------------------------------------------------- Wi-Fi
 
-// Networks that worked before, newest first. Kept in NVS so the display joins
-// them again on its own when it is back in the same room.
-#define MAX_KNOWN 8
-typedef struct {
-    char ssid[33];
-    char pass[65];
-} known_t;
-static known_t s_known[MAX_KNOWN];
-static int s_nknown = 0;
-static SemaphoreHandle_t s_known_mu;
-static volatile bool s_roaming = false;
-static volatile int s_fails = 0;
-
-static void known_load(void)
-{
-    nvs_handle_t h;
-    size_t len = sizeof(s_known);
-    s_nknown = 0;
-    if (nvs_open(NS, NVS_READONLY, &h) == ESP_OK) {
-        if (nvs_get_blob(h, "known", s_known, &len) == ESP_OK) {
-            s_nknown = len / sizeof(known_t);
-            if (s_nknown > MAX_KNOWN) {
-                s_nknown = MAX_KNOWN;
-            }
-        }
-        nvs_close(h);
-    }
-}
-
-static void known_store(void)
-{
-    nvs_handle_t h;
-    if (nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_blob(h, "known", s_known, s_nknown * sizeof(known_t));
-        nvs_commit(h);
-        nvs_close(h);
-    }
-}
-
-static void known_remember(const char *ssid, const char *pass)
-{
-    if (!ssid[0] || !s_known_mu) {
-        return;
-    }
-    xSemaphoreTake(s_known_mu, portMAX_DELAY);
-    int at = -1;
-    for (int i = 0; i < s_nknown; i++) {
-        if (strcmp(s_known[i].ssid, ssid) == 0) {
-            at = i;
-            break;
-        }
-    }
-    if (at < 0) {
-        at = s_nknown < MAX_KNOWN ? s_nknown++ : MAX_KNOWN - 1;
-    }
-    for (int i = at; i > 0; i--) {
-        s_known[i] = s_known[i - 1];
-    }
-    memset(&s_known[0], 0, sizeof(known_t));
-    strncpy(s_known[0].ssid, ssid, sizeof(s_known[0].ssid) - 1);
-    strncpy(s_known[0].pass, pass, sizeof(s_known[0].pass) - 1);
-    known_store();
-    xSemaphoreGive(s_known_mu);
-}
-
-static void connect_to(const char *ssid, const char *pass)
-{
-    wifi_config_t cfg = {0};
-    strncpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid) - 1);
-    strncpy((char *)cfg.sta.password, pass, sizeof(cfg.sta.password) - 1);
-    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
-    esp_wifi_set_config(WIFI_IF_STA, &cfg);
-    esp_wifi_connect();
-}
-
-// Looks for a saved network in range, strongest first, and joins it. Repeats
-// every 15 s until something connects.
-static void roam_task(void *arg)
-{
-    net_ap_t *aps = calloc(24, sizeof(net_ap_t));
-    while (aps && !s_connected) {
-        snprintf(s_status, sizeof(s_status), "Wi-Fi: looking for saved networks...");
-        esp_wifi_disconnect();
-        int n = net_scan(aps, 24);
-        bool joined = false;
-        for (int i = 0; i < n && !joined; i++) {
-            xSemaphoreTake(s_known_mu, portMAX_DELAY);
-            for (int k = 0; k < s_nknown; k++) {
-                if (strcmp(aps[i].ssid, s_known[k].ssid) == 0) {
-                    known_t kn = s_known[k];
-                    xSemaphoreGive(s_known_mu);
-                    snprintf(s_status, sizeof(s_status), "Wi-Fi: joining %.30s...", kn.ssid);
-                    s_roaming = false;
-                    s_fails = 0;
-                    connect_to(kn.ssid, kn.pass);
-                    joined = true;
-                    goto next;
-                }
-            }
-            xSemaphoreGive(s_known_mu);
-        next:;
-        }
-        if (joined) {
-            // give it time to get an address, then check again
-            for (int t = 0; t < 20 && !s_connected; t++) {
-                vTaskDelay(pdMS_TO_TICKS(1000));
-            }
-            if (s_connected) {
-                break;
-            }
-            s_roaming = true;
-        } else {
-            snprintf(s_status, sizeof(s_status), "Wi-Fi: no saved network in range");
-            vTaskDelay(pdMS_TO_TICKS(15000));
-        }
-    }
-    free(aps);
-    s_roaming = false;
-    vTaskDelete(NULL);
-}
-
-static void roam_start(void)
-{
-    if (s_roaming || s_nknown == 0) {
-        return;
-    }
-    s_roaming = true;
-    if (xTaskCreate(roam_task, "roam", 5 * 1024, NULL, 3, NULL) != pdPASS) {
-        s_roaming = false;
-    }
-}
-
-static void on_ip_task(void *arg)
-{
-    static bool sntp_started = false;
-    if (!sntp_started) {
-        esp_sntp_config_t sn = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
-        if (esp_netif_sntp_init(&sn) == ESP_OK) {
-            sntp_started = true;
-        }
-    }
-    wifi_config_t *cur = calloc(1, sizeof(wifi_config_t));
-    if (cur) {
-        if (esp_wifi_get_config(WIFI_IF_STA, cur) == ESP_OK) {
-            known_remember((const char *)cur->sta.ssid, (const char *)cur->sta.password);
-        }
-        free(cur);
-    }
-    vTaskDelete(NULL);
-}
-
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         if (s_have_creds) {
             esp_wifi_connect();
-        } else {
-            roam_start();
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         s_connected = false;
-        if (s_roaming) {
-            return;
-        }
-        if (s_have_creds || s_nknown > 0) {
-            // a few quick retries on the current network, then look around for any saved one
-            if (++s_fails >= 4) {
-                roam_start();
-            } else if (s_have_creds) {
-                snprintf(s_status, sizeof(s_status), "Wi-Fi: reconnecting...");
-                esp_wifi_connect();
-            }
+        if (s_have_creds) {
+            snprintf(s_status, sizeof(s_status), "Wi-Fi: reconnecting...");
+            esp_wifi_connect();
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         s_connected = true;
-        s_fails = 0;
         snprintf(s_status, sizeof(s_status), "Wi-Fi connected");
-        // slow work (clock, saving the network) runs in its own task: this handler has a tiny stack
-        xTaskCreate(on_ip_task, "onip", 4096, NULL, 3, NULL);
     }
 }
 
@@ -245,11 +77,10 @@ void net_wifi_apply(const char *ssid, const char *pass)
     cfg_set("ssid", ssid);
     cfg_set("pass", pass);
     s_have_creds = ssid[0] != '\0';
-    s_fails = 0;
     wifi_config_t cfg = {0};
     strncpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid) - 1);
     strncpy((char *)cfg.sta.password, pass, sizeof(cfg.sta.password) - 1);
-    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
+    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     esp_wifi_disconnect();
     esp_wifi_set_config(WIFI_IF_STA, &cfg);
     if (s_have_creds) {
@@ -267,8 +98,6 @@ void net_init(void)
         nvs_flash_erase();
         nvs_flash_init();
     }
-    s_known_mu = xSemaphoreCreateMutex();
-    known_load();
     esp_netif_init();
     esp_event_loop_create_default();
     esp_netif_create_default_wifi_sta();
@@ -285,7 +114,7 @@ void net_init(void)
     wifi_config_t cfg = {0};
     strncpy((char *)cfg.sta.ssid, ssid, sizeof(cfg.sta.ssid) - 1);
     strncpy((char *)cfg.sta.password, pass, sizeof(cfg.sta.password) - 1);
-    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA_WPA2_PSK : WIFI_AUTH_OPEN;
+    cfg.sta.threshold.authmode = pass[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     esp_wifi_set_config(WIFI_IF_STA, &cfg);
     esp_wifi_start();
     if (s_have_creds) {
@@ -370,20 +199,8 @@ static esp_err_t http_evt(esp_http_client_event_t *e)
 }
 
 // Fetch a URL into a malloc'd, NUL-terminated buffer. Caller frees. NULL on failure.
-static char s_last_err[32];
-
-static void wait_for_time(void)
-{
-    // HTTPS needs a correct clock for the certificate check
-    for (int i = 0; i < 100 && time(NULL) < 1700000000; i++) {
-        vTaskDelay(pdMS_TO_TICKS(100));
-    }
-}
-
 static char *http_get(const char *url, int *status_out)
 {
-    s_last_err[0] = 0;
-    wait_for_time();
     const size_t cap = 6 * 1024;
     body_t b = {.buf = calloc(1, cap), .len = 0, .cap = cap};
     if (!b.buf) {
@@ -411,7 +228,6 @@ static char *http_get(const char *url, int *status_out)
     }
     if (err != ESP_OK) {
         ESP_LOGW(TAG, "GET failed: %s", esp_err_to_name(err));
-        snprintf(s_last_err, sizeof(s_last_err), "%s", esp_err_to_name(err));
         free(b.buf);
         return NULL;
     }
@@ -457,11 +273,7 @@ bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment
     int status = 0;
     char *body = http_get(url, &status);
     if (!body || status != 200) {
-        if (s_last_err[0]) {
-            snprintf(out->err, sizeof(out->err), "Wallet lookup failed: %s%s", s_last_err, time(NULL) < 1700000000 ? " (no clock)" : "");
-        } else {
-            snprintf(out->err, sizeof(out->err), "Wallet lookup failed (HTTP %d).", status);
-        }
+        snprintf(out->err, sizeof(out->err), "Wallet lookup failed (%d).", status);
         free(body);
         return false;
     }
