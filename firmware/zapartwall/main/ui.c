@@ -737,6 +737,8 @@ static void refresh_all(void)
 
 // ------------------------------------------------------------------- builders
 
+static void beamer_open_cb(lv_event_t *e);
+
 static void build_rail(void)
 {
     lv_obj_t *rail = plain(scr, 0, 0, 84, 480);
@@ -754,13 +756,19 @@ static void build_rail(void)
     const char *icons[N_PAGES] = {LV_SYMBOL_IMAGE, LV_SYMBOL_LIST, LV_SYMBOL_SETTINGS, LV_SYMBOL_EDIT};
     const char *names[N_PAGES] = {"ART", "ZAPS", "SET", "ARTIST"};
     for (int i = 0; i < N_PAGES; i++) {
-        lv_obj_t *b = button(rail, 10, 100 + i * 92, 64, 80, "", 0x6a6a72, 0x2a2a2e, rail_cb, (void *)(intptr_t)i);
+        lv_obj_t *b = button(rail, 10, 96 + i * 76, 64, 68, "", 0x6a6a72, 0x2a2a2e, rail_cb, (void *)(intptr_t)i);
         lv_obj_t *l = lv_obj_get_child(b, 0);
         lv_label_set_text_fmt(l, "%s\n%s", icons[i], names[i]);
         lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
         lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
         rail_btn[i] = b;
     }
+    lv_obj_t *bb = button(rail, 10, 96 + N_PAGES * 76, 64, 68, "", 0x6a6a72, 0x2a2a2e, beamer_open_cb, NULL);
+    lv_obj_t *bl = lv_obj_get_child(bb, 0);
+    lv_label_set_text(bl, LV_SYMBOL_VIDEO "\nBEAMER");
+    lv_obj_set_style_text_align(bl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_font(bl, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_opa(bb, LV_OPA_40, 0);
 }
 
 static void build_home(lv_obj_t *p)
@@ -958,6 +966,59 @@ static void build_artist(lv_obj_t *p)
     lv_obj_set_width(bio, 660);
     lv_label_set_long_mode(bio, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(bio, 8, 0);
+}
+
+// ------------------------------------------------------------------ beamer
+// The board has no video output, so a beamer (or Chromecast, smart TV, laptop)
+// opens a web page instead: art slideshow, zap QR and the same celebration.
+#define BEAMER_URL "https://bitpopart.com/zapartwall-app/beamer.html"
+static lv_obj_t *beamer_ov;
+
+static void beamer_close_cb(lv_event_t *e)
+{
+    if (beamer_ov) {
+        lv_obj_delete(beamer_ov);
+        beamer_ov = NULL;
+    }
+}
+
+static void beamer_open_cb(lv_event_t *e)
+{
+    if (beamer_ov) {
+        return;
+    }
+    beamer_ov = plain(lv_layer_top(), 0, 0, 800, 480);
+    lv_obj_set_style_bg_color(beamer_ov, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(beamer_ov, LV_OPA_90, 0);
+    lv_obj_add_flag(beamer_ov, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *panel = card(beamer_ov, 90, 20, 620, 440);
+
+    lv_obj_t *h = label(panel, LV_SYMBOL_VIDEO "  Show it on a beamer", &lv_font_montserrat_24, C_TXT);
+    lv_obj_set_pos(h, 24, 20);
+
+    lv_obj_t *qr = lv_qrcode_create(panel);
+    lv_qrcode_set_size(qr, 230);
+    lv_qrcode_set_dark_color(qr, lv_color_black());
+    lv_qrcode_set_light_color(qr, lv_color_white());
+    lv_obj_set_style_border_color(qr, lv_color_white(), 0);
+    lv_obj_set_style_border_width(qr, 6, 0);
+    lv_qrcode_update(qr, BEAMER_URL, strlen(BEAMER_URL));
+    lv_obj_set_pos(qr, 24, 70);
+
+    lv_obj_t *t = label(panel,
+                        "Open this page on the beamer, a Chromecast, a smart TV or a laptop connected to it.\n\n"
+                        "It shows your art full screen with a zap QR, and celebrates every zap, together with this display.\n\n"
+                        "Click the page or press F for full screen.",
+                        &lv_font_montserrat_16, C_TXT);
+    lv_obj_set_width(t, 310);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(t, 284, 74);
+
+    lv_obj_t *u = label(panel, "bitpopart.com/zapartwall-app/beamer.html", &lv_font_montserrat_14, C_ORANGE1);
+    lv_obj_set_pos(u, 24, 320);
+
+    button(panel, 210, 370, 200, 48, "Close", 0x55555c, 0x1a1a1d, beamer_close_cb, NULL);
+    button(panel, 620 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, beamer_close_cb, NULL);
 }
 
 static void build_viewer(void)

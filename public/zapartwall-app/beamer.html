@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZapArtWall beamer</title>
+<link rel="icon" href="icon.svg">
+<style>
+  *{box-sizing:border-box;margin:0}
+  html,body{height:100%;background:#000;color:#fff;font-family:Montserrat,Inter,"Helvetica Neue",Arial,sans-serif;overflow:hidden;cursor:none}
+  .art{position:fixed;inset:0;background:#000 center/contain no-repeat;opacity:0;transition:opacity 1.6s ease}
+  .art.on{opacity:1}
+  .title{position:fixed;left:4vmin;bottom:4vmin;text-shadow:0 2px 12px #000}
+  .title h1{font-size:4.2vmin;font-weight:700;letter-spacing:.01em}
+  .title p{font-size:2.4vmin;color:#ffd27a;margin-top:.6vmin}
+  .zap{position:fixed;right:3vmin;bottom:3vmin;background:rgba(20,20,24,.86);border:1px solid rgba(255,255,255,.18);
+       border-radius:2.4vmin;padding:2vmin;text-align:center;width:30vmin;backdrop-filter:blur(8px)}
+  .zap h2{font-size:2.6vmin;margin-bottom:1.2vmin}
+  .zap h2 b{color:#ff8a1f;white-space:nowrap}
+  body::after{content:"";position:fixed;left:0;right:0;bottom:0;height:22vmin;background:linear-gradient(transparent,rgba(0,0,0,.7));pointer-events:none}
+  .title,.zap{z-index:2}
+  #qr{background:#fff;border-radius:1.2vmin;padding:1vmin;width:26vmin;height:26vmin;margin:0 auto;display:flex;align-items:center;justify-content:center}
+  #qr img,#qr svg{width:100%;height:100%;image-rendering:pixelated}
+  .zap p{font-size:1.7vmin;color:#b9b9c2;margin-top:1.1vmin;line-height:1.35}
+  .count{position:fixed;right:3vmin;top:3vmin;font-size:2.4vmin;color:#ffd27a;text-shadow:0 2px 10px #000}
+  .hint{position:fixed;left:50%;top:3vmin;transform:translateX(-50%);font-size:1.8vmin;color:#888;transition:opacity 1s}
+  #fx{position:fixed;inset:0;pointer-events:none}
+  .party{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0}
+  .party.show{animation:party 4.2s ease forwards}
+  .party .bolt{font-size:30vmin;line-height:1;color:#ffd27a;filter:drop-shadow(0 0 4vmin #ff8a1f)}
+  .party .big{font-size:9vmin;font-weight:800;margin-top:1vmin;text-shadow:0 0 3vmin #ff8a1f}
+  .party .msg{font-size:3.4vmin;margin-top:1.5vmin;max-width:80vw;text-align:center;color:#ffe9c4}
+  @keyframes party{0%{opacity:0;transform:scale(.4)}12%{opacity:1;transform:scale(1.08)}20%{transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+  .flash{position:fixed;inset:0;background:#ff8a1f;opacity:0;pointer-events:none}
+  .flash.go{animation:flash .9s ease-out}
+  @keyframes flash{0%{opacity:.55}100%{opacity:0}}
+</style>
+</head>
+<body>
+<div class="art" id="a0"></div><div class="art" id="a1"></div>
+<div class="title"><h1 id="name"></h1><p>BitPopArt &middot; Johannes Oppewal</p></div>
+<div class="count" id="count"></div>
+<div class="hint" id="hint">Click or press F for full screen</div>
+<aside class="zap">
+  <h2>Zap the artist <b id="amt">21 sats</b></h2>
+  <div id="qr"></div>
+  <p id="zmsg">Scan with a Lightning wallet</p>
+</aside>
+<canvas id="fx"></canvas>
+<div class="flash" id="flash"></div>
+<div class="party" id="party"><div class="bolt">&#9889;</div><div class="big" id="pbig">ZAPPED!</div><div class="msg" id="pmsg"></div></div>
+
+<script src="qrcode.js"></script>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const LN = q.get('ln') || 'bitpopart@walletofsatoshi.com';
+const PK = q.get('pk') || '43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c';
+const SATS = Math.max(1, parseInt(q.get('sats') || '21', 10));
+const RELAYS = ['wss://nos.lol', 'wss://relay.primal.net', 'wss://relay.damus.io'];
+const ARTS = [
+  {name: 'Connected', img: 'img/art-connected.jpg'},
+  {name: 'Summer POP 2026', img: 'img/art-summer-pop-2026.jpg'},
+  {name: 'Busy People', img: 'img/art-busy-people.jpg'},
+];
+const $ = (id) => document.getElementById(id);
+$('amt').textContent = SATS.toLocaleString('en') + ' sats';
+
+// ---- slideshow
+let ai = 0, layer = 0;
+function showArt() {
+  const el = $('a' + layer), other = $('a' + (1 - layer));
+  el.style.backgroundImage = `url("${ARTS[ai].img}")`;
+  el.classList.add('on'); other.classList.remove('on');
+  $('name').textContent = ARTS[ai].name;
+  layer = 1 - layer; ai = (ai + 1) % ARTS.length;
+}
+showArt(); setInterval(showArt, 20000);
+
+// ---- full screen and keep the screen awake
+const fs = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+document.addEventListener('click', fs);
+document.addEventListener('keydown', (e) => { if (e.key === 'f' || e.key === 'F') fs(); });
+setTimeout(() => ($('hint').style.opacity = 0), 6000);
+async function wake() { try { await navigator.wakeLock?.request('screen'); } catch {} }
+wake(); document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && wake());
+
+// ---- QR
+function drawQR(text) {
+  const qr = qrcode(0, 'L'); qr.addData(text); qr.make();
+  $('qr').innerHTML = qr.createSvgTag({cellSize: 4, margin: 0, scalable: true});
+}
+
+// ---- zap invoice (NIP-57), falls back to the plain Lightning address
+let current = null;
+async function newInvoice() {
+  try {
+    const [user, host] = LN.split('@');
+    const lp = await (await fetch(`https://${host}/.well-known/lnurlp/${user}`)).json();
+    const msats = SATS * 1000;
+    let url = lp.callback + (lp.callback.includes('?') ? '&' : '?') + 'amount=' + msats;
+    if (lp.allowsNostr && lp.nostrPubkey) {
+      const {generateSecretKey, finalizeEvent} = await import('https://esm.sh/nostr-tools@2.10.4/pure');
+      const zr = finalizeEvent({kind: 9734, created_at: Math.floor(Date.now() / 1000), content: 'ZapArtWall beamer zap',
+        tags: [['relays', ...RELAYS], ['amount', String(msats)], ['p', PK]]}, generateSecretKey());
+      url += '&nostr=' + encodeURIComponent(JSON.stringify(zr));
+    }
+    const inv = await (await fetch(url)).json();
+    if (!inv.pr) throw new Error(inv.reason || 'no invoice');
+    current = inv.pr.toLowerCase();
+    drawQR(current);
+    $('zmsg').textContent = 'Scan with a Lightning wallet';
+  } catch (e) {
+    console.warn('invoice failed, showing the Lightning address', e);
+    current = null;
+    drawQR('lightning:' + LN);
+    $('zmsg').textContent = 'Scan to zap ' + LN;
+  }
+}
+newInvoice(); setInterval(newInvoice, 9 * 60 * 1000);
+
+// ---- live zap receipts from the relays
+let zaps = 0;
+const seen = new Set();
+const since = Math.floor(Date.now() / 1000);
+function listen(relay) {
+  let ws;
+  try { ws = new WebSocket(relay); } catch { return; }
+  ws.onopen = () => ws.send(JSON.stringify(['REQ', 'zw', {kinds: [9735], '#p': [PK], since}]));
+  ws.onmessage = (m) => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    if (d[0] !== 'EVENT' || !d[2] || seen.has(d[2].id)) return;
+    seen.add(d[2].id);
+    const tag = (n) => (d[2].tags.find((t) => t[0] === n) || [])[1] || '';
+    let req = {}; try { req = JSON.parse(tag('description')); } catch {}
+    const amt = Math.round(parseInt((req.tags || []).find((t) => t[0] === 'amount')?.[1] || '0', 10) / 1000);
+    celebrate(amt, req.content || '');
+    if (current && tag('bolt11').toLowerCase() === current) newInvoice();
+  };
+  ws.onclose = () => setTimeout(() => listen(relay), 5000);
+}
+RELAYS.forEach(listen);
+
+// ---- celebration
+const cv = $('fx'), cx = cv.getContext('2d');
+let bits = [];
+function resize() { cv.width = innerWidth; cv.height = innerHeight; }
+resize(); addEventListener('resize', resize);
+const COLS = ['#ff8a1f', '#ffd27a', '#e24bf0', '#ffb0dc', '#4cd964', '#3fa9ff', '#ffffff'];
+function celebrate(sats, msg) {
+  zaps++;
+  $('count').textContent = '⚡ ' + zaps + (zaps === 1 ? ' zap' : ' zaps') + ' tonight';
+  $('pbig').textContent = sats ? `ZAPPED! ${sats.toLocaleString('en')} sats` : 'ZAPPED!';
+  $('pmsg').textContent = msg;
+  const p = $('party'); p.classList.remove('show'); void p.offsetWidth; p.classList.add('show');
+  const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+  for (let i = 0; i < 260; i++) {
+    bits.push({x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * .5, vx: (Math.random() - .5) * 3,
+      vy: 2 + Math.random() * 4, r: Math.random() * 6, vr: (Math.random() - .5) * .3, w: 8 + Math.random() * 10,
+      c: COLS[i % COLS.length], round: i % 3 === 0});
+  }
+}
+(function loop() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  bits = bits.filter((b) => b.y < cv.height + 30);
+  for (const b of bits) {
+    b.x += b.vx; b.y += b.vy; b.vy += .03; b.r += b.vr;
+    cx.save(); cx.translate(b.x, b.y); cx.rotate(b.r); cx.fillStyle = b.c;
+    if (b.round) { cx.beginPath(); cx.arc(0, 0, b.w / 2.4, 0, 6.3); cx.fill(); } else cx.fillRect(-b.w / 2, -b.w / 4, b.w, b.w / 2);
+    cx.restore();
+  }
+  requestAnimationFrame(loop);
+})();
+if (q.has('demo')) setTimeout(() => celebrate(SATS, 'Demo zap'), 1500);
+</script>
+</body>
+</html>
