@@ -163,3 +163,6 @@ The Shop page starts with quick tabs: All, Cards, Stickers, Prints, T-shirts, Me
 ## BangPOP share thumbnail
 
 `bangpop/index.html` is a hand-written page, so build.py adds its share tags (description, canonical, og:* and twitter:*) with `sync_static_share`. The link preview picture is `assets/img/bangpop-share.jpg` (1200x630, made from the BangPOP artwork). Replace that file to change the thumbnail shown when the page is shared.
+
+## Good Vibes page
+`/goodvibes/` is built in `build.py` (page "Good Vibes") with `assets/js/goodvibes.js`: a New vibe button, Love / Freedom / Joy filter and a copy button. The vibe lines are the `V` object at the top of the script. The logo is `assets/img/goodvibes-logo.webp`, the share picture `assets/img/goodvibes-share.jpg`.
