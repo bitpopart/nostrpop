@@ -461,7 +461,7 @@ def ld_json(path, full_title, desc, url_path):
 HEADS = []
 
 
-def page(path, title, desc, body, current=None, head_class=None, noindex=False):
+def page(path, title, desc, body, current=None, head_class=None, noindex=False, share_img="og-share.jpg"):
     """path: '' for home, 'art' for /art/index.html."""
     if path and not noindex and not path.startswith("404"):
         m = re.search(r'<section class="page-head"><div class="container"><h1>(.*?)</h1><p>(.*?)</p>', body, re.S)
@@ -487,14 +487,14 @@ def page(path, title, desc, body, current=None, head_class=None, noindex=False):
 <meta property="og:url" content="{DOMAIN}{url_path}">
 <meta property="og:site_name" content="POPART.love">
 <meta property="og:locale" content="en_US">
-<meta property="og:image" content="{DOMAIN}/assets/img/og-share.jpg">
+<meta property="og:image" content="{DOMAIN}/assets/img/{share_img}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="POPART.love: pop art about Love, Freedom and Joy">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{escape(full_title)}">
 <meta name="twitter:description" content="{escape(desc)}">
-<meta name="twitter:image" content="{DOMAIN}/assets/img/og-share.jpg">
+<meta name="twitter:image" content="{DOMAIN}/assets/img/{share_img}">
 <meta name="author" content="Johannes Oppewal">
 <link rel="sitemap" type="application/xml" href="/sitemap.xml">
 <script type="application/ld+json">{ld_json(path, full_title, desc, url_path)}</script>
@@ -790,6 +790,38 @@ def build_pages():
   <p class="notice" style="margin-top:1.4rem"><strong>Trading still works as before.</strong> Same icon swaps 1 for 1, other icons need several cards. <a href="/cards/">See the cards and the trading rules</a>.</p>
 </div></section>"""
     page("popplay", "POPPLAY", "How to play POPPLAY: a two minute, two player card game with POPART cards. Rarity, tribe and serial decide each round.", popplay, "/cards/")
+
+    # ---- Good Vibes
+    goodvibes = page_head("Good Vibes", "One tap, one good vibe. Pick a colour, take it with you, share it.") + """
+<section class="section"><div class="container">
+  <div class="split wide-left">
+    <div class="prose">
+      <img src="/assets/img/goodvibes-logo.webp" alt="Good Vibes logo" width="1000" height="710" style="max-width:min(100%,520px);height:auto;display:block;margin:0 0 1.2rem">
+      <span class="kicker">Good vibes only</span>
+      <h2>Take a good vibe</h2>
+      <p>Love, Freedom and Joy in one small button. Tap it and a new vibe shows up. Keep the ones you like and send them to someone who can use one today.</p>
+      <p><button type="button" class="btn" id="gv-new">New vibe</button> <button type="button" class="btn" id="gv-copy">Copy this vibe</button></p>
+      <p class="form-msg" id="gv-msg" role="status"></p>
+    </div>
+    <div class="panel yellow" id="gv-card" aria-live="polite">
+      <h3 id="gv-tribe">Joy</h3>
+      <p id="gv-text" style="font-size:1.35rem;margin:0">Good vibes first.</p>
+    </div>
+  </div>
+</div></section>
+<section class="section"><div class="container">
+  <h2 class="fat">Pick your colour</h2>
+  <div class="tiles" id="gv-tribes">
+    <button type="button" class="btn" data-t="all">All</button>
+    <button type="button" class="btn" data-t="Love">Love</button>
+    <button type="button" class="btn" data-t="Freedom">Freedom</button>
+    <button type="button" class="btn" data-t="Joy">Joy</button>
+  </div>
+  <p style="margin-top:1.4rem"><a class="btn" href="/cards/">See the cards</a> <a class="btn" href="/shop/">Visit the shop</a></p>
+</div></section>
+<script src="/assets/js/goodvibes.js" defer></script>
+"""
+    page("goodvibes", "Good Vibes", "Good Vibes from POPART.love: tap for a new vibe about Love, Freedom or Joy, and share it.", goodvibes, "/goodvibes/", share_img="goodvibes-share.jpg")
 
     # ---- Full collection
     tiers = [("Common", "Open run", "No limit", "none"), ("Uncommon", "Run of 500", 500, 4500), ("Rare", "Run of 100", 100, 900),
