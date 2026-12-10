@@ -16,10 +16,10 @@ export default function Pins() {
   const [height, setHeight] = useState(900);
 
   useSeoMeta({
-    title: 'Zapicon Pins | BitPopArt',
+    title: 'Zapicon Pins & Magnets | BitPopArt',
     description:
       'Zapicon pins by BitPopArt: little lightning-bolt Bitcoin grins for your bag, jacket or cap. No NFC tag, no app, just fun.',
-    ogTitle: 'Zapicon Pins | BitPopArt',
+    ogTitle: 'Zapicon Pins & Magnets | BitPopArt',
     ogDescription:
       'Zapicon pins by BitPopArt. Fun pins for your bag or clothes. No NFC tag, just fun.',
     ogImage: 'https://bitpopart.com/bitpopart-logo.png',
@@ -66,7 +66,7 @@ export default function Pins() {
 
   return (
     <div className="w-full" style={{ backgroundColor: '#62d5e0' }}>
-      <h1 className="sr-only">BitPopArt Zapicon pins, fun pins for your bag or clothes</h1>
+      <h1 className="sr-only">BitPopArt Zapicon pins and magnets, fun pins for your bag or clothes and magnets for your fridge</h1>
       <iframe
         ref={frameRef}
         src="/pins-app/"
