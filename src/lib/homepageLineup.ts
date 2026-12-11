@@ -53,7 +53,7 @@ export const DEFAULT_LINEUP_ITEMS: LineupItem[] = [
   { id: 'bitbot', name: 'BITBOT', sub: 'MINIBIT', category: 'build', blurb: 'Pocket-size 3D DIY bot. Print it, build it, give it a brain.', url: '/bitbot', target: 'same', enabled: true, order: 0, wide: true },
   { id: 'popartlove', name: 'POPart Love', category: 'art', blurb: 'Pop art with love. Go see the art.', url: 'https://www.popart.love', target: 'new', enabled: true, order: 1 },
   { id: 'zapper', name: 'Zapper', category: 'zap', blurb: 'Mini desk zapper. Lights up when sats land.', url: '/zapper', target: 'same', enabled: true, order: 2 },
-  { id: 'zapwall', name: 'ZAPWALL', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: 'https://bitpopart.com/zapartwall', target: 'same', enabled: true, order: 3 },
+  { id: 'zapwall', name: 'ArtZapWall', category: 'zap', blurb: 'Live zap wall for your studio, shop or stream.', url: 'https://bitpopart.com/zapartwall', target: 'same', enabled: true, order: 3 },
   { id: 'zapbox', name: 'ZapBox', category: 'zap', blurb: 'Little box, big bolt. Zap in, print out.', url: 'https://bitpopart.com/zapbox', target: 'same', enabled: true, order: 4 },
   { id: 'zapicons', name: 'Zapicons', category: 'zap', blurb: 'Tiny ghost icons for every zap.', url: '', target: 'same', enabled: true, order: 5 },
   { id: 'toons', name: 'TOONS eye', category: 'build', blurb: 'A keychain eye that watches your keys.', url: 'https://poptoons.fun', target: 'new', enabled: true, order: 6 },
@@ -93,7 +93,7 @@ export function resolveLineup(saved?: Partial<LineupSettings> | null): LineupSet
   const refreshed = savedItems.map((i) => {
     // ZapBox had no link yet: fill it in unless the admin set one
     if (i.id === 'zapbox') return i.url ? i : { ...i, url: 'https://bitpopart.com/zapbox' };
-    if (i.id === 'zapwall') return i.url ? i : { ...i, url: 'https://bitpopart.com/zapartwall' };
+    if (i.id === 'zapwall') return { ...i, name: i.name === 'ZAPWALL' ? 'ArtZapWall' : i.name, url: i.url || 'https://bitpopart.com/zapartwall' };
     if (i.id !== 'justb') return i;
     return {
       ...i,
