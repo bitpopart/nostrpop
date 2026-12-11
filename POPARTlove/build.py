@@ -471,7 +471,7 @@ def page(path, title, desc, body, current=None, head_class=None, noindex=False, 
             HEADS.append({"key": key, "name": plain(m.group(1)), "title": plain(m.group(1)), "text": plain(m.group(2))})
             body = body.replace('<section class="page-head">', f'<section class="page-head" data-head="{key}">', 1)
     url_path = "/" if path == "" else f"/{path}/"
-    full_title = "POPART.love | Love, Freedom & Joy" if path == "" else f"{title} | POPART.love"
+    full_title = "I love PopArt | POPART.love" if path == "" else f"{title} | POPART.love"
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -490,7 +490,7 @@ def page(path, title, desc, body, current=None, head_class=None, noindex=False, 
 <meta property="og:image" content="{DOMAIN}/assets/img/{share_img}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="POPART.love: pop art about Love, Freedom and Joy">
+<meta property="og:image:alt" content="I love PopArt: POPART.love">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{escape(full_title)}">
 <meta name="twitter:description" content="{escape(desc)}">
@@ -621,9 +621,10 @@ def build_pages():
 <section class="hero">
   <div class="container hero-inner">
     <div>
-      <span class="kicker">The fan page for pop art lovers</span>
-      <h1>Love, Freedom &amp; Joy</h1>
-      <p class="lead">POPART.love is the fan page for everyone who loves pop art. Loud, happy, popart, collectible cards, stickers, prints and good vibes you can hold. Three themes, one big heart.</p>
+      <span class="kicker">POPART.love</span>
+      <h1>I love PopArt</h1>
+      <p class="lead">POPART.love is all about the things we love. From a city like I love Bangkok, to I love cats.</p>
+      <p class="lead">Love is all we need. Pop art is how we express this feeling &#10084;&#65039;</p>
       <p class="lead">POPART.love is part of the studio <a href="https://bitpopart.com" target="_blank" rel="noopener"><strong>bitpopart.com</strong></a>.</p>
       <div class="hero-actions">
         <a class="btn" href="/cards/">Collect the cards</a>
@@ -690,7 +691,7 @@ def build_pages():
   <div class="grid g2" data-news="4">{news_cards()}</div>
 </div></section>
 <script src="/assets/js/catalog.js" defer></script>"""
-    page("", "", "POPART.love: new pop art in a thick-outline graffiti style. Collectible cards, stickers, prints and a shop. Love, Freedom and Joy.", home)
+    page("", "", "I love PopArt. POPART.love is all about the things we love, from I love Bangkok to I love cats. Love is all we need, pop art is how we express it.", home)
 
     # ---- Verify
     verify = page_head("Verify my card", "Type the code from the back of your card to check that it is a real POPART card.") + f"""
