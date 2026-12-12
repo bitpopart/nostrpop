@@ -699,14 +699,14 @@ def build_pages():
   <div class="grid g2" data-news="4">{news_cards()}</div>
 </div></section>
 
-<section class="section"><div class="container"><div class="panel" style="background:#fff;text-align:center">
-  <h2 class="fat">Like us on Insta</h2>
-  <div style="display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:center;align-items:center;margin:1.2rem 0">
-    <img src="/assets/img/like-dino.webp" alt="A green pop art dinosaur with a thumbs up speech bubble" width="800" height="455" loading="lazy" style="width:min(100%,380px);height:auto">
-    <img src="/assets/img/like-man.webp" alt="A pink pop art figure with a thumbs up in its head" width="589" height="800" loading="lazy" style="width:min(100%,260px);height:auto">
+<section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Like us on Insta</h2>
+  <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin:.8rem 0">
+    <img src="/assets/img/like-dino.webp" alt="A green pop art dinosaur with a thumbs up speech bubble" width="700" height="398" loading="lazy" style="width:min(70%,200px);height:auto">
+    <img src="/assets/img/like-man.webp" alt="A pink pop art figure with a thumbs up in its head" width="515" height="700" loading="lazy" style="width:min(50%,120px);height:auto">
   </div>
   <p><a class="btn" href="https://instagram.com/bitpopart" target="_blank" rel="noopener">instagram.com/bitpopart</a></p>
-</div></div></section>
+</div></section>
 <script src="/assets/js/catalog.js" defer></script>"""
     page("", "", "I love PopArt. POPART.love is all about the things we love, from I love Bangkok to I love cats. Love is all we need, pop art is how we express it.", home)
 
