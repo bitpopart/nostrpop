@@ -716,6 +716,10 @@ def build_pages():
   <img src="/assets/img/smile.webp" alt="A big pink heart figure holding a small smiling yellow figure" width="642" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
 </div></section>
 <section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Choose Love</h2>
+  <img src="/assets/img/choose-love.webp" alt="A red hand pointing with a lightning bolt facing a green open hand with a pink heart" width="900" height="324" loading="lazy" style="width:min(90%,420px);height:auto;margin:.8rem auto 0;display:block">
+</div></section>
+<section class="section"><div class="container" style="text-align:center">
   <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Like us on Insta</h2>
   <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin:.8rem 0">
     <img src="/assets/img/like-dino.webp" alt="A green pop art dinosaur with a thumbs up speech bubble" width="700" height="398" loading="lazy" style="width:min(70%,200px);height:auto">
