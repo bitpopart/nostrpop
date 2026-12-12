@@ -698,6 +698,15 @@ def build_pages():
   <div class="section-head"><div><h2>News</h2><p>What is new in the studio.</p></div><a class="link-more" href="/studio/#news">All news &rarr;</a></div>
   <div class="grid g2" data-news="4">{news_cards()}</div>
 </div></section>
+
+<section class="section"><div class="container"><div class="panel" style="background:#fff;text-align:center">
+  <h2 class="fat">Like us on Insta</h2>
+  <div style="display:flex;flex-wrap:wrap;gap:1.5rem;justify-content:center;align-items:center;margin:1.2rem 0">
+    <img src="/assets/img/like-dino.webp" alt="A green pop art dinosaur with a thumbs up speech bubble" width="800" height="455" loading="lazy" style="width:min(100%,380px);height:auto">
+    <img src="/assets/img/like-man.webp" alt="A pink pop art figure with a thumbs up in its head" width="589" height="800" loading="lazy" style="width:min(100%,260px);height:auto">
+  </div>
+  <p><a class="btn" href="https://instagram.com/bitpopart" target="_blank" rel="noopener">instagram.com/bitpopart</a></p>
+</div></div></section>
 <script src="/assets/js/catalog.js" defer></script>"""
     page("", "", "I love PopArt. POPART.love is all about the things we love, from I love Bangkok to I love cats. Love is all we need, pop art is how we express it.", home)
 
