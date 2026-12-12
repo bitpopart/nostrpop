@@ -675,3 +675,12 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .hero h1 .art .a2 { color: #fff; -webkit-text-stroke: 9px #fff; }
 .hero h1 .art .a3 { color: var(--ink); -webkit-text-stroke: 0; }
 @media (max-width: 520px) { .hero h1 .art .a1 { -webkit-text-stroke-width: 12px; text-shadow: 3px 4px 0 rgba(0,0,0,.28); } .hero h1 .art .a2 { -webkit-text-stroke-width: 7px; } }
+
+/* ART in the same style as POP, inverted: black letters, white line, same shadow */
+.hero h1 .art .a1, .hero h1 .art .a2, .nav .brand-text .art .a1, .nav .brand-text .art .a2 { display: none; }
+.hero h1 .art { text-shadow: inherit; }
+.hero h1 .art .a3 { color: var(--ink); -webkit-text-stroke: 6px #fff; paint-order: stroke fill; text-shadow: inherit; }
+@media (max-width: 520px) { .hero h1 .art .a3 { -webkit-text-stroke-width: 4.5px; } }
+.nav .brand-text .art { text-shadow: inherit; }
+.nav .brand-text .art .a3 { color: var(--ink); -webkit-text-stroke: 4px #fff; paint-order: stroke fill; text-shadow: inherit; }
+@media (max-width: 520px) { .nav .brand-text .art .a3 { -webkit-text-stroke-width: 3.5px; } }
