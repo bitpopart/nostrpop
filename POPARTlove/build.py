@@ -663,10 +663,21 @@ def build_pages():
   </div>
 </div></section>
 
+<section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Love the world</h2>
+  <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin-top:.8rem"><img src="/assets/img/love-the-world.webp" alt="A pink pop art figure kicking a small globe with a heart on it" width="700" height="669" loading="lazy" style="width:min(70%,260px);height:auto">
+    <img src="/assets/img/hello-world.webp" alt="A cheerful globe with its tongue out, raised arms and pink hearts" width="700" height="596" loading="lazy" style="width:min(70%,260px);height:auto"></div>
+</div></section>
+
 <section class="section"><div class="container">
   <div class="section-head"><div><h2>Cards</h2><p>Collectible POPART cards. Pick a tribe, find the rare ones, trade with friends.</p></div><a class="link-more" href="/cards/">All cards &rarr;</a></div>
   {tribe_cards(3, random_pick=True)}
   <div class="coll" data-collections data-home="1" hidden></div>
+</div></section>
+
+<section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Love Life</h2>
+  <img src="/assets/img/love-life.webp" alt="A light blue pop art figure with raised arms, a yellow heart halo and a pink heart on its belly" width="663" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
 </div></section>
 
 <section class="section"><div class="container">
@@ -686,9 +697,19 @@ def build_pages():
   </div>
 </div></section>
 
+<section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Breath in, Breath Out</h2>
+  <img src="/assets/img/breathe.webp" alt="A cyan pop art figure upside down with lungs showing two pink hearts and a cloud of breath" width="621" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
+</div></section>
+
 <section class="section"><div class="container">
   <div class="section-head"><div><h2>Shop</h2><p id="latest-text">Cards, sleeves, magnetic cardholders and framed originals.</p></div><a class="link-more" href="/shop/">Open shop &rarr;</a></div>
   <div class="grid g4" data-latest="4">{shop_cards(limit=4)}</div>
+</div></section>
+
+<section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Don't forget your smile</h2>
+  <img src="/assets/img/smile.webp" alt="A big pink heart figure holding a small smiling yellow figure" width="642" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
 </div></section>
 
 <section class="section"><div class="container">
@@ -697,26 +718,10 @@ def build_pages():
 </div></section>
 
 <section class="section"><div class="container" style="text-align:center">
-  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Love the world</h2>
-  <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin-top:.8rem"><img src="/assets/img/love-the-world.webp" alt="A pink pop art figure kicking a small globe with a heart on it" width="700" height="669" loading="lazy" style="width:min(70%,260px);height:auto">
-    <img src="/assets/img/hello-world.webp" alt="A cheerful globe with its tongue out, raised arms and pink hearts" width="700" height="596" loading="lazy" style="width:min(70%,260px);height:auto"></div>
-</div></section>
-<section class="section"><div class="container" style="text-align:center">
-  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Love Life</h2>
-  <img src="/assets/img/love-life.webp" alt="A light blue pop art figure with raised arms, a yellow heart halo and a pink heart on its belly" width="663" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
-</div></section>
-<section class="section"><div class="container" style="text-align:center">
-  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Breath in, Breath Out</h2>
-  <img src="/assets/img/breathe.webp" alt="A cyan pop art figure upside down with lungs showing two pink hearts and a cloud of breath" width="621" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
-</div></section>
-<section class="section"><div class="container" style="text-align:center">
-  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Don't forget your smile</h2>
-  <img src="/assets/img/smile.webp" alt="A big pink heart figure holding a small smiling yellow figure" width="642" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
-</div></section>
-<section class="section"><div class="container" style="text-align:center">
   <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Choose Love</h2>
   <img src="/assets/img/choose-love.webp" alt="A red hand pointing with a lightning bolt facing a green open hand with a pink heart" width="900" height="324" loading="lazy" style="width:min(90%,420px);height:auto;margin:.8rem auto 0;display:block">
 </div></section>
+
 <section class="section"><div class="container" style="text-align:center">
   <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Like us on Insta</h2>
   <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin:.8rem 0">
