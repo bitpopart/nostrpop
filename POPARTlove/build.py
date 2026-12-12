@@ -374,7 +374,7 @@ def nav_html(current):
   <div class="container nav-inner">
     <a class="brand" href="/" aria-label="POPART.love home">
       <img src="/assets/img/logo.svg" alt="" width="52" height="44">
-      <img class="brand-wordmark" src="/assets/img/popart-love.svg" alt="POPART.love" width="256" height="37">
+      <span class="brand-text" aria-hidden="true">POPART.<span>LOVE</span></span>
     </a>
     <ul class="nav-links">{items}</ul>
     <div class="nav-actions">

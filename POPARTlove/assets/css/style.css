@@ -652,3 +652,8 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 
 /* the word love in the home headline */
 .hero h1 .red-word { color: #e62737; }
+
+/* header name in the same fat font as the home headline */
+.nav .brand-text { font-family: var(--font-fat); font-weight: 400; text-transform: uppercase; font-size: 1.55rem; line-height: 1; letter-spacing: 0; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 2px 3px 0 rgba(0,0,0,.28); white-space: nowrap; }
+.nav .brand-text span { color: #e62737; }
+@media (max-width: 520px) { .nav .brand-text { font-size: 1.25rem; -webkit-text-stroke-width: 3.5px; } }
