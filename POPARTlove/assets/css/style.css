@@ -643,7 +643,7 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .shop-off { display: none !important; }
 
 /* home header: love icons, one at a time */
-.icon-carousel { position: relative; width: min(100%, 400px); aspect-ratio: 1 / 1; margin: 0 auto; }
+.icon-carousel { position: relative; width: min(100%, 280px); aspect-ratio: 1 / 1; margin: 0 auto; }
 .icon-carousel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transform: scale(.92); transition: opacity .5s, transform .5s; pointer-events: none; }
 .icon-carousel img.on { opacity: 1; transform: none; }
 .icon-dots { display: flex; justify-content: center; gap: .55rem; margin-top: .6rem; }
