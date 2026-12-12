@@ -708,6 +708,10 @@ def build_pages():
   <img src="/assets/img/love-life.webp" alt="A light blue pop art figure with raised arms, a yellow heart halo and a pink heart on its belly" width="663" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
 </div></section>
 <section class="section"><div class="container" style="text-align:center">
+  <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Breath in, Breath Out</h2>
+  <img src="/assets/img/breathe.webp" alt="A cyan pop art figure upside down with lungs showing two pink hearts and a cloud of breath" width="621" height="700" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
+</div></section>
+<section class="section"><div class="container" style="text-align:center">
   <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Like us on Insta</h2>
   <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin:.8rem 0">
     <img src="/assets/img/like-dino.webp" alt="A green pop art dinosaur with a thumbs up speech bubble" width="700" height="398" loading="lazy" style="width:min(70%,200px);height:auto">
