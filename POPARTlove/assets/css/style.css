@@ -655,7 +655,6 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 
 /* header name in the same fat font as the home headline */
 .nav .brand-text { font-family: var(--font-fat); font-weight: 400; text-transform: uppercase; font-size: 1.55rem; line-height: 1; letter-spacing: 0; color: #fff; -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 2px 3px 0 rgba(0,0,0,.28); white-space: nowrap; }
-.nav .brand-text span { color: #e62737; }
 @media (max-width: 520px) { .nav .brand-text { font-size: 1.25rem; -webkit-text-stroke-width: 3.5px; } }
 .nav .brand-text .art { color: var(--ink); }
 .nav .brand { gap: .15rem; }
@@ -664,3 +663,15 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .nav .brand-text .art .a1 { color: var(--ink); -webkit-text-stroke: 11px var(--ink); text-shadow: 2px 3px 0 rgba(0,0,0,.28); }
 .nav .brand-text .art .a2 { color: #fff; -webkit-text-stroke: 5px #fff; }
 .nav .brand-text .art .a3 { color: var(--ink); -webkit-text-stroke: 0; }
+
+/* header: the dot sits a bit more to the right, towards the heart */
+.nav .brand-text .bt-dot { margin-left: .12em; }
+.nav .brand { gap: 0; }
+
+/* home headline: ART black with a white line, like the header */
+.hero h1 .art { display: inline-grid; -webkit-text-stroke: 0; text-shadow: none; }
+.hero h1 .art > span { grid-area: 1 / 1; paint-order: stroke fill; }
+.hero h1 .art .a1 { color: var(--ink); -webkit-text-stroke: 15px var(--ink); text-shadow: 4px 5px 0 rgba(0,0,0,.28); }
+.hero h1 .art .a2 { color: #fff; -webkit-text-stroke: 9px #fff; }
+.hero h1 .art .a3 { color: var(--ink); -webkit-text-stroke: 0; }
+@media (max-width: 520px) { .hero h1 .art .a1 { -webkit-text-stroke-width: 12px; text-shadow: 3px 4px 0 rgba(0,0,0,.28); } .hero h1 .art .a2 { -webkit-text-stroke-width: 7px; } }
