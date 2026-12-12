@@ -622,7 +622,7 @@ def build_pages():
   <div class="container hero-inner">
     <div>
       <span class="kicker">POPART.love</span>
-      <h1>I love PopArt</h1>
+      <h1>I <span class="red-word">love</span> PopArt</h1>
       <p class="lead">POPART.love is all about the things we love. From a city like I love Bangkok, to I love cats.</p>
       <p class="lead">Love is all we need. Pop art is how we express this feeling &#10084;&#65039;</p>
       <p class="lead">POPART.love is part of the studio <a href="https://bitpopart.com" target="_blank" rel="noopener"><strong>bitpopart.com</strong></a>.</p>
