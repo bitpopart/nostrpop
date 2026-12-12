@@ -373,7 +373,7 @@ def nav_html(current):
 <header class="nav">
   <div class="container nav-inner">
     <a class="brand" href="/" aria-label="POPART.love home">
-      <span class="brand-text" aria-hidden="true">POP<span class="art"><span class="a1">ART</span><span class="a2">ART</span><span class="a3">ART</span></span>.</span>
+      <span class="brand-text" aria-hidden="true">POP<span class="art"><span class="a1">ART</span><span class="a2">ART</span><span class="a3">ART</span></span><span class="bt-dot">.</span></span>
       <img src="/assets/img/logo.svg" alt="" width="52" height="44">
     </a>
     <ul class="nav-links">{items}</ul>
@@ -622,7 +622,7 @@ def build_pages():
   <div class="container hero-inner">
     <div>
       <span class="kicker">POPART.love</span>
-      <h1>I <span class="red-word">love</span> PopArt</h1>
+      <h1>I <span class="red-word">love</span> Pop<span class="art"><span class="a1">Art</span><span class="a2">Art</span><span class="a3">Art</span></span></h1>
       <p class="lead">POPART.love is all about the things we love. From a city like I love Bangkok, to I love cats.</p>
       <p class="lead">Love is all we need. Pop art is how we express this feeling &#10084;&#65039;</p>
       <p class="lead">POPART.love is part of the studio <a href="https://bitpopart.com" target="_blank" rel="noopener"><strong>bitpopart.com</strong></a>.</p>
