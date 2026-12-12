@@ -701,7 +701,8 @@ def build_pages():
 
 <section class="section"><div class="container" style="text-align:center">
   <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Love the world</h2>
-  <img src="/assets/img/love-the-world.webp" alt="A pink pop art figure kicking a small globe with a heart on it" width="700" height="669" loading="lazy" style="width:min(70%,260px);height:auto;margin:.8rem auto 0;display:block">
+  <div style="display:flex;flex-wrap:wrap;gap:1.2rem;justify-content:center;align-items:center;margin-top:.8rem"><img src="/assets/img/love-the-world.webp" alt="A pink pop art figure kicking a small globe with a heart on it" width="700" height="669" loading="lazy" style="width:min(70%,260px);height:auto">
+    <img src="/assets/img/hello-world.webp" alt="A cheerful globe with its tongue out, raised arms and pink hearts" width="700" height="596" loading="lazy" style="width:min(70%,260px);height:auto"></div>
 </div></section>
 <section class="section"><div class="container" style="text-align:center">
   <h2 class="fat" style="font-size:clamp(1.6rem,4vw,2.4rem)">Love Life</h2>
