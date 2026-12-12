@@ -659,7 +659,8 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 @media (max-width: 520px) { .nav .brand-text { font-size: 1.25rem; -webkit-text-stroke-width: 3.5px; } }
 .nav .brand-text .art { color: var(--ink); }
 .nav .brand { gap: .15rem; }
-.nav .brand-text .art { position: relative; display: inline-block; isolation: isolate; -webkit-text-stroke: 0; text-shadow: none; }
-.nav .brand-text .art::before, .nav .brand-text .art::after { content: attr(data-t); position: absolute; left: 0; top: 0; paint-order: stroke fill; }
-.nav .brand-text .art::before { z-index: -2; color: var(--ink); -webkit-text-stroke: 9px var(--ink); text-shadow: 2px 3px 0 rgba(0,0,0,.28); }
-.nav .brand-text .art::after { z-index: -1; color: #fff; -webkit-text-stroke: 5px #fff; text-shadow: none; }
+.nav .brand-text .art { display: inline-grid; -webkit-text-stroke: 0; text-shadow: none; }
+.nav .brand-text .art > span { grid-area: 1 / 1; paint-order: stroke fill; }
+.nav .brand-text .art .a1 { color: var(--ink); -webkit-text-stroke: 11px var(--ink); text-shadow: 2px 3px 0 rgba(0,0,0,.28); }
+.nav .brand-text .art .a2 { color: #fff; -webkit-text-stroke: 5px #fff; }
+.nav .brand-text .art .a3 { color: var(--ink); -webkit-text-stroke: 0; }
