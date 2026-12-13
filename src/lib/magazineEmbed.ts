@@ -43,10 +43,19 @@ export function injectDownloadScript(html: string): string {
 
   const script = `<script>
 document.addEventListener('click',function(e){
-  var a=e.target&&e.target.closest?e.target.closest('[data-dl]'):null;
+  var a=e.target&&e.target.closest?e.target.closest('a,[data-dl]'):null;
   if(!a)return;
+  var u=a.getAttribute('data-dl');
+  if(!u){
+    var h=a.getAttribute('href')||'';
+    if(!h||h.charAt(0)==='#'||/^(javascript|mailto|tel):/i.test(h))return;
+    var isDl=a.hasAttribute('download')||/\\.pdf(\\?|#|$)/i.test(h)||/pdf/i.test((a.textContent||'')+' '+(a.className||'')+' '+(a.id||''));
+    if(!isDl)return;
+    u=a.href;
+  }
   e.preventDefault();e.stopImmediatePropagation();
-  window.parent.postMessage({type:'__download__',url:a.getAttribute('data-dl'),filename:a.getAttribute('download')||a.getAttribute('data-dl').split('/').pop()||'download'},'*');
+  var fn=a.getAttribute('download')||u.split('?')[0].split('/').pop()||'download';
+  window.parent.postMessage({type:'__download__',url:u,filename:fn},'*');
 },true);
 </script>`;
 
@@ -119,3 +128,33 @@ export function purgeMagazineCache() {
   magazineHtmlCache.clear();
 }
 
+
+/**
+ * Saves a remote file under a sensible name. Looks at the file itself rather than
+ * the address: hosts often serve PDFs as octet-stream (which saves as .bin), and a
+ * wrong path can return the site's own HTML page (which would save as a fake .pdf).
+ * Falls back to opening the address in a new tab when it cannot save it.
+ */
+export async function saveRemoteFile(url: string, filename?: string): Promise<void> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('download failed');
+    const buf = await res.arrayBuffer();
+    const isPdf = new TextDecoder().decode(buf.slice(0, 5)) === '%PDF-';
+    const ctype = res.headers.get('content-type') || '';
+    if (!isPdf && /text\/html/i.test(ctype)) throw new Error('got a web page, not a file');
+    let name = filename || url.split('?')[0].split('/').pop() || 'download';
+    if (isPdf && !/\.pdf$/i.test(name)) name = name.replace(/\.[a-z0-9]{1,4}$/i, '') + '.pdf';
+    const blob = new Blob([buf], { type: isPdf ? 'application/pdf' : ctype || 'application/octet-stream' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+  } catch {
+    window.open(url, '_blank');
+  }
+}
