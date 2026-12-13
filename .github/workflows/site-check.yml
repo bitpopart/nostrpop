@@ -1,0 +1,20 @@
+name: Site check
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          {
+          echo "== manifest-update.json"; curl -s -D - https://bitpopart.com/zapartwall-app/manifest-update.json | head -40
+          echo "== index tag"; curl -s https://bitpopart.com/zapartwall-app/ | grep -o 'tag">v[0-9.]*\|manifest[a-z-]*\.json?v=[0-9.]*'
+          echo "== index headers"; curl -s -o /dev/null -D - https://bitpopart.com/zapartwall-app/ | grep -i "cache\|last-mod\|date\|server"
+          echo "== github pages tag"; curl -s https://bitpopart.github.io/nostrpop/zapartwall-app/ | grep -o 'tag">v[0-9.]*' || true
+          } > docs/site-check.txt 2>&1
+          cat docs/site-check.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/site-check.txt && git commit -m "site check" && git pull --rebase && git push
