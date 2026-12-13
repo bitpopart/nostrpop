@@ -301,7 +301,7 @@ void printer_save(const printer_info_t *p)
     cfg_set("prn_port", port);
 }
 
-bool printer_print(int art, int copies, char *err, size_t ecap, void (*status)(const char *))
+bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)(const char *))
 {
     printer_info_t p;
     if (!printer_load(&p)) {
@@ -407,8 +407,8 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*status)(c
         } else {
             snprintf(line, sizeof(line), "%s... (%ds)", st, (t + 1) * 2);
         }
-        if (status) {
-            status(line);
+        if (progress) {
+            progress(line);
         }
     }
     free(resp);
