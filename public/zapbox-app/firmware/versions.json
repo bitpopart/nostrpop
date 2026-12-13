@@ -1,11 +1,11 @@
 {
- "latest": "1.0.21",
+ "latest": "1.0.22",
  "versions": {
-  "1.0.21": {
-   "version": "1.0.21",
+  "1.0.22": {
+   "version": "1.0.22",
    "chip": "ESP32-C6",
    "board": "Waveshare ESP32-C6-Touch-AMOLED-2.16",
-   "notes": "Touch setup: Settings has a new Touch setup row. Tap three orange squares and the box measures how the touch panel maps to the screen, so every tap and swipe lands where the finger is. Use it if amounts on Pay me or rows in Settings react in the wrong place.",
+   "notes": "Wi-Fi memory: the box remembers up to 5 networks and joins the first one it finds, the last used first. The phone page has a Saved Wi-Fi networks section to add, use or forget networks, including a phone hotspot. Adding a network in the setup portal no longer replaces the old ones.",
    "files": [
     {
      "name": "bootloader.bin",
@@ -28,8 +28,8 @@
     {
      "name": "firmware.bin",
      "offset": 65536,
-     "size": 5261328,
-     "sha256": "3a687f4da94742657dbf02ec5ad6d7b599bb77682511f546d827d2ce04ef7216"
+     "size": 5268080,
+     "sha256": "8d4bdf054ac0f273c5ada5c043614dd8296f02dc2bf07f05ea216c1ad41ce987"
     }
    ]
   }

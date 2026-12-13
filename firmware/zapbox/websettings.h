@@ -35,10 +35,27 @@ form{margin:0}hr{border:0;border-top:1px solid #28282d;margin:22px 0 4px}
 <label>SCREEN SLEEP</label><select name="slp">%SLP%</select>
 <button>SAVE</button></form>
 <hr>
+<label>SAVED WI-FI NETWORKS</label>
+%NETS%
+<form method="post" action="/wifi-add">
+<input name="ssid" placeholder="Network name, or your phone hotspot" maxlength="32" required style="margin-top:12px">
+<input name="pass" type="password" placeholder="Password" maxlength="64" style="margin-top:8px">
+<button class="g">ADD NETWORK</button></form>
+<small>The box remembers up to 5 networks. It joins the first one it can find, the one used last comes first. A network you add is kept, the old ones stay saved.</small>
+<small>To use your phone as a hotspot: switch on the hotspot on your phone, choose 2.4 GHz (on an iPhone turn on Maximize Compatibility), then add its name and password here. The box has internet through your phone when the other networks are out of reach.</small>
+<hr>
 <form method="post" action="/test"><button class="g">SEND A TEST ZAP</button></form>
 <form method="post" action="/wifi" onsubmit="return confirm('Change the Wi-Fi network? The box opens its setup page.')"><button class="g">CHANGE WI-FI NETWORK</button></form>
 <form method="post" action="/reset" onsubmit="return confirm('Erase all settings on the box?')"><button class="r">FACTORY RESET</button></form>
 </body></html>)HTML";
+
+static String htmlEsc(const char *s) {
+  String o;
+  for (; *s; s++) {
+    if (*s == '<') o += "&lt;"; else if (*s == '>') o += "&gt;"; else if (*s == '&') o += "&amp;"; else if (*s == '"') o += "&quot;"; else o += *s;
+  }
+  return o;
+}
 
 static String webPage(const char *msg, bool good) {
   String h = FPSTR(WEB_HTML);
@@ -57,6 +74,15 @@ static String webPage(const char *msg, bool good) {
   String sl;
   for (uint8_t o : opts) sl += String("<option value=\"") + o + "\"" + (o == settings.sleepMin ? " selected" : "") + ">" + (o ? String(o) + " minutes" : String("Never")) + "</option>";
   h.replace("%SLP%", sl);
+  String nets;
+  String cur = WiFi.status() == WL_CONNECTED ? WiFi.SSID() : String("");
+  for (int i = 0; i < wnetN; i++) {
+    nets += String("<form method=\"post\" style=\"display:flex;gap:8px;align-items:center;margin-top:8px\"><input type=\"hidden\" name=\"i\" value=\"") + i +
+            "\"><span style=\"flex:1;word-break:break-all\">" + htmlEsc(wnets[i].ssid) + (cur == wnets[i].ssid ? "<small>connected</small>" : "") +
+            "</span><button class=\"g\" style=\"width:auto;margin:0;padding:10px 12px\" formaction=\"/wifi-use\">USE</button>" +
+            (wnetN > 1 ? "<button class=\"r\" style=\"width:auto;margin:0;padding:10px 12px\" formaction=\"/wifi-forget\">FORGET</button>" : "") + "</form>";
+  }
+  h.replace("%NETS%", nets);
   return h;
 }
 
@@ -86,6 +112,26 @@ static void webStart() {
       webRestartAt = millis() + 1500;
       webServer.send(200, "text/html", webPage("Saved. The box restarts to follow the new npub.", true));
     } else webServer.send(200, "text/html", webPage("Saved.", true));
+  });
+  webServer.on("/wifi-add", HTTP_POST, []() {
+    String ssid = webServer.arg("ssid"), pass = webServer.arg("pass");
+    if (!ssid.length() || ssid.length() > 32) { webServer.send(200, "text/html", webPage("Enter the network name.", false)); return; }
+    wifiAdd(ssid.c_str(), pass.c_str());
+    webServer.send(200, "text/html", webPage("Network saved. The box uses it when the other networks are out of reach. Tap USE to join it now.", true));
+  });
+  webServer.on("/wifi-use", HTTP_POST, []() {
+    int i = webServer.arg("i").toInt();
+    if (i < 0 || i >= wnetN) { webServer.send(200, "text/html", webPage("Unknown network.", false)); return; }
+    String n = wnets[i].ssid;
+    webServer.send(200, "text/html", "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><body style='background:#000;color:#dff0ff;font:18px system-ui;padding:30px'>"
+      "<h2 style='color:#f97316'>Joining " + htmlEsc(n.c_str()) + "</h2>The box switches Wi-Fi now. This page stops working until your phone is on the same network. Look at the box.</body>");
+    webJoinIdx = i;
+  });
+  webServer.on("/wifi-forget", HTTP_POST, []() {
+    int i = webServer.arg("i").toInt();
+    if (wnetN <= 1) { webServer.send(200, "text/html", webPage("The last network cannot be forgotten.", false)); return; }
+    wifiForget(i);
+    webServer.send(200, "text/html", webPage("Network forgotten.", true));
   });
   webServer.on("/test", HTTP_POST, []() { webWantTest = true; webServer.send(200, "text/html", webPage("Test zap sent. Look at the box.", true)); });
   webServer.on("/wifi", HTTP_POST, []() {

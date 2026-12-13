@@ -71,8 +71,7 @@ static void portalStart(const char *apName) {
     if (!ssid.length() || ssid.length() > 32) { portalServer.send(200, "text/html", portalPage("Enter the Wi-Fi network name.")); return; }
     if (!npub_to_hex(npub.c_str(), hex)) { portalServer.send(200, "text/html", portalPage("That npub does not look right. It starts with npub1.")); return; }
     if (addr.length() < 3) { portalServer.send(200, "text/html", portalPage("Enter a lightning address.")); return; }
-    strlcpy(settings.ssid, ssid.c_str(), sizeof settings.ssid);
-    strlcpy(settings.pass, pass.c_str(), sizeof settings.pass);
+    wifiAdd(ssid.c_str(), pass.c_str());  // remembered next to the networks that were saved before
     strlcpy(settings.npub, npub.c_str(), sizeof settings.npub);
     strlcpy(settings.addr, addr.c_str(), sizeof settings.addr);
     portalServer.send(200, "text/html",

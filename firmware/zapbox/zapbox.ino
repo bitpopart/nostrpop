@@ -68,7 +68,7 @@
 #define NUM_RELAYS (sizeof(RELAYS) / sizeof(RELAYS[0]))
 #define ONBOARD_STEPS 6
 #define HOME_PAGES 6
-#define FW_VERSION "1.0.21"
+#define FW_VERSION "1.0.22"
 #define FRAME_MS 70
 
 // ------------------------------------------------------------------ hardware objects
@@ -229,6 +229,7 @@ static bool pushZap(const Zap &z) {
   return true;
 }
 
+#include "wifilist.h"
 #include "portal.h"
 #include "websettings.h"
 
@@ -668,7 +669,7 @@ static void beginJoin() {
   portalStop();
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
-  WiFi.begin(settings.ssid, settings.pass);
+  wifiStart();
   connState = 0;
   enter(S_CONNECTING);
 }
@@ -915,7 +916,7 @@ static void onBoot() {
 // ================================================================== setup and loop
 void setup() {
   Serial.begin(115200);
-  Serial.printf("\nZapBox 1.0.21 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
+  Serial.printf("\nZapBox 1.0.22 boot, reset reason %d, free heap %u\n", (int)esp_reset_reason(), (unsigned)ESP.getFreeHeap());
   pinMode(PIN_BOOT, INPUT_PULLUP);
   pinMode(PIN_KEY, INPUT_PULLUP);
 
@@ -961,6 +962,7 @@ void setup() {
   xTaskCreate(audioTask, "audio", 6144, nullptr, 2, nullptr);
 
   settingsLoad();
+  wifiListLoad();
   zlogLoad();
   applySettings();
   totalSats = prefs.getULong64("sats", 0);
@@ -984,7 +986,7 @@ void loop() {
   static uint32_t lastBeat = 0;
   if (millis() - lastBeat > 2000) {
     lastBeat = millis();
-    Serial.printf("[%lu s] ZapBox 1.0.21 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
+    Serial.printf("[%lu s] ZapBox 1.0.22 alive, state %d, heap %u, wifi %d, frame draw avg %u ms max %u ms (%u frames)\n", (unsigned long)(millis() / 1000), (int)state, (unsigned)ESP.getFreeHeap(), (int)WiFi.status(), (unsigned)(drawN ? drawSumMs / drawN : 0), (unsigned)drawMaxMs, (unsigned)drawN);
     drawSumMs = 0; drawN = 0; drawMaxMs = 0;
   }
   for (size_t i = 0; i < relayNext; i++) ws[i].loop();
@@ -992,6 +994,9 @@ void loop() {
   webLoop();
   relaysTick();
   if (webChanged) { webChanged = false; npub_to_hex(settings.npub, myHex); settingsSave(); applySettings(); if (!screenAsleep && !screenDim) setBrightnessSafe(state == S_ZAP ? ACTIVE_BRIGHTNESS : settings.bright); px_full(); }
+  wifiTick();
+  wifiNoteConnected();
+  if (webJoinIdx >= 0) { int j = webJoinIdx; webJoinIdx = -1; wifiUseNow(j); }
   if (webWantTest) { webWantTest = false; testZap(); }
   if (webWantWifi) { webWantWifi = false; delay(300); enterWifiSetup(); }
   if (webWantReset) { webWantReset = false; delay(300); factoryReset(); }
@@ -1118,8 +1123,9 @@ void loop() {
       }
       break;
     case S_CONNECTING:
-      if (connState == 0 && WiFi.status() == WL_CONNECTED) { connState = 1; stateSince = now; webStart(); startRelays(); }
+      if ((connState == 0 || connState == 2) && WiFi.status() == WL_CONNECTED) { connState = 1; stateSince = now; webStart(); startRelays(); }
       else if (connState == 0 && now - stateSince > 25000) connState = 2;
+      else if ((connState == 0 || connState == 2) && !wifiScanning && now - lastWifiTry > 10000) wifiStart();  // next saved network, also when it was switched on later (a phone hotspot)
       else if (connState == 1 && now - stateSince > 2500) {
         setBrightnessSafe(settings.onboarded ? settings.bright : ACTIVE_BRIGHTNESS);
         enter(settings.onboarded ? S_HOME : S_ACCOUNT);
@@ -1163,9 +1169,7 @@ void loop() {
 
   // Wi-Fi watchdog once running
   if ((relaysStarted || timeAsked) && state != S_SETUP && WiFi.status() != WL_CONNECTED && now - lastWifiTry > 15000) {
-    lastWifiTry = now;
-    WiFi.disconnect();
-    WiFi.begin(settings.ssid, settings.pass);
+    if (!wifiScanning) wifiStart();
   }
 
   // let the AMOLED rest when nobody is around
