@@ -200,11 +200,14 @@
   body {
     @apply text-foreground;
     overflow-x: hidden;
+    /* clip does not turn body into a scroll container, so the sticky header keeps working */
+    overflow-x: clip;
     color: var(--body-text-color);
   }
   
   html {
     overflow-x: hidden;
+    overflow-x: clip;
   }
 
   /* Fix for gradient text cutting off descenders (y, j, g, p, q) */
