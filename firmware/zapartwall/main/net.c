@@ -86,8 +86,11 @@ static void known_load(void)
     }
 }
 
+static volatile int s_known_ver = 0;
+
 static void known_store(void)
 {
+    s_known_ver++;
     nvs_handle_t h;
     if (nvs_open(NS, NVS_READWRITE, &h) == ESP_OK) {
         nvs_set_blob(h, "known", s_known, s_nknown * sizeof(known_t));
@@ -241,6 +244,69 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 
 bool net_connected(void) { return s_connected; }
 const char *net_status(void) { return s_status; }
+
+int net_known_version(void) { return s_known_ver; }
+
+int net_known_list(char names[][33], int max)
+{
+    if (!s_known_mu) {
+        return 0;
+    }
+    xSemaphoreTake(s_known_mu, portMAX_DELAY);
+    int n = s_nknown < max ? s_nknown : max;
+    for (int i = 0; i < n; i++) {
+        strncpy(names[i], s_known[i].ssid, 32);
+        names[i][32] = 0;
+    }
+    xSemaphoreGive(s_known_mu);
+    return n;
+}
+
+bool net_known_connect(const char *ssid)
+{
+    known_t kn;
+    bool found = false;
+    xSemaphoreTake(s_known_mu, portMAX_DELAY);
+    for (int i = 0; i < s_nknown; i++) {
+        if (strcmp(s_known[i].ssid, ssid) == 0) {
+            kn = s_known[i];
+            found = true;
+            break;
+        }
+    }
+    xSemaphoreGive(s_known_mu);
+    if (found) {
+        net_wifi_apply(kn.ssid, kn.pass);
+    }
+    return found;
+}
+
+void net_known_forget(const char *ssid)
+{
+    xSemaphoreTake(s_known_mu, portMAX_DELAY);
+    for (int i = 0; i < s_nknown; i++) {
+        if (strcmp(s_known[i].ssid, ssid) == 0) {
+            for (int k = i; k < s_nknown - 1; k++) {
+                s_known[k] = s_known[k + 1];
+            }
+            s_nknown--;
+            known_store();
+            break;
+        }
+    }
+    xSemaphoreGive(s_known_mu);
+}
+
+bool net_current_ssid(char *out, size_t n)
+{
+    wifi_ap_record_t ap;
+    if (!s_connected || esp_wifi_sta_get_ap_info(&ap) != ESP_OK) {
+        out[0] = 0;
+        return false;
+    }
+    snprintf(out, n, "%s", (const char *)ap.ssid);
+    return true;
+}
 
 void net_wifi_apply(const char *ssid, const char *pass)
 {

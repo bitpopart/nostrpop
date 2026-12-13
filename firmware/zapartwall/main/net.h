@@ -35,6 +35,13 @@ typedef struct {
 // Returns the number found, or -1 when the scan could not run.
 int net_scan(net_ap_t *out, int max);
 
+// Saved networks (every network that connected once, newest first).
+int net_known_list(char names[][33], int max);
+int net_known_version(void);              // changes when the list changes
+bool net_known_connect(const char *ssid); // switch to a saved network
+void net_known_forget(const char *ssid);
+bool net_current_ssid(char *out, size_t n);
+
 // Blocking calls: run them from a task, never from the LVGL task.
 bool net_make_invoice(const char *ln_address, uint32_t sats, const char *comment, invoice_t *out);
 bool net_check_settled(const char *verify_url, bool *settled);

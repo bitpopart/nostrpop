@@ -73,7 +73,11 @@ static lv_obj_t *viewer, *v_img, *v_ph, *v_name, *v_zaps;
 // zap list page
 static lv_obj_t *zlist_zaps[N_ART];
 // settings
-static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status, *s_scan_btn, *s_scan_list;
+static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status, *s_scan_btn, *s_scan_list, *s_saved_list;
+static lv_obj_t *h_testbtn;
+static bool s_test_pay;
+static int s_saved_ver = -1;
+static char s_saved_cur[33] = "";
 static bool s_scanning;
 // payment overlay
 static lv_obj_t *pay;
@@ -569,6 +573,15 @@ static void start_pay(int kind, int idx, uint32_t sats)
     pay_close_removed = false;
     button(panel, 520 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, pay_close_cb, NULL);
 
+    if (s_test_pay) {
+        // test mode: no invoice, go straight to the paid result
+        lv_label_set_text(head, "TEST print (no sats)");
+        pay_done_ui(kind, idx);
+        arts[idx].zaps--;
+        refresh_all();
+        lv_label_set_text(pay_msg, "Test mode: nothing was paid.\nPrint job queued. (The printer link is the next step.)");
+        return;
+    }
     pay_job_t *j = malloc(sizeof(pay_job_t));
     j->gen = pay_gen;
     j->kind = kind;
@@ -675,10 +688,92 @@ static void scan_cb(lv_event_t *e)
     xTaskCreate(scan_task, "scan", 6 * 1024, NULL, 4, NULL);
 }
 
+// ---------------------------------------------------------- saved Wi-Fi
+static void saved_pick_cb(lv_event_t *e)
+{
+    const char *ssid = lv_event_get_user_data(e);
+    if (net_known_connect(ssid)) {
+        lv_textarea_set_text(s_ssid, ssid);
+        lv_textarea_set_text(s_pass, "");
+    }
+}
+
+static void saved_forget_cb(lv_event_t *e)
+{
+    const char *ssid = lv_event_get_user_data(e);
+    net_known_forget(ssid);
+}
+
+static void free_ud_cb(lv_event_t *e) { free(lv_event_get_user_data(e)); }
+
+static void refresh_saved(void)
+{
+    if (!s_saved_list) {
+        return;
+    }
+    char names[8][33];
+    int n = net_known_list(names, 8);
+    char cur[33];
+    net_current_ssid(cur, sizeof(cur));
+    s_saved_ver = net_known_version();
+    snprintf(s_saved_cur, sizeof(s_saved_cur), "%s", cur);
+    lv_obj_clean(s_saved_list);
+    if (n == 0) {
+        lv_obj_t *l = label(s_saved_list, "None yet. Each network that connects is saved here.", &lv_font_montserrat_14, C_DIM);
+        lv_obj_set_width(l, 320);
+        lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+        lv_obj_set_pos(l, 8, 8);
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        bool on = strcmp(names[i], cur) == 0;
+        char *a = strdup(names[i]), *b = strdup(names[i]);
+        lv_obj_t *row = button(s_saved_list, 0, i * 50, 272, 44, "", on ? 0x2f7a43 : 0x4a4a52, on ? 0x1d4a29 : 0x24242a,
+                               saved_pick_cb, a);
+        lv_obj_add_event_cb(row, free_ud_cb, LV_EVENT_DELETE, a);
+        lv_obj_t *l = lv_obj_get_child(row, 0);
+        lv_label_set_text_fmt(l, "%s%s", on ? LV_SYMBOL_OK "  " : "", names[i]);
+        lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+        lv_obj_t *x = button(s_saved_list, 280, i * 50, 52, 44, LV_SYMBOL_TRASH, 0x4a4a52, 0x24242a, saved_forget_cb, b);
+        lv_obj_add_event_cb(x, free_ud_cb, LV_EVENT_DELETE, b);
+    }
+}
+
+// ------------------------------------------------------------ test mode
+static bool test_mode(void)
+{
+    char v[4];
+    cfg_get("testmode", v, sizeof(v), "0");
+    return v[0] == '1';
+}
+
+static void test_switch_cb(lv_event_t *e)
+{
+    bool on = lv_obj_has_state(lv_event_get_target(e), LV_STATE_CHECKED);
+    cfg_set("testmode", on ? "1" : "0");
+    if (h_testbtn) {
+        show(h_testbtn, on);
+    }
+}
+
+static void test_print_cb(lv_event_t *e)
+{
+    s_test_pay = true;
+    start_pay(2, sel, (uint32_t)PRICE_PRINT * copies);
+    s_test_pay = false;
+}
+
 static void status_timer_cb(lv_timer_t *t)
 {
     if (s_status) {
         lv_label_set_text(s_status, net_status());
+    }
+    {
+        char cur[33];
+        net_current_ssid(cur, sizeof(cur));
+        if (net_known_version() != s_saved_ver || strcmp(cur, s_saved_cur) != 0) {
+            refresh_saved();
+        }
     }
     uint32_t col = net_connected() ? 0x4cd964 : 0x6a6a72;
     if (wifi_ico_rail) {
@@ -739,6 +834,10 @@ static void refresh_all(void)
 // ------------------------------------------------------------------- builders
 
 static void beamer_open_cb(lv_event_t *e);
+static void refresh_saved(void);
+static bool test_mode(void);
+static void test_switch_cb(lv_event_t *e);
+static void test_print_cb(lv_event_t *e);
 
 static void build_rail(void)
 {
@@ -870,6 +969,10 @@ static void build_home(lv_obj_t *p)
     h_total = label(pr, "", &lv_font_montserrat_24, C_ORANGE1);
     lv_obj_align(h_total, LV_ALIGN_TOP_MID, 0, 274);
     button(pr, 14, ch - 74, cw - 28, 56, "Zap & print", C_PINK1, C_PINK2, print_btn_cb, NULL);
+    h_testbtn = button(pr, 30, ch - 116, cw - 60, 34, "Test print (no sats)", 0x55555c, 0x1a1a1d, test_print_cb, NULL);
+    lv_obj_t *tl = lv_obj_get_child(h_testbtn, 0);
+    lv_obj_set_style_text_font(tl, &lv_font_montserrat_14, 0);
+    show(h_testbtn, test_mode());
 }
 
 static void zrow_cb(lv_event_t *e)
@@ -906,6 +1009,16 @@ static void build_settings(lv_obj_t *p)
     lv_obj_set_pos(t, 20, 12);
     lv_obj_t *fw = label(p, "Firmware v" FW_VERSION, &lv_font_montserrat_14, C_DIM);
     lv_obj_set_pos(fw, 540, 18);
+    lv_obj_t *tm = label(p, "Test mode", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(tm, 236, 18);
+    lv_obj_t *sw = lv_switch_create(p);
+    lv_obj_set_size(sw, 56, 28);
+    lv_obj_set_pos(sw, 320, 12);
+    lv_obj_set_style_bg_color(sw, lv_color_hex(C_ORANGE1), LV_PART_INDICATOR | LV_STATE_CHECKED);
+    if (test_mode()) {
+        lv_obj_add_state(sw, LV_STATE_CHECKED);
+    }
+    lv_obj_add_event_cb(sw, test_switch_cb, LV_EVENT_VALUE_CHANGED, NULL);
     wifi_ico_set = label(p, LV_SYMBOL_WIFI, &lv_font_montserrat_24, C_DIM);
     lv_obj_set_pos(wifi_ico_set, 140, 12);
     char v[100];
@@ -928,9 +1041,15 @@ static void build_settings(lv_obj_t *p)
     s_scan_btn = button(p, 246, 210, 170, 52, LV_SYMBOL_REFRESH "  Scan", 0x55555c, 0x1a1a1d, scan_cb, NULL);
     s_status = label(p, net_status(), &lv_font_montserrat_16, C_DIM);
     lv_obj_set_pos(s_status, 436, 224);
-    lv_obj_t *nl = label(p, "Nearby networks (tap one)", &lv_font_montserrat_14, C_DIM);
-    lv_obj_set_pos(nl, 20, 272);
-    s_scan_list = plain(p, 16, 294, 690, 176);
+    lv_obj_t *sl = label(p, "Saved Wi-Fi (tap to switch)", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(sl, 20, 272);
+    s_saved_list = plain(p, 16, 294, 340, 176);
+    lv_obj_set_scroll_dir(s_saved_list, LV_DIR_VER);
+    lv_obj_add_flag(s_saved_list, LV_OBJ_FLAG_SCROLLABLE);
+    refresh_saved();
+    lv_obj_t *nl = label(p, "Nearby (press Scan, tap one)", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(nl, 372, 272);
+    s_scan_list = plain(p, 366, 294, 340, 176);
     lv_obj_set_scroll_dir(s_scan_list, LV_DIR_VER);
     lv_obj_add_flag(s_scan_list, LV_OBJ_FLAG_SCROLLABLE);
     lv_timer_create(status_timer_cb, 1000, NULL);
