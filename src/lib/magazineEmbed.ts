@@ -42,6 +42,21 @@ export function injectDownloadScript(html: string): string {
   );
 
   const script = `<script>
+(function(){
+  function send(u,fn){window.parent.postMessage({type:'__download__',url:u,filename:fn||u.split('?')[0].split('/').pop()||'download'},'*');}
+  function ours(h){return h&&!/^(blob:|data:|javascript:|#)/i.test(h);}
+  var oc=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){
+    var h=this.href||'';
+    if(ours(h)&&(this.hasAttribute('download')||/\\.pdf(\\?|#|$)/i.test(h))){send(h,this.getAttribute('download'));return;}
+    return oc.apply(this,arguments);
+  };
+  var ow=window.open;
+  window.open=function(u){
+    try{var h=new URL(String(u),document.baseURI).href;if(ours(h)&&/\\.pdf(\\?|#|$)/i.test(h)){send(h);return null;}}catch(_){}
+    return ow.apply(window,arguments);
+  };
+})();
 document.addEventListener('click',function(e){
   var a=e.target&&e.target.closest?e.target.closest('a,[data-dl]'):null;
   if(!a)return;
