@@ -144,6 +144,12 @@ export function purgeMagazineCache() {
 }
 
 
+/** Magazine PDFs hosted on this site (public/pop-mag). `match` guesses the issue from an old file name. */
+const POP_MAG_PDFS: { file: string; match: RegExp }[] = [
+  { file: 'POP-MAG-003-NODERUNNERS-web.pdf', match: /(^|\D)0*3(\D|$)|noderunner/i },
+  { file: 'POP-MAG-006-Bitfest.pdf', match: /(^|\D)0*6(\D|$)|bitfest/i },
+];
+
 /**
  * Saves a remote file under a sensible name. Looks at the file itself rather than
  * the address: hosts often serve PDFs as octet-stream (which saves as .bin), and a
@@ -153,20 +159,27 @@ export function purgeMagazineCache() {
 export async function saveRemoteFile(url: string, filename?: string): Promise<void> {
   try {
     let res = await fetch(url);
+    let usedName = '';
     // A PDF address on our own site that returns a web page: the file is probably one of
     // the magazine PDFs hosted in /pop-mag/ under the same file name.
     const first = res.headers.get('content-type') || '';
     const base = url.split('?')[0].split('/').pop() || '';
     if ((!res.ok || /text\/html/i.test(first)) && /\.pdf$/i.test(base)) {
-      const alt = await fetch(`${import.meta.env.BASE_URL || '/'}pop-mag/${base}`);
-      if (alt.ok && !/text\/html/i.test(alt.headers.get('content-type') || '')) res = alt;
+      const dir = `${import.meta.env.BASE_URL || '/'}pop-mag/`;
+      const known = POP_MAG_PDFS.find((m) => m.file.toLowerCase() === base.toLowerCase())
+        || POP_MAG_PDFS.find((m) => m.match.test(base));
+      for (const name of [base, known?.file]) {
+        if (!name) continue;
+        const alt = await fetch(dir + name);
+        if (alt.ok && !/text\/html/i.test(alt.headers.get('content-type') || '')) { res = alt; usedName = name; break; }
+      }
     }
     if (!res.ok) throw new Error('download failed');
     const buf = await res.arrayBuffer();
     const isPdf = new TextDecoder().decode(buf.slice(0, 5)) === '%PDF-';
     const ctype = res.headers.get('content-type') || '';
     if (!isPdf && /text\/html/i.test(ctype)) throw new Error('got a web page, not a file');
-    let name = filename || url.split('?')[0].split('/').pop() || 'download';
+    let name = (usedName && (!filename || filename === base) ? usedName : filename) || url.split('?')[0].split('/').pop() || 'download';
     if (isPdf && !/\.pdf$/i.test(name)) name = name.replace(/\.[a-z0-9]{1,4}$/i, '') + '.pdf';
     const blob = new Blob([buf], { type: isPdf ? 'application/pdf' : ctype || 'application/octet-stream' });
     const blobUrl = URL.createObjectURL(blob);
