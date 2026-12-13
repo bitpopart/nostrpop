@@ -12,7 +12,7 @@ import { MediaShowcaseBlock } from '@/components/pages/MediaShowcaseBlock';
 import type { MediaShowcaseType } from '@/components/pages/MediaShowcaseBlock';
 import { ArrowLeft, ExternalLink, Globe, Image as ImageIcon, Coffee, Loader2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
-import { MAGAZINE_SLUG, injectMagazineReadOnly } from '@/lib/magazineEmbed';
+import { MAGAZINE_SLUG, injectMagazineReadOnly, saveRemoteFile } from '@/lib/magazineEmbed';
 
 // Admin pubkey (page author for Zap recipient)
 const ADMIN_PUBKEY = '43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c';
@@ -43,10 +43,19 @@ function injectDownloadScript(html: string): string {
 
   const script = `<script>
 document.addEventListener('click',function(e){
-  var a=e.target&&e.target.closest?e.target.closest('[data-dl]'):null;
+  var a=e.target&&e.target.closest?e.target.closest('a,[data-dl]'):null;
   if(!a)return;
+  var u=a.getAttribute('data-dl');
+  if(!u){
+    var h=a.getAttribute('href')||'';
+    if(!h||h.charAt(0)==='#'||/^(javascript|mailto|tel):/i.test(h))return;
+    var isDl=a.hasAttribute('download')||/\\.pdf(\\?|#|$)/i.test(h)||/pdf/i.test((a.textContent||'')+' '+(a.className||'')+' '+(a.id||''));
+    if(!isDl)return;
+    u=a.href;
+  }
   e.preventDefault();e.stopImmediatePropagation();
-  window.parent.postMessage({type:'__download__',url:a.getAttribute('data-dl'),filename:a.getAttribute('download')||a.getAttribute('data-dl').split('/').pop()||'download'},'*');
+  var fn=a.getAttribute('download')||u.split('?')[0].split('/').pop()||'download';
+  window.parent.postMessage({type:'__download__',url:u,filename:fn},'*');
 },true);
 </script>`;
 
@@ -194,23 +203,10 @@ export default function CustomPage() {
 
   // Listen for download requests posted from inside the iframe.
   useEffect(() => {
-    const handler = async (e: MessageEvent) => {
+    const handler = (e: MessageEvent) => {
       if (!e.data || e.data.type !== '__download__') return;
       const { url, filename } = e.data as { type: string; url: string; filename: string };
-      try {
-        const res = await fetch(url);
-        const blob = await res.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = blobUrl;
-        a.download = filename || url.split('/').pop() || 'download';
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
-      } catch {
-        window.open(url, '_blank');
-      }
+      void saveRemoteFile(url, filename);
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);

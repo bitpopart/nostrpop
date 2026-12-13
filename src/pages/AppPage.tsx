@@ -17,7 +17,7 @@ import { useLatestCards } from '@/hooks/useLatestCards';
 import { useFreeDownloads } from '@/hooks/useFreeDownloads';
 import { useAnimations } from '@/hooks/useAnimations';
 import { usePage } from '@/hooks/usePages';
-import { injectMagazineReadOnly, injectDownloadScript, isRemoteHtmlUrl, fetchRemoteHtml, magazineHtmlCache } from '@/lib/magazineEmbed';
+import { injectMagazineReadOnly, injectDownloadScript, isRemoteHtmlUrl, fetchRemoteHtml, magazineHtmlCache, saveRemoteFile } from '@/lib/magazineEmbed';
 
 import { ZapButton } from '@/components/ZapButton';
 import { getAdminPubkeyHex } from '@/lib/adminUtils';
@@ -75,18 +75,7 @@ const ADMIN_PUBKEY = getAdminPubkeyHex();
 // ── Helpers ───────────────────────────────────────────────
 
 function handleDownload(url: string, filename: string) {
-  fetch(url)
-    .then(r => r.blob())
-    .then(blob => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(a.href);
-    })
-    .catch(() => window.open(url, '_blank'));
+  void saveRemoteFile(url, filename);
 }
 
 function deriveFilename(url: string, title: string): string {
