@@ -627,7 +627,7 @@ def build_pages():
       <p class="lead">Love is all we need. Pop art is how we express this feeling &#10084;&#65039;</p>
       <p class="lead">POPART.love is part of the studio <a href="https://bitpopart.com" target="_blank" rel="noopener"><strong>bitpopart.com</strong></a>.</p>
       <div class="hero-actions">
-        <a class="btn" href="/studio/#popup">I Love POPupART</a>
+        <a class="btn pinkfill" href="/studio/#popup">I Love POPupART</a>
         <a class="btn yellow" href="/shop/#stickers">See the stickers</a>
         <a class="btn blue" href="/shop/">Visit the shop</a>
       </div>
