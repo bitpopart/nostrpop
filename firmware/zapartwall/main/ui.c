@@ -1155,6 +1155,12 @@ static void test_switch_cb(lv_event_t *e)
     }
 }
 
+static void test_paid_cb(lv_event_t *e)
+{
+    // the real Zap & print flow, but for 21 sats in total
+    start_pay(2, sel, 21);
+}
+
 static void test_print_cb(lv_event_t *e)
 {
     s_test_pay = true;
@@ -1237,6 +1243,7 @@ static void refresh_saved(void);
 static bool test_mode(void);
 static void test_switch_cb(lv_event_t *e);
 static void test_print_cb(lv_event_t *e);
+static void test_paid_cb(lv_event_t *e);
 
 static void build_rail(void)
 {
@@ -1372,9 +1379,12 @@ static void build_home(lv_obj_t *p)
     h_total = label(pr, "", &lv_font_montserrat_24, C_ORANGE1);
     lv_obj_align(h_total, LV_ALIGN_TOP_MID, 0, 274);
     button(pr, 14, ch - 74, cw - 28, 56, "Zap & print", C_PINK1, C_PINK2, print_btn_cb, NULL);
-    h_testbtn = button(pr, 30, ch - 116, cw - 60, 34, "Test print (no sats)", 0x55555c, 0x1a1a1d, test_print_cb, NULL);
-    lv_obj_t *tl = lv_obj_get_child(h_testbtn, 0);
-    lv_obj_set_style_text_font(tl, &lv_font_montserrat_14, 0);
+    // test mode: a free test print and a cheap paid one (21 sats, real payment)
+    h_testbtn = plain(pr, 14, ch - 116, cw - 28, 36);
+    lv_obj_t *tb1 = button(h_testbtn, 0, 0, (cw - 34) / 2, 36, "Test (free)", 0x55555c, 0x1a1a1d, test_print_cb, NULL);
+    lv_obj_t *tb2 = button(h_testbtn, (cw - 34) / 2 + 6, 0, (cw - 34) / 2, 36, "Test 21 sats", C_ORANGE1, C_ORANGE2, test_paid_cb, NULL);
+    lv_obj_set_style_text_font(lv_obj_get_child(tb1, 0), &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(tb2, 0), &lv_font_montserrat_14, 0);
     show(h_testbtn, test_mode());
 }
 
