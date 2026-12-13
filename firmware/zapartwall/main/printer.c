@@ -7,6 +7,8 @@
 #include <string.h>
 
 #include "esp_http_client.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "esp_log.h"
 #include "mdns.h"
 #include "net.h"
@@ -21,6 +23,8 @@ PRINTJPG(2)
 PRINTJPG(3)
 
 static bool s_mdns_ok = false;
+static char s_formats[400];
+const char *printer_formats(void) { return s_formats; }
 
 // --------------------------------------------------------------- discovery
 
@@ -208,6 +212,41 @@ static void ipp_values(const uint8_t *r, int len, const char *want, char *out, s
     }
 }
 
+static int ipp_int(const uint8_t *r, int len, const char *want)
+{
+    int i = 8;
+    while (i < len) {
+        uint8_t tag = r[i++];
+        if (tag == 0x03) break;
+        if (tag < 0x10) continue;
+        if (i + 2 > len) break;
+        int nl = (r[i] << 8) | r[i + 1];
+        i += 2;
+        if (i + nl + 2 > len) break;
+        bool hit = (size_t)nl == strlen(want) && memcmp(r + i, want, nl) == 0;
+        i += nl;
+        int vl = (r[i] << 8) | r[i + 1];
+        i += 2;
+        if (i + vl > len) break;
+        if (hit && vl == 4) {
+            return (r[i] << 24) | (r[i + 1] << 16) | (r[i + 2] << 8) | r[i + 3];
+        }
+        i += vl;
+    }
+    return -1;
+}
+
+static const char *friendly(const char *reasons)
+{
+    if (strstr(reasons, "media-empty") || strstr(reasons, "media-needed")) return "Out of photo paper.";
+    if (strstr(reasons, "marker-supply-empty") || strstr(reasons, "marker-supply-low")) return "Ribbon is empty or missing.";
+    if (strstr(reasons, "media-jam")) return "Paper jam.";
+    if (strstr(reasons, "door-open") || strstr(reasons, "cover-open")) return "A cover is open.";
+    if (strstr(reasons, "document-format") || strstr(reasons, "unsupported")) return "The printer could not read this photo format.";
+    if (strstr(reasons, "media-type") || strstr(reasons, "media-size")) return "Wrong paper size loaded.";
+    return NULL;
+}
+
 bool printer_check(const printer_info_t *p, char *model, size_t mcap, bool *jpeg_ok)
 {
     uint8_t hb[512];
@@ -235,6 +274,7 @@ bool printer_check(const printer_info_t *p, char *model, size_t mcap, bool *jpeg
             snprintf(model, mcap, "%s", p->name);
         }
         ESP_LOGI(TAG, "%s formats: %s", model, fmts);
+        snprintf(s_formats, sizeof(s_formats), "%s", fmts);
     }
     free(resp);
     return ok;
@@ -261,7 +301,7 @@ void printer_save(const printer_info_t *p)
     cfg_set("prn_port", port);
 }
 
-bool printer_print(int art, int copies, char *err, size_t ecap)
+bool printer_print(int art, int copies, char *err, size_t ecap, void (*status)(const char *))
 {
     printer_info_t p;
     if (!printer_load(&p)) {
@@ -274,9 +314,17 @@ bool printer_print(int art, int copies, char *err, size_t ecap)
     if (copies < 1) copies = 1;
     if (copies > 10) copies = 10;
 
-    uint8_t hb[512], resp[256];
+    uint8_t hb[512];
+    uint8_t *resp = malloc(8192);
+    if (!resp) {
+        snprintf(err, ecap, "Out of memory.");
+        return false;
+    }
+    int rlen = 0;
+    uint8_t ver = 2;
     int status = -1;
     for (uint8_t v = 2; v >= 1 && status < 0; v--) {
+        ver = v;
         buf_t b = {hb, 0, sizeof(hb)};
         header(&b, v, 0x0002, &p);  // Print-Job
         attr_str(&b, 0x42, "job-name", "ZapArtWall");
@@ -284,18 +332,88 @@ bool printer_print(int art, int copies, char *err, size_t ecap)
         put8(&b, 0x02);  // job attributes
         attr_int(&b, 0x21, "copies", copies);
         put8(&b, 0x03);
-        status = ipp_send(&p, &b, s[k], e[k] - s[k], resp, sizeof(resp), NULL);
+        status = ipp_send(&p, &b, s[k], e[k] - s[k], resp, 8192, &rlen);
         if (status == 0x0503) {
             status = -1;
         }
     }
     if (status < 0) {
         snprintf(err, ecap, "Printer %s not reachable.", p.host);
+        free(resp);
         return false;
     }
     if (status >= 0x0100) {
-        snprintf(err, ecap, "Printer refused the job (IPP 0x%04x).", status);
+        char msg[120];
+        ipp_values(resp, rlen, "status-message", msg, sizeof(msg));
+        snprintf(err, ecap, "Printer refused the job (IPP 0x%04x) %s", status, msg);
+        free(resp);
         return false;
     }
-    return true;
+    int job = ipp_int(resp, rlen, "job-id");
+    ESP_LOGI(TAG, "job %d accepted", job);
+    if (job <= 0) {
+        free(resp);
+        return true;  // accepted, but the printer gives no job to follow
+    }
+
+    // follow the job until it is done, so problems show on the display
+    bool ok = false;
+    char line[160];
+    for (int t = 0; t < 120; t++) {
+        vTaskDelay(pdMS_TO_TICKS(2000));
+        buf_t b = {hb, 0, sizeof(hb)};
+        header(&b, ver, 0x0009, &p);  // Get-Job-Attributes
+        attr_int(&b, 0x21, "job-id", job);
+        put8(&b, 0x03);
+        rlen = 0;
+        if (ipp_send(&p, &b, NULL, 0, resp, 8192, &rlen) < 0) {
+            continue;
+        }
+        int state = ipp_int(resp, rlen, "job-state");
+        char reasons[200], jmsg[120];
+        ipp_values(resp, rlen, "job-state-reasons", reasons, sizeof(reasons));
+        ipp_values(resp, rlen, "job-state-message", jmsg, sizeof(jmsg));
+        ESP_LOGI(TAG, "job %d state %d reasons %s", job, state, reasons);
+        if (state == 9) {  // completed
+            ok = true;
+            break;
+        }
+        if (state == 7 || state == 8) {  // canceled / aborted
+            const char *f = friendly(reasons);
+            snprintf(err, ecap, "Printer stopped the job%s%s\n(%s)", f ? ": " : ".", f ? f : "", reasons[0] ? reasons : jmsg);
+            free(resp);
+            return false;
+        }
+        // pending, held or stopped: also look at the printer itself
+        char preasons[200] = "";
+        if (state == 4 || state == 6 || t % 3 == 2) {
+            buf_t pb = {hb, 0, sizeof(hb)};
+            header(&pb, ver, 0x000B, &p);
+            put8(&pb, 0x03);
+            int plen = 0;
+            uint8_t *pr = malloc(8192);
+            if (pr && ipp_send(&p, &pb, NULL, 0, pr, 8192, &plen) >= 0) {
+                ipp_values(pr, plen, "printer-state-reasons", preasons, sizeof(preasons));
+            }
+            free(pr);
+        }
+        const char *f = friendly(preasons);
+        if (!f) f = friendly(reasons);
+        const char *st = state == 3 ? "Waiting in the printer queue" : state == 4 ? "Job is on hold" : state == 5 ? "Printing" : state == 6 ? "Printer paused" : "Working";
+        if (f) {
+            snprintf(line, sizeof(line), "%s: %s", st, f);
+        } else if (preasons[0] && strcmp(preasons, "none") != 0) {
+            snprintf(line, sizeof(line), "%s...\n(printer: %s)", st, preasons);
+        } else {
+            snprintf(line, sizeof(line), "%s... (%ds)", st, (t + 1) * 2);
+        }
+        if (status) {
+            status(line);
+        }
+    }
+    free(resp);
+    if (!ok) {
+        snprintf(err, ecap, "No answer from the printer about job %d after 4 minutes.", job);
+    }
+    return ok;
 }

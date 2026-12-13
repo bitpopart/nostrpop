@@ -17,4 +17,7 @@ bool printer_check(const printer_info_t *p, char *model, size_t mcap, bool *jpeg
 bool printer_load(printer_info_t *p);
 void printer_save(const printer_info_t *p);
 // Prints artwork 0..2 as a 6x4 inch photo. Blocking.
-bool printer_print(int art, int copies, char *err, size_t ecap);
+// status() gets progress lines while the printer works on the job.
+bool printer_print(int art, int copies, char *err, size_t ecap, void (*status)(const char *));
+// Photo formats the last checked printer listed.
+const char *printer_formats(void);

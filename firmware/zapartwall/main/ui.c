@@ -432,14 +432,27 @@ typedef struct {
     int art, copies;
 } print_job_t;
 
+static void print_progress(const char *s)
+{
+    if (lvp_lock(-1)) {
+        if (ps_ov && ps_msg) {
+            lv_label_set_text(ps_msg, s);
+        }
+        if (prn_ov && prn_msg) {
+            lv_label_set_text(prn_msg, s);
+        }
+        lvp_unlock();
+    }
+}
+
 static void print_task(void *arg)
 {
     print_job_t j = *(print_job_t *)arg;
     free(arg);
-    char err[96] = "";
-    bool ok = printer_print(j.art, j.copies, err, sizeof(err));
+    char err[200] = "";
+    bool ok = printer_print(j.art, j.copies, err, sizeof(err), print_progress);
     if (lvp_lock(-1)) {
-        const char *m = ok ? LV_SYMBOL_OK " Printing now. Your photo is ready in about a minute." : err;
+        const char *m = ok ? LV_SYMBOL_OK " Printed! Take your photo from the printer." : err;
         if (pay && pay_msg) {
             lv_label_set_text(pay_msg, m);
         }
@@ -447,7 +460,7 @@ static void print_task(void *arg)
             lv_label_set_text(prn_msg, m);
         }
         if (ps_ov && ps_msg) {
-            lv_label_set_text(ps_msg, ok ? LV_SYMBOL_OK " Printing now.\nYour photo is ready in about a minute per copy." : err);
+            lv_label_set_text(ps_msg, ok ? LV_SYMBOL_OK " Printed!\nTake your photo from the printer." : err);
             if (ps_btn) {
                 show(ps_btn, !ok || ps_test);
                 btn_text(ps_btn, ok ? LV_SYMBOL_IMAGE "  Print again" : LV_SYMBOL_REFRESH "  Try again");
@@ -500,9 +513,9 @@ static void prn_check_task(void *arg)
             if (!ok) {
                 lv_label_set_text_fmt(prn_msg, "Could not talk to %s.", prn_found[i].host);
             } else if (jpeg) {
-                lv_label_set_text_fmt(prn_msg, LV_SYMBOL_OK " Connected: %.40s\nPhotos (JPEG) supported. Try a test photo.", model);
+                lv_label_set_text_fmt(prn_msg, LV_SYMBOL_OK " Connected: %.40s\nPhotos (JPEG) supported. Formats: %.120s", model, printer_formats());
             } else {
-                lv_label_set_text_fmt(prn_msg, "Connected: %.40s\nIt did not list JPEG photos. A test photo may still work.", model);
+                lv_label_set_text_fmt(prn_msg, "Connected: %.40s\nNo JPEG listed. Formats: %.120s", model, printer_formats());
             }
         }
         printer_label_refresh();
@@ -705,11 +718,12 @@ static void print_screen_open(void)
         lv_label_set_text(pl, "Printer: not set up");
     }
     lv_obj_set_width(pl, 300);
+    lv_label_set_long_mode(pl, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(pl, 404, 74);
     lv_obj_t *sz = label(panel, "6 x 4 in (10 x 15 cm) photo", &lv_font_montserrat_14, C_DIM);
     lv_obj_set_pos(sz, 404, 102);
 
-    ps_msg = label(panel, "", &lv_font_montserrat_20, C_TXT);
+    ps_msg = label(panel, "", &lv_font_montserrat_16, C_TXT);
     lv_obj_set_width(ps_msg, 300);
     lv_label_set_long_mode(ps_msg, LV_LABEL_LONG_WRAP);
     lv_obj_set_pos(ps_msg, 404, 140);
