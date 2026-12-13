@@ -75,7 +75,7 @@ export default function ZapArtWall({
       <h1 className="sr-only">{heading}</h1>
       <iframe
         ref={frameRef}
-        src={src}
+        src={`${src}?t=${Math.floor(Date.now() / 60000)}`}
         allow="serial; usb"
         title="ZapArtWall installer"
         className="w-full border-0 block"
