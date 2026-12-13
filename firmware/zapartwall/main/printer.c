@@ -10,7 +10,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "esp_log.h"
+#include "esp_heap_caps.h"
 #include "mdns.h"
+#include "esp32s3/rom/tjpgd.h"
 #include "net.h"
 
 static const char *TAG = "printer";
@@ -301,6 +303,262 @@ void printer_save(const printer_info_t *p)
     cfg_set("prn_port", port);
 }
 
+// ------------------------------------------------------------ raster output
+// The photo is decoded from JPEG in 16-line strips and sent as PWG raster
+// (Mopria) or URF (AirPrint). Most photo printers only print these formats.
+
+#define PW 1200  // 4 x 6 inch at 300 dpi, portrait
+#define PH 1800
+
+typedef struct {
+    const uint8_t *src;
+    size_t len, pos;
+    uint8_t *band;      // PW x 16 RGB
+    int band_top;
+    uint8_t *line;      // encoded line
+    esp_http_client_handle_t c;
+    size_t total;       // bytes of encoded raster
+    bool send, fail;
+} rast_t;
+
+static UINT jin(JDEC *jd, BYTE *buf, UINT n)
+{
+    rast_t *r = (rast_t *)jd->device;
+    if (r->pos + n > r->len) {
+        n = r->len - r->pos;
+    }
+    if (buf) {
+        memcpy(buf, r->src + r->pos, n);
+    }
+    r->pos += n;
+    return n;
+}
+
+// PWG/URF line: repeat count, then runs (0..127 = repeat next pixel n+1, 129..255 = 257-n literal pixels)
+static int encode_line(const uint8_t *row, uint8_t *o)
+{
+    int n = 0;
+    o[n++] = 0;
+    for (int x = 0; x < PW;) {
+        int r = 1;
+        while (x + r < PW && r < 128 && memcmp(row + x * 3, row + (x + r) * 3, 3) == 0) r++;
+        if (r > 1) {
+            o[n++] = r - 1;
+            memcpy(o + n, row + x * 3, 3);
+            n += 3;
+            x += r;
+        } else {
+            int s = x, l = 0;
+            while (x < PW && l < 128) {
+                if (x + 1 < PW && memcmp(row + x * 3, row + (x + 1) * 3, 3) == 0) break;
+                x++;
+                l++;
+            }
+            if (l == 1) {
+                o[n++] = 0;
+            } else {
+                o[n++] = 257 - l;
+            }
+            memcpy(o + n, row + s * 3, l * 3);
+            n += l * 3;
+        }
+    }
+    return n;
+}
+
+static bool http_write_all(esp_http_client_handle_t c, const uint8_t *d, size_t n)
+{
+    while (n) {
+        int w = esp_http_client_write(c, (const char *)d, n);
+        if (w <= 0) return false;
+        d += w;
+        n -= w;
+    }
+    return true;
+}
+
+static UINT jout(JDEC *jd, void *bmp, JRECT *rc)
+{
+    rast_t *r = (rast_t *)jd->device;
+    int w = rc->right - rc->left + 1;
+    for (int y = rc->top; y <= rc->bottom; y++) {
+        int by = y - r->band_top;
+        if (by < 0 || by >= 16) return 0;
+        memcpy(r->band + (by * PW + rc->left) * 3, (uint8_t *)bmp + (y - rc->top) * w * 3, w * 3);
+    }
+    if (rc->right == PW - 1) {  // strip complete
+        for (int y = r->band_top; y <= rc->bottom; y++) {
+            int n = encode_line(r->band + (y - r->band_top) * PW * 3, r->line);
+            r->total += n;
+            if (r->send && !http_write_all(r->c, r->line, n)) {
+                r->fail = true;
+                return 0;
+            }
+        }
+        r->band_top = rc->bottom + 1;
+    }
+    return 1;
+}
+
+static bool decode_pass(rast_t *r)
+{
+    void *work = malloc(4096);
+    JDEC *jd = malloc(sizeof(JDEC));
+    bool ok = false;
+    r->pos = 0;
+    r->band_top = 0;
+    if (work && jd && jd_prepare(jd, jin, work, 4096, r) == JDR_OK && jd->width == PW && jd->height == PH) {
+        ok = jd_decomp(jd, jout, 0) == JDR_OK && !r->fail;
+    } else {
+        ESP_LOGE(TAG, "jpeg prepare failed");
+    }
+    free(work);
+    free(jd);
+    return ok;
+}
+
+static void be32(uint8_t *p, uint32_t v)
+{
+    p[0] = v >> 24;
+    p[1] = v >> 16;
+    p[2] = v >> 8;
+    p[3] = v;
+}
+
+// raster file + page header; returns its length
+static int raster_header(bool pwg, uint8_t *h)
+{
+    if (!pwg) {
+        memset(h, 0, 44);
+        memcpy(h, "UNIRAST", 8);
+        be32(h + 8, 1);
+        uint8_t *p = h + 12;
+        p[0] = 24;  // bits per pixel
+        p[1] = 1;   // sRGB
+        p[2] = 1;   // no duplex
+        p[3] = 4;   // normal quality
+        be32(p + 12, PW);
+        be32(p + 16, PH);
+        be32(p + 20, 300);
+        return 44;
+    }
+    memset(h, 0, 4 + 1796);
+    memcpy(h, "RaS2", 4);
+    uint8_t *p = h + 4;
+    strcpy((char *)p, "PwgRaster");
+    be32(p + 276, 300);
+    be32(p + 280, 300);
+    be32(p + 340, 1);       // NumCopies
+    be32(p + 352, 288);     // PageSize in points
+    be32(p + 356, 432);
+    be32(p + 372, PW);
+    be32(p + 376, PH);
+    be32(p + 384, 8);       // bits per color
+    be32(p + 388, 24);      // bits per pixel
+    be32(p + 392, PW * 3);  // bytes per line
+    be32(p + 396, 0);       // chunky
+    be32(p + 400, 19);      // sRGB
+    be32(p + 420, 3);       // colors
+    be32(p + 452, 1);       // total pages
+    be32(p + 456, 1);       // cross feed transform
+    be32(p + 460, 1);       // feed transform
+    be32(p + 472, PW);      // image box right
+    be32(p + 476, PH);      // image box bottom
+    be32(p + 480, 0xffffff);
+    strcpy((char *)p + 1732, "na_index-4x6_4x6in");
+    return 4 + 1796;
+}
+
+// Sends Print-Job with the photo as raster. Returns the IPP status or -1; job id in *job.
+static int print_raster(const printer_info_t *p, uint8_t ver, bool pwg, const uint8_t *jpg, size_t jlen, int copies,
+                        uint8_t *resp, int rcap, int *rlen)
+{
+    rast_t r = {.src = jpg, .len = jlen};
+    r.band = heap_caps_malloc(PW * 16 * 3, MALLOC_CAP_SPIRAM);
+    r.line = malloc(PW * 3 + PW + 8);
+    uint8_t *rh = malloc(1800);
+    int status = -1;
+    if (!r.band || !r.line || !rh) goto out;
+    if (!decode_pass(&r)) {
+        ESP_LOGE(TAG, "decode failed");
+        goto out;
+    }
+    size_t body = r.total;
+    int rhl = raster_header(pwg, rh);
+
+    uint8_t hb[512];
+    buf_t b = {hb, 0, sizeof(hb)};
+    header(&b, ver, 0x0002, p);
+    attr_str(&b, 0x42, "job-name", "ZapArtWall");
+    attr_str(&b, 0x49, "document-format", pwg ? "image/pwg-raster" : "image/urf");
+    put8(&b, 0x02);
+    attr_int(&b, 0x21, "copies", copies);
+    put8(&b, 0x03);
+
+    char url[160];
+    snprintf(url, sizeof(url), "http://%s:%u/%s", p->host, p->port, p->path);
+    esp_http_client_config_t cfg = {
+        .url = url, .method = HTTP_METHOD_POST, .timeout_ms = 60000, .buffer_size = 2048, .buffer_size_tx = 1024};
+    r.c = esp_http_client_init(&cfg);
+    if (!r.c) goto out;
+    esp_http_client_set_header(r.c, "Content-Type", "application/ipp");
+    if (esp_http_client_open(r.c, b.len + rhl + body) == ESP_OK && http_write_all(r.c, hb, b.len) &&
+        http_write_all(r.c, rh, rhl)) {
+        r.send = true;
+        r.total = 0;
+        if (decode_pass(&r) && esp_http_client_fetch_headers(r.c) >= 0 && esp_http_client_get_status_code(r.c) == 200) {
+            int n = 0, k;
+            while (n < rcap && (k = esp_http_client_read(r.c, (char *)resp + n, rcap - n)) > 0) n += k;
+            *rlen = n;
+            if (n >= 4) status = (resp[2] << 8) | resp[3];
+        }
+    }
+    esp_http_client_cleanup(r.c);
+out:
+    heap_caps_free(r.band);
+    free(r.line);
+    free(rh);
+    return status;
+}
+
+// Cancels jobs that are still waiting (old test prints can block the queue).
+static void clear_queue(const printer_info_t *p, uint8_t ver)
+{
+    uint8_t hb[512];
+    uint8_t *resp = malloc(8192);
+    if (!resp) return;
+    buf_t b = {hb, 0, sizeof(hb)};
+    header(&b, ver, 0x000A, p);  // Get-Jobs (not completed)
+    put8(&b, 0x03);
+    int rlen = 0;
+    if (ipp_send(p, &b, NULL, 0, resp, 8192, &rlen) >= 0) {
+        int i = 8;
+        while (i + 3 < rlen) {
+            uint8_t tag = resp[i++];
+            if (tag == 0x03) break;
+            if (tag < 0x10) continue;
+            int nl = (resp[i] << 8) | resp[i + 1];
+            i += 2;
+            bool hit = nl == 6 && memcmp(resp + i, "job-id", 6) == 0;
+            i += nl;
+            int vl = (resp[i] << 8) | resp[i + 1];
+            i += 2;
+            if (hit && vl == 4) {
+                int id = (resp[i] << 24) | (resp[i + 1] << 16) | (resp[i + 2] << 8) | resp[i + 3];
+                buf_t cb = {hb, 0, sizeof(hb)};
+                header(&cb, ver, 0x0008, p);  // Cancel-Job
+                attr_int(&cb, 0x21, "job-id", id);
+                put8(&cb, 0x03);
+                uint8_t tmp[128];
+                ipp_send(p, &cb, NULL, 0, tmp, sizeof(tmp), NULL);
+                ESP_LOGI(TAG, "cancelled old job %d", id);
+            }
+            i += vl;
+        }
+    }
+    free(resp);
+}
+
 bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)(const char *))
 {
     printer_info_t p;
@@ -323,7 +581,27 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
     int rlen = 0;
     uint8_t ver = 2;
     int status = -1;
-    for (uint8_t v = 2; v >= 1 && status < 0; v--) {
+
+    // which photo format does this printer print?
+    if (!s_formats[0]) {
+        char model[80];
+        bool j;
+        printer_check(&p, model, sizeof(model), &j);
+    }
+    bool pwg = strstr(s_formats, "image/pwg-raster") != NULL;
+    bool urf = strstr(s_formats, "image/urf") != NULL;
+    if (progress) {
+        progress(pwg ? "Preparing the photo (PWG raster)..." : urf ? "Preparing the photo (URF)..." : "Sending the photo (JPEG)...");
+    }
+    clear_queue(&p, 2);
+    if (pwg || urf) {
+        for (uint8_t v = 2; v >= 1 && status < 0; v--) {
+            ver = v;
+            status = print_raster(&p, v, pwg, s[k], e[k] - s[k], copies, resp, 8192, &rlen);
+            if (status == 0x0503) status = -1;
+        }
+    }
+    for (uint8_t v = 2; v >= 1 && status < 0 && !pwg && !urf; v--) {
         ver = v;
         buf_t b = {hb, 0, sizeof(hb)};
         header(&b, v, 0x0002, &p);  // Print-Job
@@ -413,7 +691,7 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
     }
     free(resp);
     if (!ok) {
-        snprintf(err, ecap, "No answer from the printer about job %d after 4 minutes.", job);
+        snprintf(err, ecap, "Job %d never started. Printer formats: %.100s", job, s_formats);
     }
     return ok;
 }
