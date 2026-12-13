@@ -823,18 +823,21 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
     resolve_media();
     bool pwg = strstr(s_formats, "image/pwg-raster") != NULL;
     bool urf = strstr(s_formats, "image/urf") != NULL;
+    // JPEG first: small and fast. Raster (slow, made on the display) only as a backup.
+    bool jpeg = strstr(s_formats, "image/jpeg") != NULL || (!pwg && !urf);
+    bool use_jpeg = jpeg;
     if (progress) {
-        progress(pwg ? "Preparing the photo (PWG raster)..." : urf ? "Preparing the photo (URF)..." : "Sending the photo (JPEG)...");
+        progress(use_jpeg ? "Sending the photo..." : pwg ? "Preparing the photo (PWG raster)..." : "Preparing the photo (URF)...");
     }
     clear_queue(&p, 2);
-    if (pwg || urf) {
+    if (!use_jpeg) {
         for (uint8_t v = 2; v >= 1 && status < 0; v--) {
             ver = v;
             status = print_raster(&p, v, pwg, s[k], e[k] - s[k], copies, resp, 8192, &rlen);
             if (status == 0x0503) status = -1;
         }
     }
-    for (uint8_t v = 2; v >= 1 && status < 0 && !pwg && !urf; v--) {
+    for (uint8_t v = 2; v >= 1 && status < 0 && use_jpeg; v--) {
         ver = v;
         buf_t b = {hb, 0, sizeof(hb)};
         header(&b, v, 0x0002, &p);  // Print-Job
@@ -842,6 +845,9 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
         attr_str(&b, 0x49, "document-format", "image/jpeg");
         put8(&b, 0x02);  // job attributes
         attr_int(&b, 0x21, "copies", copies);
+        if (s_job_media[0]) {
+            attr_str(&b, 0x44, "media", s_job_media);
+        }
         put8(&b, 0x03);
         status = ipp_send(&p, &b, s[k], e[k] - s[k], resp, 8192, &rlen);
         if (status == 0x0503) {
@@ -888,6 +894,30 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
         if (state == 9) {  // completed
             ok = true;
             break;
+        }
+        // JPEG still not started after 30 s: cancel it and send the raster version instead
+        if (use_jpeg && state == 3 && t >= 14 && (pwg || urf)) {
+            buf_t cb = {hb, 0, sizeof(hb)};
+            header(&cb, ver, 0x0008, &p);  // Cancel-Job
+            attr_int(&cb, 0x21, "job-id", job);
+            put8(&cb, 0x03);
+            uint8_t tmp[128];
+            ipp_send(&p, &cb, NULL, 0, tmp, sizeof(tmp), NULL);
+            use_jpeg = false;
+            if (progress) {
+                progress(pwg ? "Not started yet. Trying PWG raster (takes longer)..." : "Not started yet. Trying URF (takes longer)...");
+            }
+            rlen = 0;
+            int st = print_raster(&p, ver, pwg, s[k], e[k] - s[k], copies, resp, 8192, &rlen);
+            int nj = st >= 0 && st < 0x0100 ? ipp_int(resp, rlen, "job-id") : -1;
+            if (nj <= 0) {
+                snprintf(err, ecap, "The printer did not take the photo (JPEG or raster).");
+                free(resp);
+                return false;
+            }
+            job = nj;
+            t = 0;
+            continue;
         }
         if (state == 7 || state == 8) {  // canceled / aborted
             const char *f = friendly(reasons);
