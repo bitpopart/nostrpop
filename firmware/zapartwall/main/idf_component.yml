@@ -11,3 +11,6 @@ dependencies:
 
   espressif/esp_websocket_client:
     version: "^1.2"
+
+  espressif/esp_tinyusb:
+    version: "~3.0.1"

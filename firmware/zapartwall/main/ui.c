@@ -14,6 +14,7 @@
 #include "lvgl.h"
 #include "net.h"
 #include "nostr.h"
+#include "usbdrive.h"
 #include "version.h"
 
 static const char *TAG = "ui";
@@ -973,13 +974,45 @@ static void build_artist(lv_obj_t *p)
 // opens a web page instead: art slideshow, zap QR and the same celebration.
 #define BEAMER_URL "https://bitpopart.com/zapartwall-app/beamer.html"
 static lv_obj_t *beamer_ov;
+static lv_obj_t *usb_btn, *usb_msg;
 
 static void beamer_close_cb(lv_event_t *e)
 {
     if (beamer_ov) {
         lv_obj_delete(beamer_ov);
         beamer_ov = NULL;
+        usb_btn = usb_msg = NULL;
     }
+}
+
+
+static void usb_task(void *arg)
+{
+    esp_err_t err = usbdrive_start();
+    if (lvp_lock(-1)) {
+        if (beamer_ov && usb_msg) {
+            if (err == ESP_OK) {
+                lv_label_set_text(usb_msg, LV_SYMBOL_OK " USB drive ready. Open USB / Photos on the beamer.\n"
+                                                        "Restart the display to use updates again.");
+                btn_text(usb_btn, LV_SYMBOL_USB "  USB drive on");
+            } else if (err == ESP_ERR_NOT_FOUND) {
+                lv_label_set_text(usb_msg, "Needs a Full install once (new storage area).");
+            } else {
+                lv_label_set_text_fmt(usb_msg, "USB drive failed: %s", esp_err_to_name(err));
+            }
+        }
+        lvp_unlock();
+    }
+    vTaskDelete(NULL);
+}
+
+static void usb_start_cb(lv_event_t *e)
+{
+    if (usbdrive_running()) {
+        return;
+    }
+    lv_label_set_text(usb_msg, "Copying the art to the drive...");
+    xTaskCreate(usb_task, "usbdrv", 6 * 1024, NULL, 4, NULL);
 }
 
 static void beamer_open_cb(lv_event_t *e)
@@ -991,34 +1024,51 @@ static void beamer_open_cb(lv_event_t *e)
     lv_obj_set_style_bg_color(beamer_ov, lv_color_black(), 0);
     lv_obj_set_style_bg_opa(beamer_ov, LV_OPA_90, 0);
     lv_obj_add_flag(beamer_ov, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_t *panel = card(beamer_ov, 90, 20, 620, 440);
+    lv_obj_t *panel = card(beamer_ov, 40, 14, 720, 452);
 
     lv_obj_t *h = label(panel, LV_SYMBOL_VIDEO "  Show it on a beamer", &lv_font_montserrat_24, C_TXT);
-    lv_obj_set_pos(h, 24, 20);
+    lv_obj_set_pos(h, 24, 16);
 
+    // left: smart beamer with Wi-Fi and a browser
+    lv_obj_t *l1 = label(panel, "Smart beamer (Wi-Fi)", &lv_font_montserrat_20, C_ORANGE1);
+    lv_obj_set_pos(l1, 24, 62);
     lv_obj_t *qr = lv_qrcode_create(panel);
-    lv_qrcode_set_size(qr, 230);
+    lv_qrcode_set_size(qr, 170);
     lv_qrcode_set_dark_color(qr, lv_color_black());
     lv_qrcode_set_light_color(qr, lv_color_white());
     lv_obj_set_style_border_color(qr, lv_color_white(), 0);
-    lv_obj_set_style_border_width(qr, 6, 0);
+    lv_obj_set_style_border_width(qr, 5, 0);
     lv_qrcode_update(qr, BEAMER_URL, strlen(BEAMER_URL));
-    lv_obj_set_pos(qr, 24, 70);
+    lv_obj_set_pos(qr, 24, 98);
+    lv_obj_t *t1 = label(panel,
+                         "Open this page in the beamer's browser, a Chromecast or a laptop. Art, zap QR and live "
+                         "celebrations.\nbitpopart.com/zapartwall-app/beamer.html",
+                         &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_width(t1, 310);
+    lv_label_set_long_mode(t1, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(t1, 24, 284);
 
-    lv_obj_t *t = label(panel,
-                        "Open this page on the beamer, a Chromecast, a smart TV or a laptop connected to it.\n\n"
-                        "It shows your art full screen with a zap QR, and celebrates every zap, together with this display.\n\n"
-                        "Click the page or press F for full screen.",
-                        &lv_font_montserrat_16, C_TXT);
-    lv_obj_set_width(t, 310);
-    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
-    lv_obj_set_pos(t, 284, 74);
+    // right: any beamer with a USB port
+    lv_obj_t *l2 = label(panel, "Any beamer with USB", &lv_font_montserrat_20, C_ORANGE1);
+    lv_obj_set_pos(l2, 370, 62);
+    lv_obj_t *t2 = label(panel,
+                         "1. Connect the display's USB port to the beamer's USB port.\n"
+                         "2. Press Start USB drive.\n"
+                         "3. On the beamer open USB / Media / Photos and start the slideshow.",
+                         &lv_font_montserrat_16, C_TXT);
+    lv_obj_set_width(t2, 320);
+    lv_label_set_long_mode(t2, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(t2, 370, 98);
+    usb_btn = button(panel, 370, 262, 320, 52, usbdrive_running() ? LV_SYMBOL_USB "  USB drive on" : LV_SYMBOL_USB "  Start USB drive",
+                     0xffd27a, 0xff8a1f, usb_start_cb, NULL);
+    usb_msg = label(panel, usbdrive_running() ? "USB drive is on until the next restart." : "Art + a zap QR card, as photos.",
+                    &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_width(usb_msg, 320);
+    lv_label_set_long_mode(usb_msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(usb_msg, 370, 322);
 
-    lv_obj_t *u = label(panel, "bitpopart.com/zapartwall-app/beamer.html", &lv_font_montserrat_14, C_ORANGE1);
-    lv_obj_set_pos(u, 24, 320);
-
-    button(panel, 210, 370, 200, 48, "Close", 0x55555c, 0x1a1a1d, beamer_close_cb, NULL);
-    button(panel, 620 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, beamer_close_cb, NULL);
+    button(panel, 260, 392, 200, 46, "Close", 0x55555c, 0x1a1a1d, beamer_close_cb, NULL);
+    button(panel, 720 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, beamer_close_cb, NULL);
 }
 
 static void build_viewer(void)

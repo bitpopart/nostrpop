@@ -5,6 +5,7 @@ idf_component_register(
         "lvgl_port.c"
         "net.c"
         "nostr.c"
+        "usbdrive.c"
         "board/waveshare_rgb_lcd_port.c"
     INCLUDE_DIRS
         "."
@@ -12,7 +13,11 @@ idf_component_register(
     EMBED_FILES
         "art/art0.rgb565"
         "art/art1.rgb565"
-        "art/art2.rgb565")
+        "art/art2.rgb565"
+        "beamer/slide1.jpg"
+        "beamer/slide2.jpg"
+        "beamer/slide3.jpg"
+        "beamer/slide4.jpg")
 
 idf_build_get_property(build_components BUILD_COMPONENTS)
 if("lvgl" IN_LIST build_components)
