@@ -27,6 +27,8 @@ PRINTJPG(3)
 static bool s_mdns_ok = false;
 static char s_formats[400];
 static char s_media[64];
+static char s_media_list[400];
+static char s_job_media[64];
 const char *printer_media(void) { return s_media; }
 const char *printer_formats(void) { return s_formats; }
 
@@ -286,7 +288,9 @@ bool printer_check(const printer_info_t *p, char *model, size_t mcap, bool *jpeg
         }
         char *comma = strchr(media, ',');
         if (comma) *comma = 0;
-        snprintf(s_media, sizeof(s_media), "%s", media);
+        media[63] = 0;
+        snprintf(s_media, sizeof(s_media), "%.63s", media);
+        ipp_values(resp, rlen, "media-supported", s_media_list, sizeof(s_media_list));
         ESP_LOGI(TAG, "media: %s", s_media);
     }
     free(resp);
@@ -352,6 +356,8 @@ typedef struct {
     int band_top;
     uint8_t *line;      // encoded line
     uint8_t *row;       // one output row (OW pixels)
+    int16_t *xmap;      // output column -> source column, -1 = white
+    int next_ty, offy, SH;
     esp_http_client_handle_t c;
     size_t total;       // bytes of encoded raster
     bool send, fail;
@@ -442,18 +448,21 @@ static UINT jout(JDEC *jd, void *bmp, JRECT *rc)
         if (by < 0 || by >= 16) return 0;
         memcpy(r->band + (by * PW + rc->left) * 3, (uint8_t *)bmp + (y - rc->top) * w * 3, w * 3);
     }
-    if (rc->right == PW - 1) {  // strip complete
-        int oy = (PH - OH) / 2, ox = (PW - OW) / 2;
-        for (int y = r->band_top; y <= rc->bottom; y++) {
-            int ty = y - oy;
-            if (ty < 0 || ty >= OH) continue;  // cropped away
-            const uint8_t *src = r->band + (y - r->band_top) * PW * 3;
-            memset(r->row, 0xff, OW * 3);
+    if (rc->right == PW - 1) {  // strip complete: emit every output row that maps into it
+        while (r->next_ty < r->offy + r->SH) {
+            int sy = (r->next_ty - r->offy) * PH / r->SH;
+            if (sy > rc->bottom) break;
+            const uint8_t *src = r->band + (sy - r->band_top) * PW * 3;
             for (int x = 0; x < OW; x++) {
-                int sx = x + ox;
-                if (sx >= 0 && sx < PW) memcpy(r->row + x * 3, src + sx * 3, 3);
+                int sx = r->xmap[x];
+                if (sx < 0) {
+                    memset(r->row + x * 3, 0xff, 3);
+                } else {
+                    memcpy(r->row + x * 3, src + sx * 3, 3);
+                }
             }
             if (!emit_row(r)) return 0;
+            r->next_ty++;
         }
         r->band_top = rc->bottom + 1;
     }
@@ -467,10 +476,25 @@ static bool decode_pass(rast_t *r)
     bool ok = false;
     r->pos = 0;
     r->band_top = 0;
-    int oy = (PH - OH) / 2;
+    // fit the photo on the paper, keeping its shape
+    int SW, SH;
+    if ((long)OW * PH <= (long)OH * PW) {
+        SW = OW;
+        SH = PH * OW / PW;
+    } else {
+        SH = OH;
+        SW = PW * OH / PH;
+    }
+    int offx = (OW - SW) / 2;
+    r->offy = (OH - SH) / 2;
+    r->SH = SH;
+    for (int x = 0; x < OW; x++) {
+        r->xmap[x] = (x < offx || x >= offx + SW) ? -1 : (int16_t)((x - offx) * PW / SW);
+    }
+    r->next_ty = r->offy;
     if (work && jd && jd_prepare(jd, jin, work, 4096, r) == JDR_OK && jd->width == PW && jd->height == PH) {
-        ok = (oy >= 0 || emit_white(r, -oy)) && jd_decomp(jd, jout, 0) == JDR_OK && !r->fail;
-        if (ok && oy < 0) ok = emit_white(r, OH - PH - (-oy));
+        ok = emit_white(r, r->offy) && jd_decomp(jd, jout, 0) == JDR_OK && !r->fail;
+        if (ok) ok = emit_white(r, OH - r->next_ty);
     } else {
         ESP_LOGE(TAG, "jpeg prepare failed");
     }
@@ -527,7 +551,7 @@ static int raster_header(bool pwg, uint8_t *h)
     be32(p + 472, OW);      // image box right
     be32(p + 476, OH);      // image box bottom
     be32(p + 480, 0xffffff);
-    snprintf((char *)p + 1732, 64, "%s", s_media[0] ? s_media : "na_index-4x6_4x6in");
+    snprintf((char *)p + 1732, 64, "%s", s_job_media[0] ? s_job_media : "na_index-4x6_4x6in");
     return 4 + 1796;
 }
 
@@ -537,12 +561,13 @@ static int print_raster(const printer_info_t *p, uint8_t ver, bool pwg, const ui
 {
     rast_t r = {.src = jpg, .len = jlen};
     r.band = heap_caps_malloc(PW * 16 * 3, MALLOC_CAP_SPIRAM);
-    media_pixels(s_media);
+    media_pixels(s_job_media);
     r.line = malloc(OW * 3 + OW + 8);
     r.row = malloc(OW * 3);
+    r.xmap = malloc(OW * sizeof(int16_t));
     uint8_t *rh = malloc(1800);
     int status = -1;
-    if (!r.band || !r.line || !r.row || !rh) goto out;
+    if (!r.band || !r.line || !r.row || !r.xmap || !rh) goto out;
     if (!decode_pass(&r)) {
         ESP_LOGE(TAG, "decode failed");
         goto out;
@@ -557,8 +582,8 @@ static int print_raster(const printer_info_t *p, uint8_t ver, bool pwg, const ui
     attr_str(&b, 0x49, "document-format", pwg ? "image/pwg-raster" : "image/urf");
     put8(&b, 0x02);
     attr_int(&b, 0x21, "copies", copies);
-    if (s_media[0]) {
-        attr_str(&b, 0x44, "media", s_media);
+    if (s_job_media[0]) {
+        attr_str(&b, 0x44, "media", s_job_media);
     }
     put8(&b, 0x03);
 
@@ -585,6 +610,7 @@ out:
     heap_caps_free(r.band);
     free(r.line);
     free(r.row);
+    free(r.xmap);
     free(rh);
     return status;
 }
@@ -718,6 +744,53 @@ void printer_diag(char *out, size_t cap)
     free(resp);
 }
 
+// Paper choice: "6" = largest paper the printer lists, "3" = smallest, else the loaded paper.
+static float media_area(const char *m, size_t len)
+{
+    char tmp[64];
+    if (len >= sizeof(tmp)) len = sizeof(tmp) - 1;
+    memcpy(tmp, m, len);
+    tmp[len] = 0;
+    const char *u = strrchr(tmp, '_');
+    float a = 0, b = 0;
+    char unit[4] = "";
+    if (!u || sscanf(u + 1, "%fx%f%2s", &a, &b, unit) != 3) return -1;
+    if (strcmp(unit, "in") == 0) {
+        a *= 25.4f;
+        b *= 25.4f;
+    }
+    return a * b;
+}
+
+static void resolve_media(void)
+{
+    char want[4];
+    cfg_get("paper", want, sizeof(want), "6");
+    snprintf(s_job_media, sizeof(s_job_media), "%s", s_media);
+    if (!s_media_list[0]) return;
+    float best = want[0] == '3' ? 1e12f : -1;
+    const char *p = s_media_list;
+    while (*p) {
+        const char *e = strchr(p, ',');
+        size_t len = e ? (size_t)(e - p) : strlen(p);
+        float a = media_area(p, len);
+        if (a > 0 && len < sizeof(s_job_media) && ((want[0] == '3' && a < best) || (want[0] != '3' && a > best))) {
+            best = a;
+            memcpy(s_job_media, p, len);
+            s_job_media[len] = 0;
+        }
+        if (!e) break;
+        p = e + 1;
+    }
+    ESP_LOGI(TAG, "paper %s -> %s (loaded %s)", want, s_job_media, s_media);
+}
+
+const char *printer_job_media(void)
+{
+    resolve_media();
+    return s_job_media;
+}
+
 bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)(const char *))
 {
     printer_info_t p;
@@ -747,6 +820,7 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
         bool j;
         printer_check(&p, model, sizeof(model), &j);
     }
+    resolve_media();
     bool pwg = strstr(s_formats, "image/pwg-raster") != NULL;
     bool urf = strstr(s_formats, "image/urf") != NULL;
     if (progress) {

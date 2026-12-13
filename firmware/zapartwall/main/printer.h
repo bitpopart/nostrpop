@@ -26,3 +26,5 @@ const char *printer_formats(void);
 const char *printer_media(void);
 // Human-readable dump of what the printer reports, for troubleshooting.
 void printer_diag(char *out, size_t cap);
+// Paper the next print will use (from the 6/3 inch choice in settings).
+const char *printer_job_media(void);

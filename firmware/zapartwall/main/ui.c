@@ -75,7 +75,7 @@ static lv_obj_t *viewer, *v_img, *v_ph, *v_name, *v_zaps;
 static lv_obj_t *zlist_zaps[N_ART];
 // settings
 static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status, *s_scan_btn, *s_scan_list, *s_saved_list;
-static lv_obj_t *h_testbtn, *h_prn;
+static lv_obj_t *h_testbtn, *h_prn, *h_paper6, *h_paper3;
 static bool s_test_pay;
 static int s_saved_ver = -1;
 static char s_saved_cur[33] = "";
@@ -404,6 +404,23 @@ static void celebrate(void)
 }
 
 static void pay_close_cb(lv_event_t *e);
+
+// paper size choice on the Print card (the paper loaded in the printer)
+static void paper_refresh(void)
+{
+    char v[4];
+    cfg_get("paper", v, sizeof(v), "6");
+    bool six = v[0] != '3';
+    if (h_paper6) lv_obj_set_style_opa(h_paper6, six ? LV_OPA_COVER : LV_OPA_40, 0);
+    if (h_paper3) lv_obj_set_style_opa(h_paper3, six ? LV_OPA_40 : LV_OPA_COVER, 0);
+}
+
+static void paper_cb(lv_event_t *e)
+{
+    int p = (int)(intptr_t)lv_event_get_user_data(e);
+    cfg_set("paper", p == 3 ? "3" : "6");
+    paper_refresh();
+}
 
 // ----------------------------------------------------------------- printer
 static lv_obj_t *ps_ov, *ps_msg, *ps_btn;
@@ -754,7 +771,12 @@ static void print_screen_open(void)
     lv_label_set_long_mode(pl, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(pl, 404, 74);
     lv_obj_t *sz = label(panel, "", &lv_font_montserrat_14, C_DIM);
-    lv_label_set_text_fmt(sz, "Paper: %s", printer_media()[0] ? printer_media() : "6 x 4 in (10 x 15 cm)");
+    {
+        char v[4];
+        cfg_get("paper", v, sizeof(v), "6");
+        const char *jm = printer_job_media();
+        lv_label_set_text_fmt(sz, "Paper: %s inch  %s", v[0] == '3' ? "3" : "6", jm[0] ? jm : "");
+    }
     lv_obj_set_pos(sz, 404, 102);
 
     ps_msg = label(panel, "", &lv_font_montserrat_16, C_TXT);
@@ -1334,8 +1356,11 @@ static void build_home(lv_obj_t *p)
     h_prn = button(pr, 14, 38, cw - 28, 40, "", 0x3a3a40, 0x202024, printer_open_cb, NULL);
     lv_obj_set_style_text_font(lv_obj_get_child(h_prn, 0), &lv_font_montserrat_16, 0);
     printer_label_refresh();
-    t = label(pr, "6 in  -  10 x 15 cm", &lv_font_montserrat_14, C_DIM);
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 80);
+    h_paper6 = button(pr, 14, 86, (cw - 36) / 2, 36, "6 inch", 0x55555c, 0x1a1a1d, paper_cb, (void *)(intptr_t)6);
+    h_paper3 = button(pr, 22 + (cw - 36) / 2, 86, (cw - 36) / 2, 36, "3 inch", 0x55555c, 0x1a1a1d, paper_cb, (void *)(intptr_t)3);
+    lv_obj_set_style_text_font(lv_obj_get_child(h_paper6, 0), &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_font(lv_obj_get_child(h_paper3, 0), &lv_font_montserrat_14, 0);
+    paper_refresh();
     t = label(pr, "Copies", &lv_font_montserrat_14, C_DIM);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 140);
     button(pr, 14, 164, 60, 52, "-", 0x55555c, 0x1a1a1d, copies_cb, (void *)(intptr_t)-1);
