@@ -152,7 +152,15 @@ export function purgeMagazineCache() {
  */
 export async function saveRemoteFile(url: string, filename?: string): Promise<void> {
   try {
-    const res = await fetch(url);
+    let res = await fetch(url);
+    // A PDF address on our own site that returns a web page: the file is probably one of
+    // the magazine PDFs hosted in /pop-mag/ under the same file name.
+    const first = res.headers.get('content-type') || '';
+    const base = url.split('?')[0].split('/').pop() || '';
+    if ((!res.ok || /text\/html/i.test(first)) && /\.pdf$/i.test(base)) {
+      const alt = await fetch(`${import.meta.env.BASE_URL || '/'}pop-mag/${base}`);
+      if (alt.ok && !/text\/html/i.test(alt.headers.get('content-type') || '')) res = alt;
+    }
     if (!res.ok) throw new Error('download failed');
     const buf = await res.arrayBuffer();
     const isPdf = new TextDecoder().decode(buf.slice(0, 5)) === '%PDF-';
