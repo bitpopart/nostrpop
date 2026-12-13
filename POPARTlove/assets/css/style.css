@@ -684,3 +684,7 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 .nav .brand-text .art { text-shadow: inherit; }
 .nav .brand-text .art .a3 { color: var(--ink); -webkit-text-stroke: 4px #fff; paint-order: stroke fill; text-shadow: inherit; }
 @media (max-width: 520px) { .nav .brand-text .art .a3 { -webkit-text-stroke-width: 3.5px; } }
+
+/* Pink button in the standard button size */
+.btn.pinkfill { background: var(--pink); color: #fff; }
+.btn.pinkfill:hover { filter: none; }
