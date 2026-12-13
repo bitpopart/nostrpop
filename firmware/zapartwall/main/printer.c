@@ -345,7 +345,7 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
     if (status >= 0x0100) {
         char msg[120];
         ipp_values(resp, rlen, "status-message", msg, sizeof(msg));
-        snprintf(err, ecap, "Printer refused the job (IPP 0x%04x) %s", status, msg);
+        snprintf(err, ecap, "Printer refused the job (IPP 0x%04x) %.100s", status, msg);
         free(resp);
         return false;
     }
@@ -358,7 +358,7 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
 
     // follow the job until it is done, so problems show on the display
     bool ok = false;
-    char line[160];
+    char line[256];
     for (int t = 0; t < 120; t++) {
         vTaskDelay(pdMS_TO_TICKS(2000));
         buf_t b = {hb, 0, sizeof(hb)};
@@ -380,7 +380,7 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
         }
         if (state == 7 || state == 8) {  // canceled / aborted
             const char *f = friendly(reasons);
-            snprintf(err, ecap, "Printer stopped the job%s%s\n(%s)", f ? ": " : ".", f ? f : "", reasons[0] ? reasons : jmsg);
+            snprintf(err, ecap, "Printer stopped the job%s%.60s\n(%.100s)", f ? ": " : ".", f ? f : "", reasons[0] ? reasons : jmsg);
             free(resp);
             return false;
         }
@@ -401,9 +401,9 @@ bool printer_print(int art, int copies, char *err, size_t ecap, void (*progress)
         if (!f) f = friendly(reasons);
         const char *st = state == 3 ? "Waiting in the printer queue" : state == 4 ? "Job is on hold" : state == 5 ? "Printing" : state == 6 ? "Printer paused" : "Working";
         if (f) {
-            snprintf(line, sizeof(line), "%s: %s", st, f);
+            snprintf(line, sizeof(line), "%.40s: %.80s", st, f);
         } else if (preasons[0] && strcmp(preasons, "none") != 0) {
-            snprintf(line, sizeof(line), "%s...\n(printer: %s)", st, preasons);
+            snprintf(line, sizeof(line), "%s...\n(printer: %.120s)", st, preasons);
         } else {
             snprintf(line, sizeof(line), "%s... (%ds)", st, (t + 1) * 2);
         }
