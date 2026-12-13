@@ -590,6 +590,38 @@ static void prn_test_cb(lv_event_t *e)
     print_start(sel, 1);
 }
 
+static void prn_info_task(void *arg)
+{
+    char *txt = malloc(3000);
+    if (txt) {
+        printer_diag(txt, 3000);
+    }
+    if (lvp_lock(-1)) {
+        if (prn_list && txt) {
+            lv_obj_clean(prn_list);
+            lv_obj_t *l = label(prn_list, txt, &lv_font_montserrat_14, C_TXT);
+            lv_obj_set_width(l, 650);
+            lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+            lv_obj_set_pos(l, 4, 4);
+            lv_label_set_text(prn_msg, "Printer info above (scroll). A photo of it helps with troubleshooting.");
+        }
+        prn_busy = false;
+        lvp_unlock();
+    }
+    free(txt);
+    vTaskDelete(NULL);
+}
+
+static void prn_info_cb(lv_event_t *e)
+{
+    if (prn_busy) {
+        return;
+    }
+    prn_busy = true;
+    lv_label_set_text(prn_msg, "Asking the printer...");
+    xTaskCreate(prn_info_task, "prninfo", 8 * 1024, NULL, 4, NULL);
+}
+
 static void printer_open_cb(lv_event_t *e)
 {
     if (prn_ov) {
@@ -614,6 +646,7 @@ static void printer_open_cb(lv_event_t *e)
 
     prn_find_btn = button(panel, 24, 104, 210, 48, LV_SYMBOL_REFRESH "  Find printer", C_ORANGE1, C_ORANGE2, prn_find_cb, NULL);
     button(panel, 246, 104, 230, 48, LV_SYMBOL_IMAGE "  Print test photo", 0x55555c, 0x1a1a1d, prn_test_cb, NULL);
+    button(panel, 488, 104, 208, 48, LV_SYMBOL_LIST "  Printer info", 0x55555c, 0x1a1a1d, prn_info_cb, NULL);
 
     prn_list = plain(panel, 24, 164, 672, 150);
     lv_obj_add_flag(prn_list, LV_OBJ_FLAG_SCROLLABLE);
@@ -720,7 +753,8 @@ static void print_screen_open(void)
     lv_obj_set_width(pl, 300);
     lv_label_set_long_mode(pl, LV_LABEL_LONG_DOT);
     lv_obj_set_pos(pl, 404, 74);
-    lv_obj_t *sz = label(panel, "6 x 4 in (10 x 15 cm) photo", &lv_font_montserrat_14, C_DIM);
+    lv_obj_t *sz = label(panel, "", &lv_font_montserrat_14, C_DIM);
+    lv_label_set_text_fmt(sz, "Paper: %s", printer_media()[0] ? printer_media() : "6 x 4 in (10 x 15 cm)");
     lv_obj_set_pos(sz, 404, 102);
 
     ps_msg = label(panel, "", &lv_font_montserrat_16, C_TXT);

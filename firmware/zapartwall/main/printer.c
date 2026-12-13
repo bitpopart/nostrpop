@@ -26,6 +26,8 @@ PRINTJPG(3)
 
 static bool s_mdns_ok = false;
 static char s_formats[400];
+static char s_media[64];
+const char *printer_media(void) { return s_media; }
 const char *printer_formats(void) { return s_formats; }
 
 // --------------------------------------------------------------- discovery
@@ -277,6 +279,15 @@ bool printer_check(const printer_info_t *p, char *model, size_t mcap, bool *jpeg
         }
         ESP_LOGI(TAG, "%s formats: %s", model, fmts);
         snprintf(s_formats, sizeof(s_formats), "%s", fmts);
+        char media[200];
+        ipp_values(resp, rlen, "media-ready", media, sizeof(media));
+        if (!media[0]) {
+            ipp_values(resp, rlen, "media-default", media, sizeof(media));
+        }
+        char *comma = strchr(media, ',');
+        if (comma) *comma = 0;
+        snprintf(s_media, sizeof(s_media), "%s", media);
+        ESP_LOGI(TAG, "media: %s", s_media);
     }
     free(resp);
     return ok;
@@ -307,8 +318,32 @@ void printer_save(const printer_info_t *p)
 // The photo is decoded from JPEG in 16-line strips and sent as PWG raster
 // (Mopria) or URF (AirPrint). Most photo printers only print these formats.
 
-#define PW 1200  // 4 x 6 inch at 300 dpi, portrait
+#define PW 1200  // source photo: 4 x 6 inch at 300 dpi, portrait
 #define PH 1800
+static int OW = PW, OH = PH;  // output page in pixels (the loaded paper)
+
+// "jpn_hagaki_100x148mm" -> pixels at 300 dpi (portrait)
+static void media_pixels(const char *m)
+{
+    OW = PW;
+    OH = PH;
+    const char *u = strrchr(m, '_');
+    if (!u) return;
+    float a = 0, b = 0;
+    char unit[4] = "";
+    if (sscanf(u + 1, "%fx%f%2s", &a, &b, unit) != 3 || a <= 0 || b <= 0) return;
+    float k = strcmp(unit, "mm") == 0 ? 300.0f / 25.4f : 300.0f;
+    int w = (int)(a * k + 0.5f), h = (int)(b * k + 0.5f);
+    if (w > h) {
+        int t = w;
+        w = h;
+        h = t;
+    }
+    if (w > 600 && w < 2400 && h > 900 && h < 3600) {
+        OW = w;
+        OH = h;
+    }
+}
 
 typedef struct {
     const uint8_t *src;
@@ -316,6 +351,7 @@ typedef struct {
     uint8_t *band;      // PW x 16 RGB
     int band_top;
     uint8_t *line;      // encoded line
+    uint8_t *row;       // one output row (OW pixels)
     esp_http_client_handle_t c;
     size_t total;       // bytes of encoded raster
     bool send, fail;
@@ -335,13 +371,13 @@ static UINT jin(JDEC *jd, BYTE *buf, UINT n)
 }
 
 // PWG/URF line: repeat count, then runs (0..127 = repeat next pixel n+1, 129..255 = 257-n literal pixels)
-static int encode_line(const uint8_t *row, uint8_t *o)
+static int encode_line(const uint8_t *row, uint8_t *o, int PWL)
 {
     int n = 0;
     o[n++] = 0;
-    for (int x = 0; x < PW;) {
+    for (int x = 0; x < PWL;) {
         int r = 1;
-        while (x + r < PW && r < 128 && memcmp(row + x * 3, row + (x + r) * 3, 3) == 0) r++;
+        while (x + r < PWL && r < 128 && memcmp(row + x * 3, row + (x + r) * 3, 3) == 0) r++;
         if (r > 1) {
             o[n++] = r - 1;
             memcpy(o + n, row + x * 3, 3);
@@ -349,8 +385,8 @@ static int encode_line(const uint8_t *row, uint8_t *o)
             x += r;
         } else {
             int s = x, l = 0;
-            while (x < PW && l < 128) {
-                if (x + 1 < PW && memcmp(row + x * 3, row + (x + 1) * 3, 3) == 0) break;
+            while (x < PWL && l < 128) {
+                if (x + 1 < PWL && memcmp(row + x * 3, row + (x + 1) * 3, 3) == 0) break;
                 x++;
                 l++;
             }
@@ -377,6 +413,26 @@ static bool http_write_all(esp_http_client_handle_t c, const uint8_t *d, size_t 
     return true;
 }
 
+static bool emit_row(rast_t *r)
+{
+    int n = encode_line(r->row, r->line, OW);
+    r->total += n;
+    if (r->send && !http_write_all(r->c, r->line, n)) {
+        r->fail = true;
+        return false;
+    }
+    return true;
+}
+
+static bool emit_white(rast_t *r, int rows)
+{
+    memset(r->row, 0xff, OW * 3);
+    for (int i = 0; i < rows; i++) {
+        if (!emit_row(r)) return false;
+    }
+    return true;
+}
+
 static UINT jout(JDEC *jd, void *bmp, JRECT *rc)
 {
     rast_t *r = (rast_t *)jd->device;
@@ -387,13 +443,17 @@ static UINT jout(JDEC *jd, void *bmp, JRECT *rc)
         memcpy(r->band + (by * PW + rc->left) * 3, (uint8_t *)bmp + (y - rc->top) * w * 3, w * 3);
     }
     if (rc->right == PW - 1) {  // strip complete
+        int oy = (PH - OH) / 2, ox = (PW - OW) / 2;
         for (int y = r->band_top; y <= rc->bottom; y++) {
-            int n = encode_line(r->band + (y - r->band_top) * PW * 3, r->line);
-            r->total += n;
-            if (r->send && !http_write_all(r->c, r->line, n)) {
-                r->fail = true;
-                return 0;
+            int ty = y - oy;
+            if (ty < 0 || ty >= OH) continue;  // cropped away
+            const uint8_t *src = r->band + (y - r->band_top) * PW * 3;
+            memset(r->row, 0xff, OW * 3);
+            for (int x = 0; x < OW; x++) {
+                int sx = x + ox;
+                if (sx >= 0 && sx < PW) memcpy(r->row + x * 3, src + sx * 3, 3);
             }
+            if (!emit_row(r)) return 0;
         }
         r->band_top = rc->bottom + 1;
     }
@@ -407,8 +467,10 @@ static bool decode_pass(rast_t *r)
     bool ok = false;
     r->pos = 0;
     r->band_top = 0;
+    int oy = (PH - OH) / 2;
     if (work && jd && jd_prepare(jd, jin, work, 4096, r) == JDR_OK && jd->width == PW && jd->height == PH) {
-        ok = jd_decomp(jd, jout, 0) == JDR_OK && !r->fail;
+        ok = (oy >= 0 || emit_white(r, -oy)) && jd_decomp(jd, jout, 0) == JDR_OK && !r->fail;
+        if (ok && oy < 0) ok = emit_white(r, OH - PH - (-oy));
     } else {
         ESP_LOGE(TAG, "jpeg prepare failed");
     }
@@ -437,8 +499,8 @@ static int raster_header(bool pwg, uint8_t *h)
         p[1] = 1;   // sRGB
         p[2] = 1;   // no duplex
         p[3] = 4;   // normal quality
-        be32(p + 12, PW);
-        be32(p + 16, PH);
+        be32(p + 12, OW);
+        be32(p + 16, OH);
         be32(p + 20, 300);
         return 44;
     }
@@ -449,23 +511,23 @@ static int raster_header(bool pwg, uint8_t *h)
     be32(p + 276, 300);
     be32(p + 280, 300);
     be32(p + 340, 1);       // NumCopies
-    be32(p + 352, 288);     // PageSize in points
-    be32(p + 356, 432);
-    be32(p + 372, PW);
-    be32(p + 376, PH);
+    be32(p + 352, (OW * 72 + 150) / 300);  // PageSize in points
+    be32(p + 356, (OH * 72 + 150) / 300);
+    be32(p + 372, OW);
+    be32(p + 376, OH);
     be32(p + 384, 8);       // bits per color
     be32(p + 388, 24);      // bits per pixel
-    be32(p + 392, PW * 3);  // bytes per line
+    be32(p + 392, OW * 3);  // bytes per line
     be32(p + 396, 0);       // chunky
     be32(p + 400, 19);      // sRGB
     be32(p + 420, 3);       // colors
     be32(p + 452, 1);       // total pages
     be32(p + 456, 1);       // cross feed transform
     be32(p + 460, 1);       // feed transform
-    be32(p + 472, PW);      // image box right
-    be32(p + 476, PH);      // image box bottom
+    be32(p + 472, OW);      // image box right
+    be32(p + 476, OH);      // image box bottom
     be32(p + 480, 0xffffff);
-    strcpy((char *)p + 1732, "na_index-4x6_4x6in");
+    snprintf((char *)p + 1732, 64, "%s", s_media[0] ? s_media : "na_index-4x6_4x6in");
     return 4 + 1796;
 }
 
@@ -475,10 +537,12 @@ static int print_raster(const printer_info_t *p, uint8_t ver, bool pwg, const ui
 {
     rast_t r = {.src = jpg, .len = jlen};
     r.band = heap_caps_malloc(PW * 16 * 3, MALLOC_CAP_SPIRAM);
-    r.line = malloc(PW * 3 + PW + 8);
+    media_pixels(s_media);
+    r.line = malloc(OW * 3 + OW + 8);
+    r.row = malloc(OW * 3);
     uint8_t *rh = malloc(1800);
     int status = -1;
-    if (!r.band || !r.line || !rh) goto out;
+    if (!r.band || !r.line || !r.row || !rh) goto out;
     if (!decode_pass(&r)) {
         ESP_LOGE(TAG, "decode failed");
         goto out;
@@ -493,6 +557,9 @@ static int print_raster(const printer_info_t *p, uint8_t ver, bool pwg, const ui
     attr_str(&b, 0x49, "document-format", pwg ? "image/pwg-raster" : "image/urf");
     put8(&b, 0x02);
     attr_int(&b, 0x21, "copies", copies);
+    if (s_media[0]) {
+        attr_str(&b, 0x44, "media", s_media);
+    }
     put8(&b, 0x03);
 
     char url[160];
@@ -517,6 +584,7 @@ static int print_raster(const printer_info_t *p, uint8_t ver, bool pwg, const ui
 out:
     heap_caps_free(r.band);
     free(r.line);
+    free(r.row);
     free(rh);
     return status;
 }
@@ -555,6 +623,97 @@ static void clear_queue(const printer_info_t *p, uint8_t ver)
             }
             i += vl;
         }
+    }
+    free(resp);
+}
+
+// ------------------------------------------------------------ diagnostics
+static void ipp_int_list(const uint8_t *r, int len, const char *want, char *out, size_t cap)
+{
+    out[0] = 0;
+    int i = 8;
+    bool in_want = false;
+    while (i < len) {
+        uint8_t tag = r[i++];
+        if (tag == 0x03) break;
+        if (tag < 0x10) {
+            in_want = false;
+            continue;
+        }
+        if (i + 2 > len) break;
+        int nl = (r[i] << 8) | r[i + 1];
+        i += 2;
+        if (i + nl + 2 > len) break;
+        if (nl > 0) in_want = (size_t)nl == strlen(want) && memcmp(r + i, want, nl) == 0;
+        i += nl;
+        int vl = (r[i] << 8) | r[i + 1];
+        i += 2;
+        if (i + vl > len) break;
+        if (in_want && (vl == 4 || vl == 1) && strlen(out) + 12 < cap) {
+            int v = vl == 4 ? (r[i] << 24) | (r[i + 1] << 16) | (r[i + 2] << 8) | r[i + 3] : r[i];
+            char t[12];
+            snprintf(t, sizeof(t), "%s%x", out[0] ? "," : "", v);
+            strcat(out, t);
+        }
+        i += vl;
+    }
+}
+
+void printer_diag(char *out, size_t cap)
+{
+    printer_info_t p;
+    out[0] = 0;
+    if (!printer_load(&p)) {
+        snprintf(out, cap, "No printer set up.");
+        return;
+    }
+    uint8_t hb[512];
+    uint8_t *resp = malloc(16384);
+    if (!resp) return;
+    buf_t b = {hb, 0, sizeof(hb)};
+    header(&b, 2, 0x000B, &p);
+    put8(&b, 0x03);
+    int rlen = 0;
+    int st = ipp_send(&p, &b, NULL, 0, resp, 16384, &rlen);
+    size_t n = 0;
+    n += snprintf(out + n, cap - n, "%s  %s:%u/%s  IPP status %d, %d bytes\n", p.name, p.host, p.port, p.path, st, rlen);
+    if (st >= 0) {
+        static const char *keys[] = {"printer-make-and-model", "printer-state-reasons", "printer-state-message",
+                                     "media-ready", "media-default", "media-supported", "document-format-supported",
+                                     "urf-supported", "ipp-versions-supported", "printer-uri-supported"};
+        char v[320];
+        ipp_int_list(resp, rlen, "printer-state", v, sizeof(v));
+        n += snprintf(out + n, cap - n, "state: %s  ", v);
+        ipp_int_list(resp, rlen, "printer-is-accepting-jobs", v, sizeof(v));
+        n += snprintf(out + n, cap - n, "accepting: %s\n", v);
+        for (size_t k = 0; k < sizeof(keys) / sizeof(keys[0]) && n < cap - 40; k++) {
+            ipp_values(resp, rlen, keys[k], v, sizeof(v));
+            n += snprintf(out + n, cap - n, "%s: %s\n", keys[k], v);
+        }
+        ipp_int_list(resp, rlen, "operations-supported", v, sizeof(v));
+        if (n < cap - 40) n += snprintf(out + n, cap - n, "operations: %s\n", v);
+    }
+    // jobs in the queue
+    b.len = 0;
+    header(&b, 2, 0x000A, &p);
+    const char *ra[] = {"job-id", "job-state", "job-state-reasons", "job-state-message"};
+    for (int k = 0; k < 4; k++) {
+        put8(&b, 0x44);
+        const char *nm = k == 0 ? "requested-attributes" : "";
+        put16(&b, strlen(nm));
+        put(&b, nm, strlen(nm));
+        put16(&b, strlen(ra[k]));
+        put(&b, ra[k], strlen(ra[k]));
+    }
+    put8(&b, 0x03);
+    rlen = 0;
+    st = ipp_send(&p, &b, NULL, 0, resp, 16384, &rlen);
+    if (st >= 0 && n < cap - 60) {
+        char ids[120], states[120], reasons[200];
+        ipp_int_list(resp, rlen, "job-id", ids, sizeof(ids));
+        ipp_int_list(resp, rlen, "job-state", states, sizeof(states));
+        ipp_values(resp, rlen, "job-state-reasons", reasons, sizeof(reasons));
+        n += snprintf(out + n, cap - n, "jobs (hex): %s  states: %s\njob reasons: %s\n", ids, states, reasons);
     }
     free(resp);
 }

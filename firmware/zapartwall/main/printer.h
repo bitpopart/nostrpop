@@ -21,3 +21,8 @@ void printer_save(const printer_info_t *p);
 bool printer_print(int art, int copies, char *err, size_t ecap, void (*status)(const char *));
 // Photo formats the last checked printer listed.
 const char *printer_formats(void);
+
+// Paper the printer reports as loaded (e.g. jpn_hagaki_100x148mm).
+const char *printer_media(void);
+// Human-readable dump of what the printer reports, for troubleshooting.
+void printer_diag(char *out, size_t cap);
