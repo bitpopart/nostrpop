@@ -406,6 +406,9 @@ static void celebrate(void)
 static void pay_close_cb(lv_event_t *e);
 
 // ----------------------------------------------------------------- printer
+static lv_obj_t *ps_ov, *ps_msg, *ps_btn;
+static int ps_idx, ps_copies;
+static bool ps_test;
 static lv_obj_t *prn_ov, *prn_list, *prn_msg, *prn_find_btn;
 static printer_info_t prn_found[8];
 static int prn_nfound;
@@ -442,6 +445,13 @@ static void print_task(void *arg)
         }
         if (prn_ov && prn_msg) {
             lv_label_set_text(prn_msg, m);
+        }
+        if (ps_ov && ps_msg) {
+            lv_label_set_text(ps_msg, ok ? LV_SYMBOL_OK " Printing now.\nYour photo is ready in about a minute per copy." : err);
+            if (ps_btn) {
+                show(ps_btn, !ok || ps_test);
+                btn_text(ps_btn, ok ? LV_SYMBOL_IMAGE "  Print again" : LV_SYMBOL_REFRESH "  Try again");
+            }
         }
         prn_busy = false;
         lvp_unlock();
@@ -611,6 +621,114 @@ static void printer_open_cb(lv_event_t *e)
     button(panel, 720 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, prn_close_cb, NULL);
 }
 
+// ------------------------------------------------------------ print screen
+// Opens after a paid (or test) Zap & print: preview, printer, progress.
+static void ps_close_cb(lv_event_t *e)
+{
+    if (ps_ov) {
+        lv_obj_delete(ps_ov);
+        ps_ov = ps_msg = ps_btn = NULL;
+    }
+}
+
+static void ps_send(void)
+{
+    printer_info_t p;
+    if (!printer_load(&p)) {
+        lv_label_set_text(ps_msg, "No printer set up yet.\nPress Set up printer, then Print.");
+        btn_text(ps_btn, LV_SYMBOL_SETTINGS "  Set up printer");
+        show(ps_btn, true);
+        return;
+    }
+    if (prn_busy) {
+        return;
+    }
+    lv_label_set_text_fmt(ps_msg, "Sending to %.30s...", p.name[0] ? p.name : p.host);
+    show(ps_btn, false);
+    print_start(ps_idx, ps_copies);
+}
+
+static void ps_btn_cb(lv_event_t *e)
+{
+    printer_info_t p;
+    if (!printer_load(&p)) {
+        printer_open_cb(e);
+        // after setup the same button prints
+        btn_text(ps_btn, LV_SYMBOL_IMAGE "  Print");
+        lv_label_set_text(ps_msg, "Set up the printer, close that screen, then press Print.");
+        return;
+    }
+    ps_send();
+}
+
+static void print_screen_open(void)
+{
+    if (ps_ov) {
+        ps_close_cb(NULL);
+    }
+    pay_close();
+    ps_ov = plain(lv_layer_top(), 0, 0, 800, 480);
+    lv_obj_set_style_bg_color(ps_ov, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(ps_ov, LV_OPA_90, 0);
+    lv_obj_add_flag(ps_ov, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *panel = card(ps_ov, 40, 14, 720, 452);
+
+    lv_obj_t *h = label(panel, "", &lv_font_montserrat_24, C_TXT);
+    lv_label_set_text_fmt(h, LV_SYMBOL_IMAGE "  Print: %s  x%d%s", arts[ps_idx].name, ps_copies, ps_test ? "  (TEST)" : "");
+    lv_obj_set_pos(h, 24, 18);
+
+    // preview as it comes out: white 6x4 photo with a small caption
+    lv_obj_t *photo = lv_obj_create(panel);
+    lv_obj_remove_style_all(photo);
+    lv_obj_set_size(photo, 360, 240);
+    lv_obj_set_pos(photo, 24, 70);
+    lv_obj_set_style_bg_color(photo, lv_color_white(), 0);
+    lv_obj_set_style_bg_opa(photo, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(photo, 4, 0);
+    lv_obj_set_style_shadow_width(photo, 24, 0);
+    lv_obj_set_style_shadow_color(photo, lv_color_black(), 0);
+    lv_obj_t *ph = plain(photo, 14, 12, 332, 200);
+    lv_obj_t *img = lv_image_create(photo);
+    lv_obj_align(img, LV_ALIGN_TOP_MID, 0, 12);
+    lv_obj_set_size(img, 332, 200);
+    lv_image_set_inner_align(img, LV_IMAGE_ALIGN_CENTER);
+    set_art_image(img, ph, ps_idx, 150);
+    lv_obj_t *cap = label(photo, "", &lv_font_montserrat_14, 0x222222);
+    lv_label_set_text_fmt(cap, "%s  -  BitPopArt", arts[ps_idx].name);
+    lv_obj_align(cap, LV_ALIGN_BOTTOM_MID, 0, -6);
+
+    printer_info_t p;
+    lv_obj_t *pl = label(panel, "", &lv_font_montserrat_16, C_DIM);
+    if (printer_load(&p)) {
+        lv_label_set_text_fmt(pl, "Printer: %.30s", p.name[0] ? p.name : p.host);
+    } else {
+        lv_label_set_text(pl, "Printer: not set up");
+    }
+    lv_obj_set_width(pl, 300);
+    lv_obj_set_pos(pl, 404, 74);
+    lv_obj_t *sz = label(panel, "6 x 4 in (10 x 15 cm) photo", &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_pos(sz, 404, 102);
+
+    ps_msg = label(panel, "", &lv_font_montserrat_20, C_TXT);
+    lv_obj_set_width(ps_msg, 300);
+    lv_label_set_long_mode(ps_msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(ps_msg, 404, 140);
+
+    ps_btn = button(panel, 404, 270, 290, 52, LV_SYMBOL_IMAGE "  Print", C_PINK1, C_PINK2, ps_btn_cb, NULL);
+    show(ps_btn, false);
+
+    button(panel, 260, 392, 200, 46, "Done", 0x55555c, 0x1a1a1d, ps_close_cb, NULL);
+    button(panel, 720 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, ps_close_cb, NULL);
+
+    ps_send();
+}
+
+static void ps_timer_cb(lv_timer_t *t)
+{
+    lv_timer_delete(t);
+    print_screen_open();
+}
+
 static void pay_done_ui(int kind, int idx)
 {
     if (!pay) {
@@ -626,8 +744,11 @@ static void pay_done_ui(int kind, int idx)
     lv_label_set_text(pay_title, "Zapped! Thank you");
     show(pay_qr, false);
     if (kind == 2) {
-        lv_label_set_text(pay_msg, "Paid. Sending to the printer...");
-        print_start(idx, copies);
+        lv_label_set_text(pay_msg, "Paid. Opening the print screen...");
+        ps_idx = idx < N_ART ? idx : 0;
+        ps_copies = copies;
+        ps_test = s_test_pay;
+        lv_timer_create(ps_timer_cb, 1800, NULL);
     } else {
         lv_label_set_text(pay_msg, "Payment received.");
     }
@@ -787,7 +908,7 @@ static void start_pay(int kind, int idx, uint32_t sats)
         pay_done_ui(kind, idx);
         arts[idx].zaps--;
         refresh_all();
-        lv_label_set_text(pay_msg, "Test mode: nothing was paid.\nSending to the printer...");
+        lv_label_set_text(pay_msg, "Test mode: nothing was paid.\nOpening the print screen...");
         return;
     }
     pay_job_t *j = malloc(sizeof(pay_job_t));
