@@ -15,6 +15,7 @@
 #include "net.h"
 #include "nostr.h"
 #include "usbdrive.h"
+#include "printer.h"
 #include "version.h"
 
 static const char *TAG = "ui";
@@ -74,7 +75,7 @@ static lv_obj_t *viewer, *v_img, *v_ph, *v_name, *v_zaps;
 static lv_obj_t *zlist_zaps[N_ART];
 // settings
 static lv_obj_t *s_ssid, *s_pass, *s_ln, *s_zap, *s_status, *s_scan_btn, *s_scan_list, *s_saved_list;
-static lv_obj_t *h_testbtn;
+static lv_obj_t *h_testbtn, *h_prn;
 static bool s_test_pay;
 static int s_saved_ver = -1;
 static char s_saved_cur[33] = "";
@@ -404,6 +405,212 @@ static void celebrate(void)
 
 static void pay_close_cb(lv_event_t *e);
 
+// ----------------------------------------------------------------- printer
+static lv_obj_t *prn_ov, *prn_list, *prn_msg, *prn_find_btn;
+static printer_info_t prn_found[8];
+static int prn_nfound;
+static bool prn_busy;
+
+static void printer_label_refresh(void)
+{
+    if (!h_prn) {
+        return;
+    }
+    printer_info_t p;
+    lv_obj_t *l = lv_obj_get_child(h_prn, 0);
+    if (printer_load(&p)) {
+        lv_label_set_text_fmt(l, LV_SYMBOL_OK " %.22s", p.name[0] ? p.name : p.host);
+    } else {
+        lv_label_set_text(l, LV_SYMBOL_PLUS " Set up printer");
+    }
+}
+
+typedef struct {
+    int art, copies;
+} print_job_t;
+
+static void print_task(void *arg)
+{
+    print_job_t j = *(print_job_t *)arg;
+    free(arg);
+    char err[96] = "";
+    bool ok = printer_print(j.art, j.copies, err, sizeof(err));
+    if (lvp_lock(-1)) {
+        const char *m = ok ? LV_SYMBOL_OK " Printing now. Your photo is ready in about a minute." : err;
+        if (pay && pay_msg) {
+            lv_label_set_text(pay_msg, m);
+        }
+        if (prn_ov && prn_msg) {
+            lv_label_set_text(prn_msg, m);
+        }
+        prn_busy = false;
+        lvp_unlock();
+    }
+    vTaskDelete(NULL);
+}
+
+static void print_start(int art, int copies)
+{
+    print_job_t *j = malloc(sizeof(print_job_t));
+    if (!j) {
+        return;
+    }
+    j->art = art < 3 ? art : 0;
+    j->copies = copies;
+    prn_busy = true;
+    if (xTaskCreate(print_task, "print", 8 * 1024, j, 4, NULL) != pdPASS) {
+        free(j);
+        prn_busy = false;
+    }
+}
+
+static void prn_close_cb(lv_event_t *e)
+{
+    if (prn_ov) {
+        lv_obj_delete(prn_ov);
+        prn_ov = prn_list = prn_msg = prn_find_btn = NULL;
+    }
+}
+
+typedef struct {
+    int idx;
+} pick_t;
+
+static void prn_check_task(void *arg)
+{
+    int i = (int)(intptr_t)arg;
+    char model[80] = "";
+    bool jpeg = false;
+    bool ok = printer_check(&prn_found[i], model, sizeof(model), &jpeg);
+    if (ok) {
+        printer_save(&prn_found[i]);
+    }
+    if (lvp_lock(-1)) {
+        if (prn_msg) {
+            if (!ok) {
+                lv_label_set_text_fmt(prn_msg, "Could not talk to %s.", prn_found[i].host);
+            } else if (jpeg) {
+                lv_label_set_text_fmt(prn_msg, LV_SYMBOL_OK " Connected: %.40s\nPhotos (JPEG) supported. Try a test photo.", model);
+            } else {
+                lv_label_set_text_fmt(prn_msg, "Connected: %.40s\nIt did not list JPEG photos. A test photo may still work.", model);
+            }
+        }
+        printer_label_refresh();
+        prn_busy = false;
+        lvp_unlock();
+    }
+    vTaskDelete(NULL);
+}
+
+static void prn_pick_cb(lv_event_t *e)
+{
+    if (prn_busy) {
+        return;
+    }
+    prn_busy = true;
+    int i = (int)(intptr_t)lv_event_get_user_data(e);
+    lv_label_set_text_fmt(prn_msg, "Connecting to %s...", prn_found[i].host);
+    xTaskCreate(prn_check_task, "prnchk", 8 * 1024, (void *)(intptr_t)i, 4, NULL);
+}
+
+static void prn_find_task(void *arg)
+{
+    int n = printer_find(prn_found, 8);
+    if (lvp_lock(-1)) {
+        prn_nfound = n > 0 ? n : 0;
+        if (prn_list) {
+            lv_obj_clean(prn_list);
+            for (int i = 0; i < prn_nfound; i++) {
+                lv_obj_t *b = button(prn_list, 0, i * 50, 400, 44, "", 0x4a4a52, 0x24242a, prn_pick_cb, (void *)(intptr_t)i);
+                lv_obj_set_size(b, lv_pct(100), 44);
+                lv_obj_t *l = lv_obj_get_child(b, 0);
+                lv_label_set_text_fmt(l, "%.40s   (%s)", prn_found[i].name, prn_found[i].host);
+                lv_obj_align(l, LV_ALIGN_LEFT_MID, 12, 0);
+            }
+            lv_label_set_text(prn_msg, n < 0   ? "Search failed. Is the display on Wi-Fi?"
+                                       : n == 0 ? "No printer found. Is it on and on the same Wi-Fi (2.4 GHz)?"
+                                                : "Tap your printer.");
+            btn_text(prn_find_btn, LV_SYMBOL_REFRESH "  Find printer");
+        }
+        prn_busy = false;
+        lvp_unlock();
+    }
+    vTaskDelete(NULL);
+}
+
+static void prn_find_cb(lv_event_t *e)
+{
+    if (prn_busy) {
+        return;
+    }
+    if (!net_connected()) {
+        lv_label_set_text(prn_msg, "Connect the display to Wi-Fi first.");
+        return;
+    }
+    prn_busy = true;
+    btn_text(prn_find_btn, "Searching...");
+    lv_label_set_text(prn_msg, "Looking for printers on this Wi-Fi...");
+    xTaskCreate(prn_find_task, "prnfind", 8 * 1024, NULL, 4, NULL);
+}
+
+static void prn_test_cb(lv_event_t *e)
+{
+    printer_info_t p;
+    if (prn_busy) {
+        return;
+    }
+    if (!printer_load(&p)) {
+        lv_label_set_text(prn_msg, "Find and tap your printer first.");
+        return;
+    }
+    lv_label_set_text(prn_msg, "Sending a test photo...");
+    print_start(sel, 1);
+}
+
+static void printer_open_cb(lv_event_t *e)
+{
+    if (prn_ov) {
+        return;
+    }
+    kb_hide();
+    prn_ov = plain(lv_layer_top(), 0, 0, 800, 480);
+    lv_obj_set_style_bg_color(prn_ov, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(prn_ov, LV_OPA_90, 0);
+    lv_obj_add_flag(prn_ov, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *panel = card(prn_ov, 40, 14, 720, 452);
+
+    lv_obj_t *h = label(panel, LV_SYMBOL_IMAGE "  Printer: Xiaomi Instant Photo Printer 1S", &lv_font_montserrat_20, C_TXT);
+    lv_obj_set_pos(h, 24, 18);
+    lv_obj_t *t = label(panel,
+                        "1. Set the printer up once in the Xiaomi Home app, on the same 2.4 GHz Wi-Fi as this display.\n"
+                        "2. Press Find printer and tap it in the list.",
+                        &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_width(t, 660);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(t, 24, 52);
+
+    prn_find_btn = button(panel, 24, 104, 210, 48, LV_SYMBOL_REFRESH "  Find printer", C_ORANGE1, C_ORANGE2, prn_find_cb, NULL);
+    button(panel, 246, 104, 230, 48, LV_SYMBOL_IMAGE "  Print test photo", 0x55555c, 0x1a1a1d, prn_test_cb, NULL);
+
+    prn_list = plain(panel, 24, 164, 672, 150);
+    lv_obj_add_flag(prn_list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(prn_list, LV_DIR_VER);
+
+    printer_info_t p;
+    prn_msg = label(panel, "", &lv_font_montserrat_16, C_TXT);
+    lv_obj_set_width(prn_msg, 660);
+    lv_label_set_long_mode(prn_msg, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(prn_msg, 24, 322);
+    if (printer_load(&p)) {
+        lv_label_set_text_fmt(prn_msg, "Current printer: %.40s (%s)", p.name, p.host);
+    } else {
+        lv_label_set_text(prn_msg, "No printer set up yet.");
+    }
+
+    button(panel, 260, 392, 200, 46, "Close", 0x55555c, 0x1a1a1d, prn_close_cb, NULL);
+    button(panel, 720 - 62, 10, 52, 44, LV_SYMBOL_CLOSE, 0x55555c, 0x1a1a1d, prn_close_cb, NULL);
+}
+
 static void pay_done_ui(int kind, int idx)
 {
     if (!pay) {
@@ -419,7 +626,8 @@ static void pay_done_ui(int kind, int idx)
     lv_label_set_text(pay_title, "Zapped! Thank you");
     show(pay_qr, false);
     if (kind == 2) {
-        lv_label_set_text(pay_msg, "Paid. Print job queued.\n(Printer bridge is the next firmware step.)");
+        lv_label_set_text(pay_msg, "Paid. Sending to the printer...");
+        print_start(idx, copies);
     } else {
         lv_label_set_text(pay_msg, "Payment received.");
     }
@@ -579,7 +787,7 @@ static void start_pay(int kind, int idx, uint32_t sats)
         pay_done_ui(kind, idx);
         arts[idx].zaps--;
         refresh_all();
-        lv_label_set_text(pay_msg, "Test mode: nothing was paid.\nPrint job queued. (The printer link is the next step.)");
+        lv_label_set_text(pay_msg, "Test mode: nothing was paid.\nSending to the printer...");
         return;
     }
     pay_job_t *j = malloc(sizeof(pay_job_t));
@@ -954,8 +1162,9 @@ static void build_home(lv_obj_t *p)
     lv_obj_t *pr = card(p, gap * 3 + cw * 2, top, cw, ch);
     t = label(pr, "PRINT", &lv_font_montserrat_14, C_DIM);
     lv_obj_set_pos(t, 16, 14);
-    t = label(pr, LV_SYMBOL_OK " Xiaomi 1S", &lv_font_montserrat_20, C_TXT);
-    lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 46);
+    h_prn = button(pr, 14, 38, cw - 28, 40, "", 0x3a3a40, 0x202024, printer_open_cb, NULL);
+    lv_obj_set_style_text_font(lv_obj_get_child(h_prn, 0), &lv_font_montserrat_16, 0);
+    printer_label_refresh();
     t = label(pr, "6 in  -  10 x 15 cm", &lv_font_montserrat_14, C_DIM);
     lv_obj_align(t, LV_ALIGN_TOP_MID, 0, 80);
     t = label(pr, "Copies", &lv_font_montserrat_14, C_DIM);
@@ -1038,9 +1247,12 @@ static void build_settings(lv_obj_t *p)
     lv_textarea_set_text(s_zap, v);
 
     button(p, 16, 210, 220, 52, "Save and connect", C_ORANGE1, C_ORANGE2, save_cb, NULL);
-    s_scan_btn = button(p, 246, 210, 170, 52, LV_SYMBOL_REFRESH "  Scan", 0x55555c, 0x1a1a1d, scan_cb, NULL);
-    s_status = label(p, net_status(), &lv_font_montserrat_16, C_DIM);
-    lv_obj_set_pos(s_status, 436, 224);
+    s_scan_btn = button(p, 246, 210, 130, 52, LV_SYMBOL_REFRESH "  Scan", 0x55555c, 0x1a1a1d, scan_cb, NULL);
+    button(p, 386, 210, 150, 52, LV_SYMBOL_IMAGE "  Printer", 0x55555c, 0x1a1a1d, printer_open_cb, NULL);
+    s_status = label(p, net_status(), &lv_font_montserrat_14, C_DIM);
+    lv_obj_set_width(s_status, 170);
+    lv_label_set_long_mode(s_status, LV_LABEL_LONG_WRAP);
+    lv_obj_set_pos(s_status, 546, 216);
     lv_obj_t *sl = label(p, "Saved Wi-Fi (tap to switch)", &lv_font_montserrat_14, C_DIM);
     lv_obj_set_pos(sl, 20, 272);
     s_saved_list = plain(p, 16, 294, 340, 176);
