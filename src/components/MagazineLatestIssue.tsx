@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Download, X } from 'lucide-react';
 import { saveRemoteFile } from '@/lib/magazineEmbed';
 
@@ -15,8 +15,7 @@ export const LATEST_ISSUE = {
 
 export const LATEST_ISSUE_BAR_HEIGHT = 64;
 
-export function MagazineLatestIssue() {
-  const [open, setOpen] = useState(false);
+export function MagazineLatestIssue({ open, setOpen, showBar }: { open: boolean; setOpen: (v: boolean) => void; showBar: boolean }) {
 
   useEffect(() => {
     if (!open) return;
@@ -25,12 +24,13 @@ export function MagazineLatestIssue() {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, [open]);
+  }, [open, setOpen]);
 
   const pill = 'inline-flex items-center gap-1.5 rounded-full border-2 border-black px-4 py-1.5 text-sm font-bold font-mono transition-transform active:translate-y-0.5';
 
   return (
     <>
+      {showBar && (
       <div
         className="flex items-center justify-between gap-3 px-3 sm:px-5 bg-[#12051f] border-b-4 border-yellow-300 text-white"
         style={{ height: LATEST_ISSUE_BAR_HEIGHT }}
@@ -53,6 +53,7 @@ export function MagazineLatestIssue() {
           </button>
         </div>
       </div>
+      )}
 
       {open && (
         <div className="fixed inset-0 z-[100] flex flex-col bg-[#12051f]" role="dialog" aria-label={`POP MAG #${LATEST_ISSUE.number}`}>

@@ -111,6 +111,53 @@ export function injectMagazineReadOnly(html: string): string {
   }
   try{neutralize();setTimeout(neutralize,800);}catch(_){}
 })();
+</script>
+<script>
+/* BitPopArt: put the newest issue (#007) on the rack with the other editions */
+(function(){
+  var COVER='/pop-mag/cover-007.jpg',PDF='/pop-mag/POP-MAG-007-2026-POP-Recap.pdf',tries=0,done=false;
+  function say(ok){try{window.parent.postMessage({type:'__rack__',ok:ok},'*')}catch(_){}}
+  function add(){
+    if(done)return true;
+    var rack=document.getElementById('rack')||document.querySelector('.rack');
+    if(!rack)return false;
+    if(rack.querySelector('[data-issue007]')){done=true;return true;}
+    var live=rack.querySelectorAll('.ed-card.live'),all=rack.querySelectorAll('.ed-card');
+    var base=live.length?live[live.length-1]:(all.length?all[all.length-1]:null);
+    if(!base)return false;
+    var c=base.cloneNode(true);
+    c.setAttribute('data-issue007','1');c.removeAttribute('onclick');c.removeAttribute('id');
+    c.style.cursor='pointer';c.setAttribute('role','button');c.setAttribute('tabindex','0');
+    var art=c.querySelector('.cover-art');
+    if(art){
+      /* the cover already has its title baked in: no text overlays from the cloned card */
+      art.innerHTML='<img alt="POP MAG #007 2026 POP Recap cover" src="'+COVER+'" style="position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;display:block;margin:0">';
+      if(getComputedStyle(art).position==='static')art.style.position='relative';
+    }else{
+      var img=c.querySelector('img');
+      if(img){img.removeAttribute('srcset');img.src=COVER;img.alt='POP MAG #007 2026 POP Recap cover';}
+    }
+    var w=document.createTreeWalker(c,NodeFilter.SHOW_TEXT),n,list=[];
+    while((n=w.nextNode()))list.push(n);
+    list.forEach(function(t){
+      t.nodeValue=t.nodeValue.replace(/006/g,'007').replace(/BITFEST/ig,'2026 POP RECAP').replace(/A BitPopArt festival report\\.?/ig,'Paint, neon, mystery boxes and a lot of airports.');
+    });
+    var dls=c.querySelectorAll('a.dl');
+    for(var i=0;i<dls.length;i++){dls[i].setAttribute('href','#');dls[i].setAttribute('data-dl',PDF);dls[i].setAttribute('download','POP-MAG-007-2026-POP-Recap.pdf');}
+    function open(e){
+      if(e.target&&e.target.closest&&e.target.closest('a.dl'))return;
+      if(e.type==='keydown'&&e.key!=='Enter'&&e.key!==' ')return;
+      e.preventDefault();window.parent.postMessage({type:'__open_issue__'},'*');
+    }
+    c.addEventListener('click',open);c.addEventListener('keydown',open);
+    rack.appendChild(c);done=true;return true;
+  }
+  var timer=setInterval(function(){
+    tries++;
+    if(add()){clearInterval(timer);say(true);}
+    else if(tries>=30){clearInterval(timer);say(false);}
+  },350);
+})();
 </script>`;
 
   // Fall back to a safe split point if the usual tags are absent.
