@@ -13,6 +13,7 @@ import type { MediaShowcaseType } from '@/components/pages/MediaShowcaseBlock';
 import { ArrowLeft, ExternalLink, Globe, Image as ImageIcon, Coffee, Loader2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { MAGAZINE_SLUG, injectMagazineReadOnly, saveRemoteFile } from '@/lib/magazineEmbed';
+import { MagazineLatestIssue, LATEST_ISSUE_BAR_HEIGHT } from '@/components/MagazineLatestIssue';
 
 // Admin pubkey (page author for Zap recipient)
 const ADMIN_PUBKEY = '43baaf0c28e6cfb195b17ee083e19eb3a4afdfac54d9b6baf170270ed193e34c';
@@ -394,7 +395,16 @@ export default function CustomPage() {
   if (page.brand_site && page.brand_site_inline) {
     return (
       <div style={{ height: 'calc(100vh - 64px)', position: 'relative' }}>
-        {renderBrandSiteIframe('w-full h-full relative', 'w-full h-full border-0')}
+        {slug === MAGAZINE_SLUG ? (
+          <>
+            <MagazineLatestIssue />
+            <div style={{ height: `calc(100% - ${LATEST_ISSUE_BAR_HEIGHT}px)`, position: 'relative' }}>
+              {renderBrandSiteIframe('w-full h-full relative', 'w-full h-full border-0')}
+            </div>
+          </>
+        ) : (
+          renderBrandSiteIframe('w-full h-full relative', 'w-full h-full border-0')
+        )}
         {floatingButtons}
       </div>
     );
@@ -444,6 +454,10 @@ export default function CustomPage() {
                 )}
               </div>
             </div>
+          )}
+
+          {slug === MAGAZINE_SLUG && (
+            <div className="rounded-xl overflow-hidden"><MagazineLatestIssue /></div>
           )}
 
           {/* Embedded brand site (non-fullscreen) */}
