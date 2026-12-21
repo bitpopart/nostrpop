@@ -139,6 +139,9 @@ export default function CustomPage() {
   const [fetchingHtml, setFetchingHtml] = useState(false);
   const [htmlFetchFailed, setHtmlFetchFailed] = useState(false);
   const [htmlRetry, setHtmlRetry] = useState(0);
+  // Newest magazine issue: reader overlay + whether the issue card made it onto the rack.
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [rackOk, setRackOk] = useState<boolean | null>(null);
   const fetchingUrlRef = useRef<string | null>(null);
 
   // Reset iframe loaded state whenever the page/URL changes
@@ -220,6 +223,8 @@ export default function CustomPage() {
   // Listen for download requests posted from inside the iframe.
   useEffect(() => {
     const handler = (e: MessageEvent) => {
+      if (e.data && e.data.type === '__open_issue__') { setIssueOpen(true); return; }
+      if (e.data && e.data.type === '__rack__') { setRackOk(!!e.data.ok); return; }
       if (!e.data || e.data.type !== '__download__') return;
       const { url, filename } = e.data as { type: string; url: string; filename: string };
       void saveRemoteFile(url, filename);
@@ -397,8 +402,8 @@ export default function CustomPage() {
       <div style={{ height: 'calc(100vh - 64px)', position: 'relative' }}>
         {slug === MAGAZINE_SLUG ? (
           <>
-            <MagazineLatestIssue />
-            <div style={{ height: `calc(100% - ${LATEST_ISSUE_BAR_HEIGHT}px)`, position: 'relative' }}>
+            <MagazineLatestIssue open={issueOpen} setOpen={setIssueOpen} showBar={rackOk === false} />
+            <div style={{ height: rackOk === false ? `calc(100% - ${LATEST_ISSUE_BAR_HEIGHT}px)` : '100%', position: 'relative' }}>
               {renderBrandSiteIframe('w-full h-full relative', 'w-full h-full border-0')}
             </div>
           </>
@@ -457,7 +462,7 @@ export default function CustomPage() {
           )}
 
           {slug === MAGAZINE_SLUG && (
-            <div className="rounded-xl overflow-hidden"><MagazineLatestIssue /></div>
+            <div className="rounded-xl overflow-hidden"><MagazineLatestIssue open={issueOpen} setOpen={setIssueOpen} showBar={rackOk === false} /></div>
           )}
 
           {/* Embedded brand site (non-fullscreen) */}
