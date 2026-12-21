@@ -113,6 +113,31 @@ export function injectMagazineReadOnly(html: string): string {
 })();
 </script>
 <script>
+/* BitPopArt: every issue's PDF button downloads that issue's hosted PDF */
+(function(){
+  var PDFS={1:'POP-MAG-001-Nostr.pdf',2:'POP-MAG-002-PopArt.pdf',3:'POP-MAG-003-NODERUNNERS-web.pdf',4:'POP-MAG-004-NEON-POP.pdf',5:'POP-MAG-005-3D-POP-web.pdf',6:'POP-MAG-006-Bitfest.pdf',7:'POP-MAG-007-2026-POP-Recap.pdf'};
+  function num(t){var m=/#\\s*0*(\\d{1,2})(?!\\d)/.exec(t||'');return m?parseInt(m[1],10):0;}
+  function issueOf(el){
+    var n=0,card=el.closest&&el.closest('.ed-card');
+    if(card)n=num(card.textContent);
+    if(!n&&el.closest&&el.closest('#reader')){
+      var rt=document.getElementById('rTitle');n=num(rt&&rt.textContent);
+      if(!n)try{if(typeof currentKey!=='undefined'&&typeof EDITIONS!=='undefined'&&EDITIONS[currentKey])n=parseInt(EDITIONS[currentKey].no,10)||0;}catch(_){}
+    }
+    if(!n){var p=el.parentElement,k=0;while(p&&!n&&k<6){n=num(p.textContent.slice(0,400));p=p.parentElement;k++;}}
+    return n;
+  }
+  window.addEventListener('click',function(e){
+    var a=e.target&&e.target.closest?e.target.closest('a.dl,#featPdf,#rPdf,[data-dl]'):null;
+    if(!a)return;
+    var n=issueOf(a);
+    if(!PDFS[n])return;
+    e.preventDefault();e.stopImmediatePropagation();
+    window.parent.postMessage({type:'__download__',url:'/pop-mag/'+PDFS[n],filename:PDFS[n]},'*');
+  },true);
+})();
+</script>
+<script>
 /* BitPopArt: put the newest issue (#007) on the rack with the other editions */
 (function(){
   var COVER='/pop-mag/cover-007.jpg',PDF='/pop-mag/POP-MAG-007-2026-POP-Recap.pdf',tries=0,done=false;
