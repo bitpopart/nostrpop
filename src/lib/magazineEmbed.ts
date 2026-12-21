@@ -138,6 +138,33 @@ export function injectMagazineReadOnly(html: string): string {
 })();
 </script>
 <script>
+/* BitPopArt: the newest issue (#007) is the "Latest Edition" in the hero */
+(function(){
+  var COVER='/pop-mag/cover-007.jpg',tries=0,done=false;
+  function hero(){
+    if(done)return true;
+    var ks=document.querySelectorAll('.kick'),kick=null,i;
+    for(i=0;i<ks.length;i++){if(/latest edition/i.test(ks[i].textContent)){kick=ks[i];break;}}
+    if(!kick)return false;
+    var sec=kick.closest('section')||kick.parentElement;
+    if(!sec||sec.getAttribute('data-issue007'))return true;
+    sec.setAttribute('data-issue007','1');
+    kick.textContent='\u2605 Latest Edition \u00b7 #007';
+    var h=sec.querySelector('h2');if(h)h.innerHTML='2026 <span>POP RECAP</span>';
+    var sub=sec.querySelector('.sub');if(sub)sub.textContent='Paint, neon, mystery boxes and a lot of airports.';
+    var para=sec.querySelector('p');
+    if(para)para.textContent='One year, squeezed into 21 pages. The best of the last six mags, from Nostr and neon to Just B boxes and Bitfest, plus what is coming in 2027. Same Love, Freedom & Joy.';
+    var fc=document.getElementById('featuredCover')||(sec.querySelector('img')&&sec.querySelector('img').parentElement);
+    if(fc){fc.innerHTML='<img alt="POP MAG #007 2026 POP Recap cover" src="'+COVER+'" style="width:100%;height:auto;display:block;border-radius:inherit">';
+      fc.style.cursor='pointer';fc.onclick=function(){window.parent.postMessage({type:'__open_issue__'},'*');};}
+    var rb=sec.querySelector('.read-btn');
+    if(rb){var nb=rb.cloneNode(true);nb.removeAttribute('onclick');nb.addEventListener('click',function(e){e.preventDefault();window.parent.postMessage({type:'__open_issue__'},'*');});rb.parentNode.replaceChild(nb,rb);}
+    done=true;return true;
+  }
+  var t=setInterval(function(){tries++;if(hero()||tries>=30)clearInterval(t);},350);
+})();
+</script>
+<script>
 /* BitPopArt: put the newest issue (#007) on the rack with the other editions */
 (function(){
   var COVER='/pop-mag/cover-007.jpg',PDF='/pop-mag/POP-MAG-007-2026-POP-Recap.pdf',tries=0,done=false;
