@@ -688,3 +688,7 @@ span.pin3d::after { content: ""; position: absolute; inset: 0; pointer-events: n
 /* Pink button in the standard button size */
 .btn.pinkfill { background: var(--pink); color: #fff; }
 .btn.pinkfill:hover { filter: none; }
+
+/* Green button */
+.btn.green { background: var(--lime); color: #0d0c0a; }
+.btn.green:hover { filter: none; }
